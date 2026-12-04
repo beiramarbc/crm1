@@ -1,0 +1,55 @@
+:root {
+  --bg: #0a0a0a;
+  --bg-pattern: #1a1a1a;
+  --sheet: #ffffff;
+  --text: #111111;
+  --text-muted: #5c5c5c;
+  --text-soft: #9a9a9a;
+  --input-bg: #ffffff;
+  --input-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --button: #0a0a0a;
+  --button-text: #ffffff;
+  --radius-sheet: 2.75rem;
+  --radius-control: 0.9rem;
+  --font: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid #111;
+  outline-offset: 2px;
+}
