@@ -89,10 +89,7 @@ function json(
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
-      "access-control-allow-origin": "*",
-      "access-control-allow-methods": "GET,POST,OPTIONS",
-      "access-control-allow-headers": "content-type, authorization",
-      "access-control-allow-credentials": "true",
+      // API é same-origin no Pages; sem CORS aberto para outros sites.
       ...(extraHeaders ?? {}),
     },
   });
@@ -119,7 +116,9 @@ function safeJson<T>(raw: string, fallback: T): T {
 }
 
 function newId(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${prefix}-${hex}`;
 }
 
 function mapLead(row: LeadRow, history: HistoryRow[] = []) {
@@ -708,8 +707,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           )
           .bind(id)
           .all<VisitRow>();
+        // Resposta pública: sem e-mail do corretor nem id interno do lead.
+        const publicSession = mapPresentation(row);
+        delete (publicSession as { brokerEmail?: string }).brokerEmail;
+        delete (publicSession as { leadId?: number }).leadId;
         return json({
-          session: mapPresentation(row),
+          session: publicSession,
           property: property ? mapProperty(property) : null,
           visits: (visits.results ?? []).map((v) => ({
             tabId: v.tab_id,
