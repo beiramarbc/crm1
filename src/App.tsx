@@ -1,8 +1,10 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { AgendaProvider } from "./agenda/AgendaContext";
 import { AuthProvider } from "./auth/AuthContext";
 import { NotificationsProvider } from "./crm/NotificationsContext";
 import { PresentationsProvider } from "./crm/PresentationsContext";
 import { LeadsProvider } from "./leads/LeadsContext";
+import { AgendaPage } from "./pages/AgendaPage";
 import { ClientPresentationPage } from "./pages/ClientPresentationPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
@@ -20,29 +22,32 @@ export default function App() {
     <AuthProvider>
       <NotificationsProvider>
         <LeadsProvider>
-          <PropertiesProvider>
-            <PresentationsProvider>
-              <Routes>
-                <Route path="/" element={<Navigate to="/login" replace />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/cadastro" element={<SignupPage />} />
-                <Route path="/imoveis" element={<PropertiesHomePage />} />
-                <Route path="/imoveis/novo" element={<NewPropertyPage />} />
-                <Route
-                  path="/imoveis/:propertyId"
-                  element={<PropertyDetailPage />}
-                />
-                <Route
-                  path="/imoveis/:propertyId/apresentacao"
-                  element={<PresentationSendPage />}
-                />
-                <Route path="/inicio" element={<HomePage />} />
-                <Route path="/inicio/novo" element={<NewClientPage />} />
-                <Route path="/p/:token" element={<ClientPresentationPage />} />
-                <Route path="*" element={<Navigate to="/login" replace />} />
-              </Routes>
-            </PresentationsProvider>
-          </PropertiesProvider>
+          <AgendaProvider>
+            <PropertiesProvider>
+              <PresentationsProvider>
+                <Routes>
+                  <Route path="/" element={<Navigate to="/login" replace />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/cadastro" element={<SignupPage />} />
+                  <Route path="/imoveis" element={<PropertiesHomePage />} />
+                  <Route path="/imoveis/novo" element={<NewPropertyPage />} />
+                  <Route
+                    path="/imoveis/:propertyId"
+                    element={<PropertyDetailPage />}
+                  />
+                  <Route
+                    path="/imoveis/:propertyId/apresentacao"
+                    element={<PresentationSendPage />}
+                  />
+                  <Route path="/inicio" element={<HomePage />} />
+                  <Route path="/inicio/novo" element={<NewClientPage />} />
+                  <Route path="/agenda" element={<AgendaPage />} />
+                  <Route path="/p/:token" element={<ClientPresentationPage />} />
+                  <Route path="*" element={<Navigate to="/login" replace />} />
+                </Routes>
+              </PresentationsProvider>
+            </PropertiesProvider>
+          </AgendaProvider>
         </LeadsProvider>
       </NotificationsProvider>
     </AuthProvider>

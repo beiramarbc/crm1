@@ -1,0 +1,298 @@
+import { useEffect, useMemo, useState } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { useAgenda, type AgendaEvent } from "../agenda/AgendaContext";
+import { useAuth } from "../auth/AuthContext";
+import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { CrmNavChips } from "../components/CrmNavChips";
+import { useNotifications } from "../crm/NotificationsContext";
+
+type CalendarView = "diario" | "3dias" | "semanal" | "mensal";
+
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+const MONTHS = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+function startOfDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function addDays(date: Date, amount: number): Date {
+  const d = new Date(date);
+  d.setDate(d.getDate() + amount);
+  return d;
+}
+
+function sameDay(a: Date, b: Date): boolean {
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
+}
+
+function formatHour(iso: string): string {
+  return new Date(iso).toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function monthLabel(date: Date): string {
+  return `${MONTHS[date.getMonth()]} de ${date.getFullYear()}`;
+}
+
+function buildMonthCells(cursor: Date): Date[] {
+  const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
+  const start = addDays(first, -first.getDay());
+  return Array.from({ length: 42 }, (_, index) => addDays(start, index));
+}
+
+export function AgendaPage() {
+  const { user } = useAuth();
+  const { events, eventsOnDay } = useAgenda();
+  const { unreadCount, notifications, markAllRead } = useNotifications();
+  const [params] = useSearchParams();
+  const highlightId = params.get("destaque");
+
+  const [view, setView] = useState<CalendarView>("mensal");
+  const [cursor, setCursor] = useState(() => new Date());
+  const [showNotes, setShowNotes] = useState(false);
+
+  const today = startOfDay(new Date());
+  const monthCells = useMemo(() => buildMonthCells(cursor), [cursor]);
+
+  const focusEvent = useMemo(
+    () => events.find((item) => item.id === highlightId),
+    [events, highlightId],
+  );
+
+  useEffect(() => {
+    if (!focusEvent) return;
+    setCursor(new Date(focusEvent.startsAt));
+    setView("mensal");
+  }, [focusEvent]);
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ");
+  const greetingName =
+    (displayName || user.firstName || "corretor").charAt(0).toUpperCase() +
+    (displayName || user.firstName || "corretor").slice(1);
+
+  function shiftMonth(delta: number) {
+    setCursor((current) => {
+      const next = new Date(current);
+      next.setMonth(next.getMonth() + delta, 1);
+      return next;
+    });
+  }
+
+  function renderEventChip(event: AgendaEvent, compact = true) {
+    const highlighted = event.id === highlightId;
+    return (
+      <div
+        key={event.id}
+        className={`agenda-chip ${highlighted ? "is-highlight" : ""}`}
+        title={`${event.title} · ${formatHour(event.startsAt)}`}
+      >
+        {compact
+          ? `${formatHour(event.startsAt)} ${event.title}`
+          : `${formatHour(event.startsAt)} · ${event.title}`}
+      </div>
+    );
+  }
+
+  return (
+    <div className="agenda-shell">
+      <header className="agenda-header">
+        <div className="agenda-header__row">
+          <h1 className="agenda-header__greeting">Olá, {greetingName}</h1>
+          <div className="agenda-header__actions">
+            <button
+              type="button"
+              className="imoveis-icon-btn"
+              aria-label="Notificações"
+              onClick={() => {
+                setShowNotes((open) => !open);
+                if (!showNotes) markAllRead();
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 18.5a2 2 0 0 0 4 0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+              {unreadCount > 0 ? (
+                <span className="imoveis-icon-btn__badge">{unreadCount}</span>
+              ) : (
+                <span className="imoveis-icon-btn__dot" aria-hidden="true" />
+              )}
+            </button>
+            <button type="button" className="imoveis-icon-btn" aria-label="Novo">
+              +
+            </button>
+            <button type="button" className="imoveis-icon-btn" aria-label="Tema">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <CrmNavChips active="agenda" />
+        <p className="agenda-header__edition">Edição</p>
+      </header>
+
+      {showNotes ? (
+        <div className="imoveis-notes agenda-notes">
+          <h2>Avisos</h2>
+          {notifications.length === 0 ? (
+            <p>Nenhum aviso ainda.</p>
+          ) : (
+            <ul>
+              {notifications.slice(0, 6).map((note) => (
+                <li key={note.id}>
+                  <strong>{note.title}</strong>
+                  <span>{note.body}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+
+      {focusEvent ? (
+        <div className="agenda-banner">
+          Próximo contato com <strong>{focusEvent.title}</strong> amanhã às{" "}
+          {formatHour(focusEvent.startsAt)}.
+        </div>
+      ) : null}
+
+      <main className="agenda-main">
+        <div className="agenda-monthbar">
+          <button type="button" aria-label="Mês anterior" onClick={() => shiftMonth(-1)}>
+            ‹
+          </button>
+          <h2>{monthLabel(cursor)}</h2>
+          <button type="button" aria-label="Próximo mês" onClick={() => shiftMonth(1)}>
+            ›
+          </button>
+        </div>
+
+        <div className="agenda-views" role="tablist" aria-label="Visualização">
+          {(
+            [
+              ["diario", "Diário"],
+              ["3dias", "3 dias"],
+              ["semanal", "Semanal"],
+              ["mensal", "Mensal"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={view === id}
+              className={view === id ? "is-active" : ""}
+              onClick={() => setView(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {view === "mensal" ? (
+          <div className="agenda-month">
+            <div className="agenda-weekdays">
+              {WEEKDAYS.map((day) => (
+                <span key={day}>{day}</span>
+              ))}
+            </div>
+            <div className="agenda-grid">
+              {monthCells.map((day) => {
+                const inMonth = day.getMonth() === cursor.getMonth();
+                const isToday = sameDay(day, today);
+                const dayEvents = eventsOnDay(day);
+                const label =
+                  day.getDate() === 1
+                    ? `${day.getDate()} ${MONTHS[day.getMonth()].slice(0, 3).toLowerCase()}`
+                    : String(day.getDate());
+                return (
+                  <div
+                    key={day.toISOString()}
+                    className={`agenda-cell ${inMonth ? "" : "is-outside"} ${isToday ? "is-today" : ""}`}
+                  >
+                    <span className={`agenda-cell__day ${isToday ? "is-today" : ""}`}>
+                      {label}
+                    </span>
+                    <div className="agenda-cell__events">
+                      {dayEvents.slice(0, 2).map((event) => renderEventChip(event))}
+                      {dayEvents.length > 2 ? (
+                        <span className="agenda-more">+{dayEvents.length - 2}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <div className="agenda-list">
+            {Array.from(
+              {
+                length: view === "diario" ? 1 : view === "3dias" ? 3 : 7,
+              },
+              (_, index) => {
+                const day = addDays(startOfDay(cursor), index);
+                const dayEvents = eventsOnDay(day);
+                return (
+                  <section key={day.toISOString()} className="agenda-list__day">
+                    <h3>
+                      {WEEKDAYS[day.getDay()]} · {day.getDate()}{" "}
+                      {MONTHS[day.getMonth()].slice(0, 3)}
+                    </h3>
+                    {dayEvents.length === 0 ? (
+                      <p className="agenda-list__empty">Sem contatos</p>
+                    ) : (
+                      dayEvents.map((event) => renderEventChip(event, false))
+                    )}
+                  </section>
+                );
+              },
+            )}
+          </div>
+        )}
+      </main>
+
+      <BrokerBottomNav active="leads" />
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { useAgenda } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -13,6 +14,7 @@ export function PresentationSendPage() {
   const { user } = useAuth();
   const { getProperty } = useProperties();
   const { leads, addClient, appendHistory } = useLeads();
+  const { scheduleNextContact } = useAgenda();
   const { createSession } = usePresentations();
   const navigate = useNavigate();
   const property = getProperty(propertyId);
@@ -46,6 +48,7 @@ export function PresentationSendPage() {
       mode === "pick" && selectedLeadId !== ""
         ? leads.find((item) => item.id === selectedLeadId)
         : undefined;
+    let createdNewLead = false;
 
     if (mode === "new") {
       if (!name.trim() || !phone.trim() || !campaign.trim()) {
@@ -53,6 +56,7 @@ export function PresentationSendPage() {
         return;
       }
       lead = addClient({ name, phone, campaign });
+      createdNewLead = true;
     }
 
     if (!lead) {
@@ -84,8 +88,20 @@ export function PresentationSendPage() {
     });
 
     const url = `${window.location.origin}/p/${session.token}`;
-    setCreatedLink(url);
     void navigator.clipboard?.writeText(url).catch(() => undefined);
+
+    if (createdNewLead) {
+      const agendaEvent = scheduleNextContact({
+        leadId: lead.id,
+        name: lead.name,
+        phone: lead.phone,
+        campaign: lead.source,
+      });
+      navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
+      return;
+    }
+
+    setCreatedLink(url);
   }
 
   return (

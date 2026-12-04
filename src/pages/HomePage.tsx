@@ -1,6 +1,7 @@
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { CrmNavChips } from "../components/CrmNavChips";
 import { KanbanBoard } from "../components/kanban/KanbanBoard";
 
 export function HomePage() {
@@ -33,6 +34,7 @@ export function HomePage() {
 
       <main className="crm-main">
         <div className="crm-main__intro">
+          <CrmNavChips active="kanban" />
           <div className="crm-main__intro-row">
             <div>
               <h1 className="crm-main__heading">Clientes</h1>

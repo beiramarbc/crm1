@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useAgenda } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
@@ -8,6 +9,7 @@ import { useLeads } from "../leads/LeadsContext";
 export function NewClientPage() {
   const { user } = useAuth();
   const { addClient } = useLeads();
+  const { scheduleNextContact } = useAgenda();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -27,8 +29,14 @@ export function NewClientPage() {
       return;
     }
 
-    addClient({ name, phone, campaign });
-    navigate("/inicio", { replace: true });
+    const lead = addClient({ name, phone, campaign });
+    const agendaEvent = scheduleNextContact({
+      leadId: lead.id,
+      name: lead.name,
+      phone: lead.phone,
+      campaign: lead.source,
+    });
+    navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
   }
 
   return (
