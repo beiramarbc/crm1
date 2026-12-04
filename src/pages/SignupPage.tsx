@@ -11,6 +11,7 @@ export function SignupPage() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
@@ -24,7 +25,13 @@ export function SignupPage() {
     event.preventDefault();
     setError("");
 
-    if (!firstName.trim() || !lastName.trim() || !email.trim() || !password) {
+    if (
+      !firstName.trim() ||
+      !lastName.trim() ||
+      !email.trim() ||
+      !phone.trim() ||
+      !password
+    ) {
       setError("Preencha todos os campos para continuar.");
       return;
     }
@@ -41,7 +48,7 @@ export function SignupPage() {
 
     setLoading(true);
     try {
-      await signup({ firstName, lastName, email, password });
+      await signup({ firstName, lastName, email, phone, password });
       navigate("/imoveis", { replace: true });
     } catch {
       setError("Não foi possível criar a conta. Tente de novo.");
@@ -87,6 +94,16 @@ export function SignupPage() {
           placeholder="seu@email.com"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+        />
+        <TextField
+          id="signup-phone"
+          label="Telefone"
+          type="tel"
+          autoComplete="tel"
+          inputMode="tel"
+          placeholder="+55 (47) 99999-9999"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
         />
         <TextField
           id="signup-password"

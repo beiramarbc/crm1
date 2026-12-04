@@ -60,11 +60,20 @@ export function PresentationSendPage() {
       return;
     }
 
+    const brokerPhone = user?.phone?.trim() ?? "";
+    if (!brokerPhone) {
+      setError(
+        "Seu cadastro ainda não tem telefone. Faça o cadastro de novo incluindo o telefone do corretor.",
+      );
+      return;
+    }
+
     const session = createSession({
       propertyId: property!.id,
       propertyName: property!.name,
       leadId: lead.id,
       leadName: lead.name,
+      brokerPhone,
     });
 
     appendHistory(lead.id, {

@@ -13,6 +13,7 @@ export type PresentationSession = {
   propertyName: string;
   leadId: number;
   leadName: string;
+  brokerPhone: string;
   createdAt: string;
   openedAt?: string;
 };
@@ -30,6 +31,7 @@ type PresentationsContextValue = {
     propertyName: string;
     leadId: number;
     leadName: string;
+    brokerPhone: string;
   }) => PresentationSession;
   getSession: (token: string) => PresentationSession | undefined;
   markOpened: (token: string) => void;
@@ -65,13 +67,20 @@ export function PresentationsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PresentationsContextValue>(
     () => ({
       sessions,
-      createSession({ propertyId, propertyName, leadId, leadName }) {
+      createSession({
+        propertyId,
+        propertyName,
+        leadId,
+        leadName,
+        brokerPhone,
+      }) {
         const session: PresentationSession = {
           token: `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
           propertyId,
           propertyName,
           leadId,
           leadName,
+          brokerPhone,
           createdAt: new Date().toISOString(),
         };
         setSessions((current) => {
