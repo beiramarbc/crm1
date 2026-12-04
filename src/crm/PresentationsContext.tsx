@@ -1,11 +1,15 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
-import type { PropertyTabId } from "../data/properties";
+import { api } from "../api/client";
+import { useAuth } from "../auth/AuthContext";
+import type { Property, PropertyTabId } from "../data/properties";
 
 export type PresentationSession = {
   token: string;
@@ -13,6 +17,7 @@ export type PresentationSession = {
   propertyName: string;
   leadId: number;
   leadName: string;
+  brokerEmail?: string;
   brokerPhone: string;
   createdAt: string;
   openedAt?: string;
@@ -26,105 +31,117 @@ export type TabVisit = {
 
 type PresentationsContextValue = {
   sessions: PresentationSession[];
+  loading: boolean;
   createSession: (input: {
     propertyId: string;
     propertyName: string;
     leadId: number;
     leadName: string;
     brokerPhone: string;
-  }) => PresentationSession;
+  }) => Promise<PresentationSession>;
   getSession: (token: string) => PresentationSession | undefined;
-  markOpened: (token: string) => void;
-  recordTabVisit: (token: string, tabId: PropertyTabId, seconds: number) => void;
+  loadPresentation: (
+    token: string,
+  ) => Promise<{
+    session: PresentationSession;
+    property: Property | null;
+    visits: TabVisit[];
+  }>;
+  markOpened: (token: string) => Promise<void>;
+  recordTabVisit: (
+    token: string,
+    tabId: PropertyTabId,
+    seconds: number,
+  ) => Promise<void>;
   getVisits: (token: string) => TabVisit[];
+  refresh: () => Promise<void>;
 };
-
-const SESSIONS_KEY = "beiramar-crm-presentations";
-const VISITS_KEY = "beiramar-crm-presentation-visits";
 
 const PresentationsContext = createContext<PresentationsContextValue | null>(
   null,
 );
 
-function readJson<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
 export function PresentationsProvider({ children }: { children: ReactNode }) {
-  const [sessions, setSessions] = useState<PresentationSession[]>(() =>
-    readJson(SESSIONS_KEY, []),
-  );
-  const [visits, setVisits] = useState<Record<string, TabVisit[]>>(() =>
-    readJson(VISITS_KEY, {}),
-  );
+  const { user } = useAuth();
+  const [sessions, setSessions] = useState<PresentationSession[]>([]);
+  const [visits, setVisits] = useState<Record<string, TabVisit[]>>({});
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    if (!user) {
+      setSessions([]);
+      return;
+    }
+    const rows = await api.listPresentations();
+    setSessions(rows);
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!user) {
+        setSessions([]);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      try {
+        await refresh();
+      } catch {
+        if (!cancelled) setSessions([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, refresh]);
 
   const value = useMemo<PresentationsContextValue>(
     () => ({
       sessions,
-      createSession({
-        propertyId,
-        propertyName,
-        leadId,
-        leadName,
-        brokerPhone,
-      }) {
-        const session: PresentationSession = {
-          token: `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
-          propertyId,
-          propertyName,
-          leadId,
-          leadName,
-          brokerPhone,
-          createdAt: new Date().toISOString(),
-        };
-        setSessions((current) => {
-          const updated = [session, ...current];
-          localStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
-          return updated;
-        });
+      loading,
+      async createSession(input) {
+        const session = await api.createPresentation(input);
+        setSessions((current) => [
+          session,
+          ...current.filter((item) => item.token !== session.token),
+        ]);
         return session;
       },
       getSession(token) {
         return sessions.find((item) => item.token === token);
       },
-      markOpened(token) {
+      async loadPresentation(token) {
+        const bundle = await api.getPresentation(token);
         setSessions((current) => {
-          const updated = current.map((item) =>
-            item.token === token && !item.openedAt
-              ? { ...item, openedAt: new Date().toISOString() }
-              : item,
-          );
-          localStorage.setItem(SESSIONS_KEY, JSON.stringify(updated));
-          return updated;
+          const without = current.filter((item) => item.token !== token);
+          return [bundle.session, ...without];
         });
+        setVisits((current) => ({ ...current, [token]: bundle.visits }));
+        return bundle;
       },
-      recordTabVisit(token, tabId, seconds) {
+      async markOpened(token) {
+        const updated = await api.markPresentationOpened(token);
+        setSessions((current) =>
+          current.map((item) => (item.token === token ? updated : item)),
+        );
+      },
+      async recordTabVisit(token, tabId, seconds) {
         if (seconds < 1) return;
-        setVisits((current) => {
-          const entry: TabVisit = {
-            tabId,
-            seconds,
-            at: new Date().toISOString(),
-          };
-          const updated = {
-            ...current,
-            [token]: [...(current[token] ?? []), entry],
-          };
-          localStorage.setItem(VISITS_KEY, JSON.stringify(updated));
-          return updated;
-        });
+        const entry = await api.recordPresentationVisit(token, tabId, seconds);
+        setVisits((current) => ({
+          ...current,
+          [token]: [...(current[token] ?? []), entry],
+        }));
       },
       getVisits(token) {
         return visits[token] ?? [];
       },
+      refresh,
     }),
-    [sessions, visits],
+    [sessions, visits, loading, refresh],
   );
 
   return (

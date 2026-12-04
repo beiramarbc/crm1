@@ -6,10 +6,12 @@ import { useNotifications } from "../crm/NotificationsContext";
 import { useProperties } from "../properties/PropertiesContext";
 
 export function PropertiesHomePage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { sections, propertiesByZone } = useProperties();
   const { notifications, unreadCount, markAllRead } = useNotifications();
   const [showNotes, setShowNotes] = useState(false);
+
+  if (authLoading) return null;
 
   if (!user) {
     return <Navigate to="/login" replace />;

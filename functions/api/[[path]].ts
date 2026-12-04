@@ -1,0 +1,915 @@
+import {
+  clearSessionCookie,
+  ensureGerenteBootstrap,
+  getSessionUser,
+  hashPassword,
+  mapBroker,
+  newToken,
+  sessionCookie,
+  sessionExpiry,
+  verifyPassword,
+  type BrokerRow,
+  type SessionUser,
+} from "../_lib/auth";
+
+type Env = {
+  DB: D1Database;
+  GERENTE_EMAIL?: string;
+  GERENTE_PASSWORD?: string;
+};
+
+type LeadRow = {
+  id: number;
+  broker_email: string;
+  name: string;
+  phone: string;
+  source: string;
+  tags_json: string;
+  location: string | null;
+  interest: string | null;
+  value_label: string | null;
+  note: string | null;
+  column_id: string;
+};
+
+type HistoryRow = {
+  id: string;
+  lead_id: number;
+  at: string;
+  kind: string;
+  summary: string;
+  property_id: string | null;
+  property_name: string | null;
+  tab_id: string | null;
+  seconds: number | null;
+};
+
+type PropertyRow = {
+  id: string;
+  name: string;
+  zone: string;
+  image: string;
+  tabs_json: string;
+};
+
+type AgendaRow = {
+  id: string;
+  broker_email: string;
+  lead_id: number;
+  title: string;
+  phone: string;
+  campaign: string;
+  starts_at: string;
+};
+
+type PresentationRow = {
+  token: string;
+  property_id: string;
+  property_name: string;
+  lead_id: number;
+  lead_name: string;
+  broker_email: string;
+  broker_phone: string;
+  created_at: string;
+  opened_at: string | null;
+};
+
+type VisitRow = {
+  tab_id: string;
+  seconds: number;
+  at: string;
+};
+
+function json(
+  data: unknown,
+  status = 200,
+  extraHeaders?: HeadersInit,
+): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "access-control-allow-origin": "*",
+      "access-control-allow-methods": "GET,POST,OPTIONS",
+      "access-control-allow-headers": "content-type, authorization",
+      "access-control-allow-credentials": "true",
+      ...(extraHeaders ?? {}),
+    },
+  });
+}
+
+function bad(message: string, status = 400): Response {
+  return json({ error: message }, status);
+}
+
+async function readJson<T>(request: Request): Promise<T | null> {
+  try {
+    return (await request.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+function safeJson<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function newId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function mapLead(row: LeadRow, history: HistoryRow[] = []) {
+  return {
+    id: row.id,
+    brokerEmail: row.broker_email,
+    name: row.name,
+    phone: row.phone,
+    source: row.source,
+    tags: safeJson(row.tags_json, [] as unknown[]),
+    location: row.location ?? undefined,
+    interest: row.interest ?? undefined,
+    value: row.value_label ?? undefined,
+    note: row.note ?? undefined,
+    columnId: row.column_id,
+    history: history.map((h) => ({
+      id: h.id,
+      at: h.at,
+      kind: h.kind,
+      summary: h.summary,
+      propertyId: h.property_id ?? undefined,
+      propertyName: h.property_name ?? undefined,
+      tabId: h.tab_id ?? undefined,
+      seconds: h.seconds ?? undefined,
+    })),
+  };
+}
+
+function mapProperty(row: PropertyRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    zone: row.zone,
+    image: row.image,
+    tabs: safeJson(row.tabs_json, [] as unknown[]),
+  };
+}
+
+function mapAgenda(row: AgendaRow) {
+  return {
+    id: row.id,
+    brokerEmail: row.broker_email,
+    leadId: row.lead_id,
+    title: row.title,
+    phone: row.phone,
+    campaign: row.campaign,
+    startsAt: row.starts_at,
+  };
+}
+
+function mapPresentation(row: PresentationRow) {
+  return {
+    token: row.token,
+    propertyId: row.property_id,
+    propertyName: row.property_name,
+    leadId: row.lead_id,
+    leadName: row.lead_name,
+    brokerEmail: row.broker_email,
+    brokerPhone: row.broker_phone,
+    createdAt: row.created_at,
+    openedAt: row.opened_at ?? undefined,
+  };
+}
+
+async function requireUser(
+  db: D1Database,
+  request: Request,
+): Promise<SessionUser | Response> {
+  const user = await getSessionUser(db, request);
+  if (!user) return bad("Faça login para continuar.", 401);
+  return user;
+}
+
+function isGerente(user: SessionUser): boolean {
+  return user.role === "gerente";
+}
+
+async function loadLeads(db: D1Database, user: SessionUser, brokerFilter?: string | null) {
+  let sql = `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, column_id
+             FROM leads`;
+  const binds: string[] = [];
+
+  if (isGerente(user)) {
+    if (brokerFilter) {
+      sql += ` WHERE broker_email = ?`;
+      binds.push(brokerFilter.toLowerCase());
+    }
+  } else {
+    sql += ` WHERE broker_email = ?`;
+    binds.push(user.email);
+  }
+  sql += ` ORDER BY id DESC`;
+
+  const stmt = db.prepare(sql);
+  const leads = binds.length
+    ? await stmt.bind(...binds).all<LeadRow>()
+    : await stmt.all<LeadRow>();
+
+  const history = await db
+    .prepare(
+      `SELECT id, lead_id, at, kind, summary, property_id, property_name, tab_id, seconds
+       FROM lead_history ORDER BY at DESC`,
+    )
+    .all<HistoryRow>();
+  const byLead = new Map<number, HistoryRow[]>();
+  for (const row of history.results ?? []) {
+    const list = byLead.get(row.lead_id) ?? [];
+    list.push(row);
+    byLead.set(row.lead_id, list);
+  }
+  return (leads.results ?? []).map((row) => mapLead(row, byLead.get(row.id) ?? []));
+}
+
+async function assertLeadAccess(
+  db: D1Database,
+  user: SessionUser,
+  leadId: number,
+): Promise<LeadRow | Response> {
+  const row = await db
+    .prepare(
+      `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, column_id
+       FROM leads WHERE id = ?`,
+    )
+    .bind(leadId)
+    .first<LeadRow>();
+  if (!row) return bad("Lead não encontrado", 404);
+  if (!isGerente(user) && row.broker_email !== user.email) {
+    return bad("Sem permissão para este lead.", 403);
+  }
+  return row;
+}
+
+export const onRequest: PagesFunction<Env> = async (context) => {
+  const { request, env, params } = context;
+  if (!env.DB) {
+    return bad(
+      "Banco D1 não configurado. Crie o banco e faça o bind DB no projeto Pages.",
+      503,
+    );
+  }
+
+  if (request.method === "OPTIONS") {
+    return json({ ok: true });
+  }
+
+  const segments = Array.isArray(params.path)
+    ? params.path
+    : params.path
+      ? [params.path]
+      : [];
+  const [resource, id, action] = segments;
+  const db = env.DB;
+  const url = new URL(request.url);
+  const secureCookie = url.protocol === "https:";
+
+  try {
+    await ensureGerenteBootstrap(db, env);
+
+    if (resource === "health" && request.method === "GET") {
+      return json({ ok: true });
+    }
+
+    // ——— Auth ———
+    if (resource === "auth") {
+      if (id === "me" && request.method === "GET") {
+        const user = await getSessionUser(db, request);
+        if (!user) return bad("Não autenticado", 401);
+        return json({ user });
+      }
+
+      if (id === "logout" && request.method === "POST") {
+        const token = (await getSessionUser(db, request))
+          ? // delete by cookie token
+            null
+          : null;
+        void token;
+        const cookies = request.headers.get("cookie") ?? "";
+        const match = /beiramar_session=([^;]+)/.exec(cookies);
+        if (match?.[1]) {
+          await db
+            .prepare(`DELETE FROM sessions WHERE token = ?`)
+            .bind(decodeURIComponent(match[1]))
+            .run();
+        }
+        return json({ ok: true }, 200, {
+          "set-cookie": clearSessionCookie(secureCookie),
+        });
+      }
+
+      if (id === "login" && request.method === "POST") {
+        const body = await readJson<{ email?: string; password?: string }>(
+          request,
+        );
+        const email = body?.email?.trim().toLowerCase();
+        const password = body?.password ?? "";
+        if (!email || !password) return bad("Informe e-mail e senha.");
+
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<BrokerRow>();
+        if (!row?.password_hash) {
+          return bad("E-mail ou senha incorretos.", 401);
+        }
+        const ok = await verifyPassword(password, row.password_hash);
+        if (!ok) return bad("E-mail ou senha incorretos.", 401);
+
+        const token = newToken();
+        const expires = sessionExpiry();
+        await db
+          .prepare(
+            `INSERT INTO sessions (token, broker_email, expires_at, created_at)
+             VALUES (?, ?, ?, ?)`,
+          )
+          .bind(token, email, expires.toISOString(), new Date().toISOString())
+          .run();
+
+        return json(
+          { user: mapBroker(row) },
+          200,
+          { "set-cookie": sessionCookie(token, expires, secureCookie) },
+        );
+      }
+
+      if (id === "signup" && request.method === "POST") {
+        const body = await readJson<{
+          firstName?: string;
+          lastName?: string;
+          email?: string;
+          phone?: string;
+          password?: string;
+        }>(request);
+        const email = body?.email?.trim().toLowerCase();
+        const password = body?.password ?? "";
+        const firstName = body?.firstName?.trim() ?? "";
+        const lastName = body?.lastName?.trim() ?? "";
+        const phone = body?.phone?.trim() ?? "";
+        if (!email || !password || !firstName || !phone) {
+          return bad("Preencha nome, telefone, e-mail e senha.");
+        }
+        if (password.length < 6) {
+          return bad("A senha precisa ter pelo menos 6 caracteres.");
+        }
+
+        const existing = await db
+          .prepare(`SELECT email FROM brokers WHERE email = ?`)
+          .bind(email)
+          .first();
+        if (existing) return bad("Este e-mail já está cadastrado.", 409);
+
+        const passwordHash = await hashPassword(password);
+        const updatedAt = new Date().toISOString();
+        await db
+          .prepare(
+            `INSERT INTO brokers (email, first_name, last_name, phone, password_hash, role, updated_at)
+             VALUES (?, ?, ?, ?, ?, 'corretor', ?)`,
+          )
+          .bind(email, firstName, lastName, phone, passwordHash, updatedAt)
+          .run();
+
+        const token = newToken();
+        const expires = sessionExpiry();
+        await db
+          .prepare(
+            `INSERT INTO sessions (token, broker_email, expires_at, created_at)
+             VALUES (?, ?, ?, ?)`,
+          )
+          .bind(token, email, expires.toISOString(), updatedAt)
+          .run();
+
+        return json(
+          {
+            user: {
+              email,
+              firstName,
+              lastName,
+              phone,
+              role: "corretor" as const,
+            },
+          },
+          201,
+          { "set-cookie": sessionCookie(token, expires, secureCookie) },
+        );
+      }
+    }
+
+    // ——— Brokers (gerente lista corretores) ———
+    if (resource === "brokers" && request.method === "GET" && !id) {
+      const user = await requireUser(db, request);
+      if (user instanceof Response) return user;
+      if (!isGerente(user)) return bad("Só o gerente pode listar corretores.", 403);
+      const rows = await db
+        .prepare(
+          `SELECT email, first_name, last_name, phone, password_hash, role
+           FROM brokers ORDER BY role DESC, first_name ASC`,
+        )
+        .all<BrokerRow>();
+      return json((rows.results ?? []).map(mapBroker));
+    }
+
+    // ——— Properties (catálogo compartilhado; leitura autenticada; cliente via apresentação) ———
+    if (resource === "properties") {
+      if (request.method === "GET" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const rows = await db
+          .prepare(
+            `SELECT id, name, zone, image, tabs_json FROM properties ORDER BY created_at ASC, id ASC`,
+          )
+          .all<PropertyRow>();
+        return json((rows.results ?? []).map(mapProperty));
+      }
+
+      if (request.method === "GET" && id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const row = await db
+          .prepare(
+            `SELECT id, name, zone, image, tabs_json FROM properties WHERE id = ?`,
+          )
+          .bind(id)
+          .first<PropertyRow>();
+        if (!row) return bad("Imóvel não encontrado", 404);
+        return json(mapProperty(row));
+      }
+
+      if (request.method === "POST" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          name?: string;
+          zone?: string;
+          image?: string;
+          tabs?: unknown;
+        }>(request);
+        if (!body?.name?.trim() || !body.zone || !body.image || !body.tabs) {
+          return bad("Dados do imóvel incompletos");
+        }
+        const propertyId = `custom-${Date.now()}`;
+        const createdAt = new Date().toISOString();
+        await db
+          .prepare(
+            `INSERT INTO properties (id, name, zone, image, tabs_json, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            propertyId,
+            body.name.trim(),
+            body.zone,
+            body.image,
+            JSON.stringify(body.tabs),
+            createdAt,
+          )
+          .run();
+        return json(
+          mapProperty({
+            id: propertyId,
+            name: body.name.trim(),
+            zone: body.zone,
+            image: body.image,
+            tabs_json: JSON.stringify(body.tabs),
+          }),
+          201,
+        );
+      }
+    }
+
+    // ——— Leads ———
+    if (resource === "leads") {
+      if (request.method === "GET" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const broker = url.searchParams.get("broker");
+        return json(await loadLeads(db, user, broker));
+      }
+
+      if (request.method === "POST" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          name?: string;
+          phone?: string;
+          campaign?: string;
+        }>(request);
+        if (!body?.name?.trim() || !body.phone?.trim() || !body.campaign?.trim()) {
+          return bad("Preencha nome, telefone e campanha");
+        }
+        const createdAt = new Date().toISOString();
+        const result = await db
+          .prepare(
+            `INSERT INTO leads (broker_email, name, phone, source, tags_json, column_id, created_at)
+             VALUES (?, ?, ?, ?, '[]', 'novos-leads', ?)`,
+          )
+          .bind(
+            user.email,
+            body.name.trim(),
+            body.phone.trim(),
+            body.campaign.trim(),
+            createdAt,
+          )
+          .run();
+        const leadId = Number(result.meta.last_row_id);
+        return json(
+          {
+            id: leadId,
+            brokerEmail: user.email,
+            name: body.name.trim(),
+            phone: body.phone.trim(),
+            source: body.campaign.trim(),
+            tags: [],
+            columnId: "novos-leads",
+            history: [],
+          },
+          201,
+        );
+      }
+
+      if (request.method === "POST" && id && action === "history") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const leadId = Number(id);
+        if (!Number.isFinite(leadId)) return bad("Lead inválido");
+        const lead = await assertLeadAccess(db, user, leadId);
+        if (lead instanceof Response) return lead;
+
+        const body = await readJson<{
+          kind?: string;
+          summary?: string;
+          propertyId?: string;
+          propertyName?: string;
+          tabId?: string;
+          seconds?: number;
+          at?: string;
+        }>(request);
+        if (!body?.kind || !body.summary) return bad("Histórico incompleto");
+        const historyId = newId("h");
+        const at = body.at ?? new Date().toISOString();
+        await db
+          .prepare(
+            `INSERT INTO lead_history
+             (id, lead_id, at, kind, summary, property_id, property_name, tab_id, seconds)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            historyId,
+            leadId,
+            at,
+            body.kind,
+            body.summary,
+            body.propertyId ?? null,
+            body.propertyName ?? null,
+            body.tabId ?? null,
+            body.seconds ?? null,
+          )
+          .run();
+        return json(
+          {
+            id: historyId,
+            at,
+            kind: body.kind,
+            summary: body.summary,
+            propertyId: body.propertyId,
+            propertyName: body.propertyName,
+            tabId: body.tabId,
+            seconds: body.seconds,
+          },
+          201,
+        );
+      }
+    }
+
+    // ——— Agenda ———
+    if (resource === "agenda") {
+      if (request.method === "GET") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const broker = url.searchParams.get("broker");
+        let sql = `SELECT id, broker_email, lead_id, title, phone, campaign, starts_at
+                   FROM agenda_events`;
+        const binds: string[] = [];
+        if (isGerente(user)) {
+          if (broker) {
+            sql += ` WHERE broker_email = ?`;
+            binds.push(broker.toLowerCase());
+          }
+        } else {
+          sql += ` WHERE broker_email = ?`;
+          binds.push(user.email);
+        }
+        sql += ` ORDER BY starts_at ASC`;
+        const stmt = db.prepare(sql);
+        const rows = binds.length
+          ? await stmt.bind(...binds).all<AgendaRow>()
+          : await stmt.all<AgendaRow>();
+        return json((rows.results ?? []).map(mapAgenda));
+      }
+
+      if (request.method === "POST") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          leadId?: number;
+          name?: string;
+          phone?: string;
+          campaign?: string;
+          startsAt?: string;
+        }>(request);
+        if (
+          body?.leadId == null ||
+          !body.name?.trim() ||
+          !body.phone?.trim() ||
+          !body.campaign?.trim()
+        ) {
+          return bad("Dados da agenda incompletos");
+        }
+        const lead = await assertLeadAccess(db, user, body.leadId);
+        if (lead instanceof Response) return lead;
+
+        const eventId = newId("evt");
+        const startsAt =
+          body.startsAt ??
+          (() => {
+            const next = new Date();
+            next.setDate(next.getDate() + 1);
+            next.setHours(14, 0, 0, 0);
+            return next.toISOString();
+          })();
+        const createdAt = new Date().toISOString();
+        await db
+          .prepare(
+            `INSERT INTO agenda_events
+             (id, broker_email, lead_id, title, phone, campaign, starts_at, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            eventId,
+            lead.broker_email,
+            body.leadId,
+            body.name.trim(),
+            body.phone.trim(),
+            body.campaign.trim(),
+            startsAt,
+            createdAt,
+          )
+          .run();
+        return json(
+          {
+            id: eventId,
+            brokerEmail: lead.broker_email,
+            leadId: body.leadId,
+            title: body.name.trim(),
+            phone: body.phone.trim(),
+            campaign: body.campaign.trim(),
+            startsAt,
+          },
+          201,
+        );
+      }
+    }
+
+    // ——— Presentations ———
+    // GET by token is PUBLIC (visão do cliente). Mutations de visita também públicas.
+    if (resource === "presentations") {
+      if (request.method === "GET" && id && !action) {
+        const row = await db
+          .prepare(
+            `SELECT token, property_id, property_name, lead_id, lead_name, broker_email, broker_phone, created_at, opened_at
+             FROM presentations WHERE token = ?`,
+          )
+          .bind(id)
+          .first<PresentationRow>();
+        if (!row) return bad("Apresentação não encontrada", 404);
+        const property = await db
+          .prepare(
+            `SELECT id, name, zone, image, tabs_json FROM properties WHERE id = ?`,
+          )
+          .bind(row.property_id)
+          .first<PropertyRow>();
+        const visits = await db
+          .prepare(
+            `SELECT tab_id, seconds, at FROM presentation_visits
+             WHERE token = ? ORDER BY at ASC`,
+          )
+          .bind(id)
+          .all<VisitRow>();
+        return json({
+          session: mapPresentation(row),
+          property: property ? mapProperty(property) : null,
+          visits: (visits.results ?? []).map((v) => ({
+            tabId: v.tab_id,
+            seconds: v.seconds,
+            at: v.at,
+          })),
+        });
+      }
+
+      if (request.method === "GET" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        let sql = `SELECT token, property_id, property_name, lead_id, lead_name, broker_email, broker_phone, created_at, opened_at
+                   FROM presentations`;
+        const binds: string[] = [];
+        if (!isGerente(user)) {
+          sql += ` WHERE broker_email = ?`;
+          binds.push(user.email);
+        }
+        sql += ` ORDER BY created_at DESC`;
+        const stmt = db.prepare(sql);
+        const rows = binds.length
+          ? await stmt.bind(...binds).all<PresentationRow>()
+          : await stmt.all<PresentationRow>();
+        return json((rows.results ?? []).map(mapPresentation));
+      }
+
+      if (request.method === "POST" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          propertyId?: string;
+          propertyName?: string;
+          leadId?: number;
+          leadName?: string;
+          brokerPhone?: string;
+        }>(request);
+        if (
+          !body?.propertyId ||
+          !body.propertyName ||
+          body.leadId == null ||
+          !body.leadName ||
+          !body.brokerPhone?.trim()
+        ) {
+          return bad("Dados da apresentação incompletos");
+        }
+        const lead = await assertLeadAccess(db, user, body.leadId);
+        if (lead instanceof Response) return lead;
+
+        const token = newId("p");
+        const createdAt = new Date().toISOString();
+        await db
+          .prepare(
+            `INSERT INTO presentations
+             (token, property_id, property_name, lead_id, lead_name, broker_email, broker_phone, created_at, opened_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+          )
+          .bind(
+            token,
+            body.propertyId,
+            body.propertyName,
+            body.leadId,
+            body.leadName,
+            lead.broker_email,
+            body.brokerPhone.trim(),
+            createdAt,
+          )
+          .run();
+        return json(
+          {
+            token,
+            propertyId: body.propertyId,
+            propertyName: body.propertyName,
+            leadId: body.leadId,
+            leadName: body.leadName,
+            brokerEmail: lead.broker_email,
+            brokerPhone: body.brokerPhone.trim(),
+            createdAt,
+          },
+          201,
+        );
+      }
+
+      // Public: mark opened + record history-ish side effects via client calling authenticated APIs is wrong.
+      // Client page is public — open + visits are public; lead history for broker is written if we can find lead.
+      if (request.method === "POST" && id && action === "open") {
+        const openedAt = new Date().toISOString();
+        const existing = await db
+          .prepare(
+            `SELECT token, property_id, property_name, lead_id, lead_name, broker_email, broker_phone, created_at, opened_at
+             FROM presentations WHERE token = ?`,
+          )
+          .bind(id)
+          .first<PresentationRow>();
+        if (!existing) return bad("Apresentação não encontrada", 404);
+
+        const firstOpen = !existing.opened_at;
+        await db
+          .prepare(
+            `UPDATE presentations
+             SET opened_at = COALESCE(opened_at, ?)
+             WHERE token = ?`,
+          )
+          .bind(openedAt, id)
+          .run();
+
+        if (firstOpen) {
+          const historyId = newId("h");
+          await db
+            .prepare(
+              `INSERT INTO lead_history
+               (id, lead_id, at, kind, summary, property_id, property_name, tab_id, seconds)
+               VALUES (?, ?, ?, 'presentation_opened', ?, ?, ?, NULL, NULL)`,
+            )
+            .bind(
+              historyId,
+              existing.lead_id,
+              openedAt,
+              `${existing.lead_name} abriu a apresentação de ${existing.property_name}`,
+              existing.property_id,
+              existing.property_name,
+            )
+            .run();
+        }
+
+        const row = await db
+          .prepare(
+            `SELECT token, property_id, property_name, lead_id, lead_name, broker_email, broker_phone, created_at, opened_at
+             FROM presentations WHERE token = ?`,
+          )
+          .bind(id)
+          .first<PresentationRow>();
+        return json(mapPresentation(row!));
+      }
+
+      if (request.method === "POST" && id && action === "visits") {
+        const body = await readJson<{
+          tabId?: string;
+          seconds?: number;
+        }>(request);
+        if (!body?.tabId || body.seconds == null || body.seconds < 1) {
+          return bad("Visita inválida");
+        }
+        const existing = await db
+          .prepare(
+            `SELECT token, property_id, property_name, lead_id, lead_name FROM presentations WHERE token = ?`,
+          )
+          .bind(id)
+          .first<{
+            token: string;
+            property_id: string;
+            property_name: string;
+            lead_id: number;
+            lead_name: string;
+          }>();
+        if (!existing) return bad("Apresentação não encontrada", 404);
+
+        const at = new Date().toISOString();
+        await db
+          .prepare(
+            `INSERT INTO presentation_visits (token, tab_id, seconds, at)
+             VALUES (?, ?, ?, ?)`,
+          )
+          .bind(id, body.tabId, body.seconds, at)
+          .run();
+
+        const tabLabels: Record<string, string> = {
+          empreendimento: "Empreendimento",
+          apartamento: "Apartamento",
+          localizacao: "Localização",
+          condicao: "Condição de pagamento",
+        };
+        const label = tabLabels[body.tabId] ?? body.tabId;
+        const historyId = newId("h");
+        await db
+          .prepare(
+            `INSERT INTO lead_history
+             (id, lead_id, at, kind, summary, property_id, property_name, tab_id, seconds)
+             VALUES (?, ?, ?, 'tab_view', ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            historyId,
+            existing.lead_id,
+            at,
+            `${existing.lead_name} ficou ${body.seconds}s em ${label}`,
+            existing.property_id,
+            existing.property_name,
+            body.tabId,
+            body.seconds,
+          )
+          .run();
+
+        return json({ tabId: body.tabId, seconds: body.seconds, at }, 201);
+      }
+    }
+
+    return bad(`Rota não encontrada: ${url.pathname}`, 404);
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Erro interno no servidor";
+    return bad(message, 500);
+  }
+};

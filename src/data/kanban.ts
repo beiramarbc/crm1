@@ -16,6 +16,7 @@ export type LeadHistoryEntry = {
 
 export type Lead = {
   id: number;
+  brokerEmail?: string;
   name: string;
   source: string;
   tags: LeadTag[];

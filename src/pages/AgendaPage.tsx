@@ -3,6 +3,7 @@ import { Navigate, useSearchParams } from "react-router-dom";
 import { useAgenda, type AgendaEvent } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
 import { CrmNavChips } from "../components/CrmNavChips";
 import { useNotifications } from "../crm/NotificationsContext";
 
@@ -63,7 +64,7 @@ function buildMonthCells(cursor: Date): Date[] {
 }
 
 export function AgendaPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { events, eventsOnDay } = useAgenda();
   const { unreadCount, notifications, markAllRead } = useNotifications();
   const [params] = useSearchParams();
@@ -86,6 +87,8 @@ export function AgendaPage() {
     setCursor(new Date(focusEvent.startsAt));
     setView("mensal");
   }, [focusEvent]);
+
+  if (authLoading) return null;
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -168,6 +171,7 @@ export function AgendaPage() {
         </div>
 
         <CrmNavChips active="agenda" />
+        <BrokerScopeFilter />
         <p className="agenda-header__edition">Edição</p>
       </header>
 
