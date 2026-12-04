@@ -1,1 +1,61 @@
-# crm1
+# Beira Mar BC — CRM
+
+Sistema simples para corretores da imobiliária **Beira Mar BC**.  
+Telas de **Login**, **Imóveis**, **ficha do empreendimento**, **Leads** e **apresentação rastreável**.
+
+## Como rodar no computador
+
+1. Instale o [Node.js](https://nodejs.org/) (versão 20 ou mais nova).
+2. Abra a pasta do projeto no terminal.
+3. Rode:
+
+```bash
+npm install
+npm run dev
+```
+
+4. Abra o endereço que aparecer (geralmente `http://localhost:5173`).
+
+Para gerar a versão de publicação:
+
+```bash
+npm run build
+```
+
+Os arquivos finais ficam na pasta `dist`.
+
+## Publicar na Cloudflare (automático)
+
+Quando o site estiver ligado à Cloudflare Pages, **cada atualização na branch `main`** sobe sozinha para a internet.
+
+### O que o Maicon precisa fazer uma vez (no navegador)
+
+1. Entre em [Cloudflare Dashboard](https://dash.cloudflare.com/).
+2. No menu, abra **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
+3. Autorize a conta GitHub da Beira Mar BC (se pedir).
+4. Escolha o repositório **`beiramarbc/crm1`**.
+5. Configure assim:
+   - **Production branch:** `main`
+   - **Framework preset:** Vite (ou None)
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist`
+6. Clique em **Save and Deploy**.
+
+## Rotas do app
+
+| Endereço | Tela |
+|---|---|
+| `/login` | Entrar |
+| `/cadastro` | Cadastrar |
+| `/imoveis` | Home de imóveis (após entrar) |
+| `/imoveis/novo` | Cadastrar imóvel (foto/vídeo por aba) |
+| `/imoveis/:id` | Ficha do imóvel (4 abas) |
+| `/imoveis/:id/apresentacao` | Enviar apresentação rastreável |
+| `/inicio` | Quadro de clientes / Leads |
+| `/inicio/novo` | Cadastro rápido de lead |
+| `/p/:token` | Visão do cliente (sem login) |
+
+Na ficha: **Imóveis** · **Apresentação rastreável** · **Leads**.  
+Quando o lead abre `/p/...`, o corretor vê aviso no sino e o histórico no cartão do lead.
+
+A autenticação e os arquivos de mídia ficam só no navegador por enquanto.
