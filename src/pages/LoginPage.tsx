@@ -14,7 +14,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   if (user) {
-    return <Navigate to="/inicio" replace />;
+    return <Navigate to="/imoveis" replace />;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -29,7 +29,7 @@ export function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-      navigate("/inicio", { replace: true });
+      navigate("/imoveis", { replace: true });
     } catch {
       setError("Não foi possível entrar. Tente de novo.");
     } finally {

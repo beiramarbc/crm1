@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" fill="none">
+  <defs>
+    <linearGradient id="ocean" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#89c2d9"/>
+      <stop offset="50%" stop-color="#468faf"/>
+      <stop offset="100%" stop-color="#01497c"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#ocean)"/>
+  <path d="M108 30c18 0 34 70 34 150H74c0-80 16-150 34-150z" fill="#e9ecef"/>
+  <path d="M108 40c12 0 24 60 24 140H84c0-80 12-140 24-140z" fill="#ced4da"/>
+  <rect x="96" y="70" width="10" height="10" rx="1" fill="#adb5bd"/>
+  <rect x="110" y="70" width="10" height="10" rx="1" fill="#adb5bd"/>
+  <rect x="96" y="95" width="10" height="10" rx="1" fill="#adb5bd"/>
+  <rect x="110" y="95" width="10" height="10" rx="1" fill="#adb5bd"/>
+  <rect x="96" y="120" width="10" height="10" rx="1" fill="#adb5bd"/>
+  <rect x="110" y="120" width="10" height="10" rx="1" fill="#adb5bd"/>
+  <rect x="96" y="145" width="10" height="10" rx="1" fill="#adb5bd"/>
+  <rect x="110" y="145" width="10" height="10" rx="1" fill="#adb5bd"/>
+  <path d="M0 188c30-10 60 8 90 4s55-18 90-8 40 12 60 8v48H0V188z" fill="#012a4a" opacity=".55"/>
+</svg>

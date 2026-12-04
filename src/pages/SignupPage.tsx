@@ -17,7 +17,7 @@ export function SignupPage() {
   const [loading, setLoading] = useState(false);
 
   if (user) {
-    return <Navigate to="/inicio" replace />;
+    return <Navigate to="/imoveis" replace />;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -42,7 +42,7 @@ export function SignupPage() {
     setLoading(true);
     try {
       await signup({ firstName, lastName, email, password });
-      navigate("/inicio", { replace: true });
+      navigate("/imoveis", { replace: true });
     } catch {
       setError("Não foi possível criar a conta. Tente de novo.");
     } finally {

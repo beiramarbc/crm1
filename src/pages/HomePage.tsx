@@ -1,5 +1,6 @@
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
+import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { KanbanBoard } from "../components/kanban/KanbanBoard";
 
 export function HomePage() {
@@ -12,7 +13,7 @@ export function HomePage() {
   const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ");
 
   return (
-    <div className="crm-shell">
+    <div className="crm-shell crm-shell--with-nav">
       <header className="crm-topbar">
         <div className="crm-topbar__brand">
           <span className="crm-topbar__mark" aria-hidden="true">
@@ -46,6 +47,8 @@ export function HomePage() {
         </div>
         <KanbanBoard />
       </main>
+
+      <BrokerBottomNav active="leads" />
     </div>
   );
 }

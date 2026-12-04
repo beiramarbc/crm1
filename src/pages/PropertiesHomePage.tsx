@@ -1,0 +1,102 @@
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { PROPERTY_SECTIONS } from "../data/properties";
+
+export function PropertiesHomePage() {
+  const { user } = useAuth();
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const rawName = user.firstName?.trim() || "corretor";
+  const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+
+  return (
+    <div className="imoveis-shell">
+      <header className="imoveis-header">
+        <h1 className="imoveis-header__greeting">Olá, {firstName}</h1>
+        <div className="imoveis-header__actions">
+          <button type="button" className="imoveis-icon-btn" aria-label="Tema">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" fill="currentColor" />
+              <path
+                d="M12 2v2.2M12 19.8V22M4.2 12H2M22 12h-2.2M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="imoveis-icon-btn"
+            aria-label="Notificações"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M10 18.5a2 2 0 0 0 4 0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="imoveis-icon-btn__badge">12</span>
+          </button>
+          <button type="button" className="imoveis-icon-btn" aria-label="Perfil">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <circle cx="12" cy="8.5" r="3.2" fill="currentColor" />
+              <path
+                d="M5.5 19c1.8-3 4-4.5 6.5-4.5S16.7 16 18.5 19"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main className="imoveis-main">
+        {PROPERTY_SECTIONS.map((section) => (
+          <section key={section.id} className="imoveis-section">
+            <h2 className="imoveis-section__title">{section.title}</h2>
+            <div className="imoveis-grid">
+              <Link
+                to={`/imoveis/novo?zona=${section.id}`}
+                className="imoveis-tile imoveis-tile--novo"
+              >
+                <span className="imoveis-tile__plus" aria-hidden="true">
+                  +
+                </span>
+                <span className="imoveis-tile__novo-label">Novo</span>
+              </Link>
+              {section.properties.map((property) => (
+                <article key={property.id} className="imoveis-tile">
+                  <img
+                    className="imoveis-tile__photo"
+                    src={property.image}
+                    alt=""
+                  />
+                  <h3 className="imoveis-tile__name">{property.name}</h3>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+      </main>
+
+      <BrokerBottomNav active="imoveis" />
+    </div>
+  );
+}

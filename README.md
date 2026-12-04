@@ -1,7 +1,7 @@
 # Beira Mar BC — CRM
 
 Sistema simples para corretores da imobiliária **Beira Mar BC**.  
-Por enquanto: telas de **Login** e **Cadastro** (ainda sem servidor real).
+Telas de **Login**, **Imóveis**, **Leads** (quadro) e cadastro rápido de cliente.
 
 ## Como rodar no computador
 
@@ -47,14 +47,15 @@ Arquivos de apoio no projeto: `wrangler.toml` e `public/_redirects` (para as rot
 
 ## Rotas do app
 
-| Endereço     | Tela                                      |
-|--------------|-------------------------------------------|
-| `/login`     | Entrar                                    |
-| `/cadastro`  | Cadastrar                                 |
-| `/inicio`         | Quadro de clientes (Kanban), após entrar |
-| `/inicio/novo`    | Cadastro rápido de novo cliente          |
+| Endereço          | Tela                                          |
+|-------------------|-----------------------------------------------|
+| `/login`          | Entrar                                        |
+| `/cadastro`       | Cadastrar                                     |
+| `/imoveis`        | Home de imóveis (após entrar)                 |
+| `/imoveis/novo`   | Placeholder de novo imóvel                    |
+| `/inicio`         | Quadro de clientes / Leads (Kanban)           |
+| `/inicio/novo`    | Cadastro rápido de novo cliente               |
+
+Na barra de baixo: **Imóveis** fica na home de imóveis; **Leads** abre o quadro de clientes.
 
 A autenticação de agora é só no navegador (teste). Depois ligamos a um backend de verdade.
-
-No quadro, deslize na horizontal para ver todas as etapas do funil. Cada cartão tem um botão **WhatsApp**.  
-Use **Novo cliente** para cadastrar com Nome, Telefone e Campanha — o contato entra em **Novos leads**.
