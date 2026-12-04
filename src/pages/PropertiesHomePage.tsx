@@ -1,10 +1,15 @@
+import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
-import { PROPERTY_SECTIONS } from "../data/properties";
+import { useNotifications } from "../crm/NotificationsContext";
+import { useProperties } from "../properties/PropertiesContext";
 
 export function PropertiesHomePage() {
   const { user } = useAuth();
+  const { sections, propertiesByZone } = useProperties();
+  const { notifications, unreadCount, markAllRead } = useNotifications();
+  const [showNotes, setShowNotes] = useState(false);
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -12,6 +17,7 @@ export function PropertiesHomePage() {
 
   const rawName = user.firstName?.trim() || "corretor";
   const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+  const badgeCount = unreadCount > 0 ? unreadCount : 0;
 
   return (
     <div className="imoveis-shell">
@@ -33,6 +39,11 @@ export function PropertiesHomePage() {
             type="button"
             className="imoveis-icon-btn"
             aria-label="Notificações"
+            aria-expanded={showNotes}
+            onClick={() => {
+              setShowNotes((open) => !open);
+              if (!showNotes) markAllRead();
+            }}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path
@@ -50,7 +61,11 @@ export function PropertiesHomePage() {
                 strokeLinecap="round"
               />
             </svg>
-            <span className="imoveis-icon-btn__badge">12</span>
+            {badgeCount > 0 ? (
+              <span className="imoveis-icon-btn__badge">
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            ) : null}
           </button>
           <button type="button" className="imoveis-icon-btn" aria-label="Perfil">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -67,33 +82,58 @@ export function PropertiesHomePage() {
         </div>
       </header>
 
-      <main className="imoveis-main">
-        {PROPERTY_SECTIONS.map((section) => (
-          <section key={section.id} className="imoveis-section">
-            <h2 className="imoveis-section__title">{section.title}</h2>
-            <div className="imoveis-grid">
-              <Link
-                to={`/imoveis/novo?zona=${section.id}`}
-                className="imoveis-tile imoveis-tile--novo"
-              >
-                <span className="imoveis-tile__plus" aria-hidden="true">
-                  +
-                </span>
-                <span className="imoveis-tile__novo-label">Novo</span>
-              </Link>
-              {section.properties.map((property) => (
-                <article key={property.id} className="imoveis-tile">
-                  <img
-                    className="imoveis-tile__photo"
-                    src={property.image}
-                    alt=""
-                  />
-                  <h3 className="imoveis-tile__name">{property.name}</h3>
-                </article>
+      {showNotes ? (
+        <div className="imoveis-notes">
+          <h2>Avisos</h2>
+          {notifications.length === 0 ? (
+            <p>Nenhum aviso ainda.</p>
+          ) : (
+            <ul>
+              {notifications.slice(0, 8).map((note) => (
+                <li key={note.id}>
+                  <strong>{note.title}</strong>
+                  <span>{note.body}</span>
+                </li>
               ))}
-            </div>
-          </section>
-        ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+
+      <main className="imoveis-main">
+        {sections.map((section) => {
+          const properties = propertiesByZone(section.id);
+          return (
+            <section key={section.id} className="imoveis-section">
+              <h2 className="imoveis-section__title">{section.title}</h2>
+              <div className="imoveis-grid">
+                <Link
+                  to={`/imoveis/novo?zona=${section.id}`}
+                  className="imoveis-tile imoveis-tile--novo"
+                >
+                  <span className="imoveis-tile__plus" aria-hidden="true">
+                    +
+                  </span>
+                  <span className="imoveis-tile__novo-label">Novo</span>
+                </Link>
+                {properties.map((property) => (
+                  <Link
+                    key={property.id}
+                    to={`/imoveis/${property.id}`}
+                    className="imoveis-tile"
+                  >
+                    <img
+                      className="imoveis-tile__photo"
+                      src={property.image}
+                      alt=""
+                    />
+                    <h3 className="imoveis-tile__name">{property.name}</h3>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </main>
 
       <BrokerBottomNav active="imoveis" />

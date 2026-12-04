@@ -1,46 +1,127 @@
 export type PropertyZone = "frente-mar" | "quadra-mar" | "segunda-quadra";
 
+export type PropertyTabId =
+  | "empreendimento"
+  | "apartamento"
+  | "localizacao"
+  | "condicao";
+
+export type PropertyMedia = {
+  kind: "image" | "video";
+  src: string;
+};
+
+export type PropertyTabContent = {
+  id: PropertyTabId;
+  title: string;
+  media: PropertyMedia;
+  text: string;
+};
+
 export type Property = {
   id: string;
   name: string;
   zone: PropertyZone;
   image: string;
+  tabs: PropertyTabContent[];
 };
 
-export type PropertySection = {
+export type PropertySectionMeta = {
   id: PropertyZone;
   title: string;
-  properties: Property[];
 };
 
-const SHARED_SAMPLES: Omit<Property, "id" | "zone">[] = [
-  { name: "Brickell", image: "/properties/brickell.svg" },
-  { name: "Vila Lavanda", image: "/properties/vila-lavanda.svg" },
-  { name: "Ocean Tower", image: "/properties/ocean-tower.svg" },
+export const PROPERTY_TAB_DEFS: { id: PropertyTabId; title: string }[] = [
+  { id: "empreendimento", title: "Empreendimento" },
+  { id: "apartamento", title: "Apartamento" },
+  { id: "localizacao", title: "Localização" },
+  { id: "condicao", title: "Condição de pagamento" },
 ];
 
-function samplesFor(zone: PropertyZone): Property[] {
-  return SHARED_SAMPLES.map((item, index) => ({
-    ...item,
-    id: `${zone}-${index + 1}`,
-    zone,
-  }));
+export const ZONE_LABELS: Record<PropertyZone, string> = {
+  "frente-mar": "Frente mar",
+  "quadra-mar": "Quadra mar",
+  "segunda-quadra": "2a quadra",
+};
+
+export const PROPERTY_SECTIONS_META: PropertySectionMeta[] = [
+  { id: "frente-mar", title: ZONE_LABELS["frente-mar"] },
+  { id: "quadra-mar", title: ZONE_LABELS["quadra-mar"] },
+  { id: "segunda-quadra", title: ZONE_LABELS["segunda-quadra"] },
+];
+
+const SAMPLE_IMAGES = {
+  brickell: "/properties/brickell.svg",
+  vila: "/properties/vila-lavanda.svg",
+  ocean: "/properties/ocean-tower.svg",
+} as const;
+
+function buildTabs(
+  name: string,
+  cover: string,
+  extras: [string, string, string],
+): PropertyTabContent[] {
+  const [apt, loc, pay] = extras;
+  return [
+    {
+      id: "empreendimento",
+      title: "Empreendimento",
+      media: { kind: "image", src: cover },
+      text: `${name} é um empreendimento de alto padrão em Balneário Camboriú, com arquitetura contemporânea, áreas de lazer completas e vista privilegiada.`,
+    },
+    {
+      id: "apartamento",
+      title: "Apartamento",
+      media: { kind: "image", src: apt },
+      text: `Plantas generosas, acabamento premium e living integrado. Ideal para moradia ou investimento com ótima liquidez.`,
+    },
+    {
+      id: "localizacao",
+      title: "Localização",
+      media: { kind: "image", src: loc },
+      text: `Localização estratégica perto da praia, comércio e serviços. Fácil acesso às principais vias da cidade.`,
+    },
+    {
+      id: "condicao",
+      title: "Condição de pagamento",
+      media: { kind: "image", src: pay },
+      text: `Entrada facilitada, parcelas durante a obra e saldo na entrega. Consulte o corretor para simulação personalizada.`,
+    },
+  ];
 }
 
-export const PROPERTY_SECTIONS: PropertySection[] = [
-  {
-    id: "frente-mar",
-    title: "Frente mar",
-    properties: samplesFor("frente-mar"),
-  },
-  {
-    id: "quadra-mar",
-    title: "Quadra mar",
-    properties: samplesFor("quadra-mar"),
-  },
-  {
-    id: "segunda-quadra",
-    title: "2a quadra",
-    properties: samplesFor("segunda-quadra"),
-  },
-];
+function sampleProperty(
+  id: string,
+  name: string,
+  zone: PropertyZone,
+  cover: string,
+): Property {
+  return {
+    id,
+    name,
+    zone,
+    image: cover,
+    tabs: buildTabs(name, cover, [
+      SAMPLE_IMAGES.vila,
+      SAMPLE_IMAGES.ocean,
+      SAMPLE_IMAGES.brickell,
+    ]),
+  };
+}
+
+export const SAMPLE_PROPERTIES: Property[] = (
+  ["frente-mar", "quadra-mar", "segunda-quadra"] as PropertyZone[]
+).flatMap((zone) => [
+  sampleProperty(`${zone}-1`, "Brickell", zone, SAMPLE_IMAGES.brickell),
+  sampleProperty(`${zone}-2`, "Vila Lavanda", zone, SAMPLE_IMAGES.vila),
+  sampleProperty(`${zone}-3`, "Ocean Tower", zone, SAMPLE_IMAGES.ocean),
+]);
+
+export function emptyTabsFromCover(cover: string): PropertyTabContent[] {
+  return PROPERTY_TAB_DEFS.map((tab) => ({
+    id: tab.id,
+    title: tab.title,
+    media: { kind: "image", src: cover },
+    text: "",
+  }));
+}

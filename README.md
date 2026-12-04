@@ -1,7 +1,7 @@
 # Beira Mar BC — CRM
 
 Sistema simples para corretores da imobiliária **Beira Mar BC**.  
-Telas de **Login**, **Imóveis**, **Leads** (quadro) e cadastro rápido de cliente.
+Telas de **Login**, **Imóveis**, **ficha do empreendimento**, **Leads** e **apresentação rastreável**.
 
 ## Como rodar no computador
 
@@ -41,21 +41,21 @@ Quando o site estiver ligado à Cloudflare Pages, **cada atualização na branch
    - **Build output directory:** `dist`
 6. Clique em **Save and Deploy**.
 
-Pronto. Depois disso, não precisa publicar na mão: merge/push na `main` já atualiza o site.
-
-Arquivos de apoio no projeto: `wrangler.toml` e `public/_redirects` (para as rotas do app funcionarem).
-
 ## Rotas do app
 
-| Endereço          | Tela                                          |
-|-------------------|-----------------------------------------------|
-| `/login`          | Entrar                                        |
-| `/cadastro`       | Cadastrar                                     |
-| `/imoveis`        | Home de imóveis (após entrar)                 |
-| `/imoveis/novo`   | Placeholder de novo imóvel                    |
-| `/inicio`         | Quadro de clientes / Leads (Kanban)           |
-| `/inicio/novo`    | Cadastro rápido de novo cliente               |
+| Endereço | Tela |
+|---|---|
+| `/login` | Entrar |
+| `/cadastro` | Cadastrar |
+| `/imoveis` | Home de imóveis (após entrar) |
+| `/imoveis/novo` | Cadastrar imóvel (foto/vídeo por aba) |
+| `/imoveis/:id` | Ficha do imóvel (4 abas) |
+| `/imoveis/:id/apresentacao` | Enviar apresentação rastreável |
+| `/inicio` | Quadro de clientes / Leads |
+| `/inicio/novo` | Cadastro rápido de lead |
+| `/p/:token` | Visão do cliente (sem login) |
 
-Na barra de baixo: **Imóveis** fica na home de imóveis; **Leads** abre o quadro de clientes.
+Na ficha: **Imóveis** · **Apresentação rastreável** · **Leads**.  
+Quando o lead abre `/p/...`, o corretor vê aviso no sino e o histórico no cartão do lead.
 
-A autenticação de agora é só no navegador (teste). Depois ligamos a um backend de verdade.
+A autenticação e os arquivos de mídia ficam só no navegador por enquanto.

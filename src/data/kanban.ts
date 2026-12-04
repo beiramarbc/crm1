@@ -3,6 +3,17 @@ export type LeadTag = {
   tone: "demo" | "hot" | "neutral" | "muted";
 };
 
+export type LeadHistoryEntry = {
+  id: string;
+  at: string;
+  kind: "presentation_sent" | "presentation_opened" | "tab_view";
+  summary: string;
+  propertyId?: string;
+  propertyName?: string;
+  tabId?: string;
+  seconds?: number;
+};
+
 export type Lead = {
   id: number;
   name: string;
@@ -14,6 +25,7 @@ export type Lead = {
   value?: string;
   note?: string;
   columnId: ColumnId;
+  history: LeadHistoryEntry[];
 };
 
 export type ColumnId =
@@ -43,9 +55,21 @@ export const KANBAN_COLUMNS: KanbanColumn[] = [
   { id: "fechamento", title: "Fechamento", color: "#e23b6b" },
 ];
 
+function lead(
+  partial: Omit<Lead, "history" | "tags"> & {
+    tags?: LeadTag[];
+    history?: LeadHistoryEntry[];
+  },
+): Lead {
+  return {
+    ...partial,
+    tags: partial.tags ?? [],
+    history: partial.history ?? [],
+  };
+}
+
 export const SAMPLE_LEADS: Lead[] = [
-  // Novos leads (7)
-  {
+  lead({
     id: 109,
     name: "Sofia Ribeiro",
     source: "Site",
@@ -55,8 +79,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Studio mobiliado",
     value: "R$ 420,00",
     columnId: "novos-leads",
-  },
-  {
+  }),
+  lead({
     id: 108,
     name: "Lucas Andrade",
     source: "Google Ads",
@@ -67,8 +91,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 780.000,00",
     note: "Pediu opções até R$ 900 mil.",
     columnId: "novos-leads",
-  },
-  {
+  }),
+  lead({
     id: 107,
     name: "Camila Duarte",
     source: "Instagram Ads",
@@ -78,8 +102,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "3 suítes vista mar",
     value: "R$ 2.450.000,00",
     columnId: "novos-leads",
-  },
-  {
+  }),
+  lead({
     id: 106,
     name: "Rafael Nunes",
     source: "WhatsApp",
@@ -90,8 +114,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 4.200.000,00",
     note: "Quer visita ainda esta semana.",
     columnId: "novos-leads",
-  },
-  {
+  }),
+  lead({
     id: 104,
     name: "Helena Costa",
     source: "Indicação",
@@ -101,8 +125,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Apartamento família",
     value: "R$ 1.150.000,00",
     columnId: "novos-leads",
-  },
-  {
+  }),
+  lead({
     id: 98,
     name: "Eduardo Pires",
     source: "Manual",
@@ -112,8 +136,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Studio investimento",
     value: "R$ 560.000,00",
     columnId: "novos-leads",
-  },
-  {
+  }),
+  lead({
     id: 95,
     name: "Juliana Mendes",
     source: "Meta Ads",
@@ -123,10 +147,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "2 dormitórios mobiliado",
     value: "R$ 980.000,00",
     columnId: "novos-leads",
-  },
-
-  // Em conexão (1)
-  {
+  }),
+  lead({
     id: 101,
     name: "Ana Beatriz Lima",
     source: "Instagram Ads",
@@ -136,10 +158,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "2 dormitórios vista mar",
     value: "R$ 890,00",
     columnId: "em-conexao",
-  },
-
-  // Em atendimento (1)
-  {
+  }),
+  lead({
     id: 88,
     name: "Bozzano Jr",
     source: "Manual",
@@ -150,10 +170,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 6.000.000,00",
     note: "Conhece os empreendimentos da FG...",
     columnId: "em-atendimento",
-  },
-
-  // Follow up (4)
-  {
+  }),
+  lead({
     id: 97,
     name: "Carla Fonseca",
     source: "Site",
@@ -164,8 +182,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 1.890.000,00",
     note: "Retornar na segunda-feira.",
     columnId: "follow-up",
-  },
-  {
+  }),
+  lead({
     id: 94,
     name: "Thiago Barbosa",
     source: "Google Ads",
@@ -175,8 +193,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Sala comercial",
     value: "R$ 720.000,00",
     columnId: "follow-up",
-  },
-  {
+  }),
+  lead({
     id: 91,
     name: "Beatriz Almeida",
     source: "WhatsApp",
@@ -187,8 +205,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 5.400.000,00",
     note: "Aguardando retorno do marido.",
     columnId: "follow-up",
-  },
-  {
+  }),
+  lead({
     id: 89,
     name: "Paulo Henrique",
     source: "Indicação",
@@ -198,10 +216,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Studio lançamento",
     value: "R$ 640.000,00",
     columnId: "follow-up",
-  },
-
-  // Buscar opções (1)
-  {
+  }),
+  lead({
     id: 105,
     name: "Mariana Souza",
     source: "Meta Ads",
@@ -212,10 +228,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 1,50",
     note: "Pronto para morar",
     columnId: "buscar-opcoes",
-  },
-
-  // Call (2)
-  {
+  }),
+  lead({
     id: 103,
     name: "Fernanda Rocha",
     source: "Indicação",
@@ -225,8 +239,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "2 dormitórios",
     value: "R$ 1.200.000,00",
     columnId: "call",
-  },
-  {
+  }),
+  lead({
     id: 100,
     name: "Patricia Altmann Loos",
     source: "WhatsApp",
@@ -237,10 +251,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 2.100.000,00",
     note: "Patricia ficou de marcar visita no Skyline.",
     columnId: "call",
-  },
-
-  // Visita (7)
-  {
+  }),
+  lead({
     id: 99,
     name: "Marcos Plasnox",
     source: "Manual",
@@ -251,8 +263,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 3.200.000,00",
     note: "3 suítes 2 vagas no mínimo...",
     columnId: "visita",
-  },
-  {
+  }),
+  lead({
     id: 92,
     name: "Teste 10",
     source: "WhatsApp",
@@ -262,8 +274,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Studio",
     value: "R$ 450.000,00",
     columnId: "visita",
-  },
-  {
+  }),
+  lead({
     id: 76,
     name: "Civenil",
     source: "WhatsApp",
@@ -273,8 +285,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Apartamento vista mar",
     value: "R$ 1.780.000,00",
     columnId: "visita",
-  },
-  {
+  }),
+  lead({
     id: 74,
     name: "Renata Oliveira",
     source: "Site",
@@ -285,8 +297,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 4.800.000,00",
     note: "Visita agendada para sábado 10h.",
     columnId: "visita",
-  },
-  {
+  }),
+  lead({
     id: 71,
     name: "Gustavo Lima",
     source: "Google Ads",
@@ -296,8 +308,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Casa condomínio",
     value: "R$ 2.950.000,00",
     columnId: "visita",
-  },
-  {
+  }),
+  lead({
     id: 68,
     name: "Larissa Prado",
     source: "Instagram Ads",
@@ -307,8 +319,8 @@ export const SAMPLE_LEADS: Lead[] = [
     interest: "Studio mobiliado",
     value: "R$ 690.000,00",
     columnId: "visita",
-  },
-  {
+  }),
+  lead({
     id: 65,
     name: "Diego Martins",
     source: "Indicação",
@@ -319,12 +331,8 @@ export const SAMPLE_LEADS: Lead[] = [
     value: "R$ 2.300.000,00",
     note: "Comparando dois empreendimentos.",
     columnId: "visita",
-  },
+  }),
 ];
-
-export function leadsByColumn(columnId: ColumnId): Lead[] {
-  return SAMPLE_LEADS.filter((lead) => lead.columnId === columnId);
-}
 
 export function contactLabel(count: number): string {
   return count === 1 ? "1 contato" : `${count} contatos`;

@@ -92,6 +92,17 @@ export function LeadCard({ lead }: LeadCardProps) {
         </p>
       ) : null}
 
+      {lead.history?.length ? (
+        <div className="lead-card__history">
+          <p className="lead-card__history-title">Histórico</p>
+          <ul>
+            {lead.history.slice(0, 4).map((item) => (
+              <li key={item.id}>{item.summary}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <a
         className="lead-card__whatsapp"
         href={whatsappUrl(lead.phone)}
