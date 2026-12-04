@@ -1,4 +1,4 @@
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { KanbanBoard } from "../components/kanban/KanbanBoard";
 
@@ -32,10 +32,17 @@ export function HomePage() {
 
       <main className="crm-main">
         <div className="crm-main__intro">
-          <h1 className="crm-main__heading">Clientes</h1>
-          <p className="crm-main__hint">
-            Deslize para o lado para ver todas as etapas.
-          </p>
+          <div className="crm-main__intro-row">
+            <div>
+              <h1 className="crm-main__heading">Clientes</h1>
+              <p className="crm-main__hint">
+                Deslize para o lado para ver todas as etapas.
+              </p>
+            </div>
+            <Link to="/inicio/novo" className="crm-main__new">
+              Novo cliente
+            </Link>
+          </div>
         </div>
         <KanbanBoard />
       </main>

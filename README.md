@@ -51,8 +51,10 @@ Arquivos de apoio no projeto: `wrangler.toml` e `public/_redirects` (para as rot
 |--------------|-------------------------------------------|
 | `/login`     | Entrar                                    |
 | `/cadastro`  | Cadastrar                                 |
-| `/inicio`    | Quadro de clientes (Kanban), após entrar  |
+| `/inicio`         | Quadro de clientes (Kanban), após entrar |
+| `/inicio/novo`    | Cadastro rápido de novo cliente          |
 
 A autenticação de agora é só no navegador (teste). Depois ligamos a um backend de verdade.
 
-No quadro, deslize na horizontal para ver todas as etapas do funil. Cada cartão tem um botão **WhatsApp**.
+No quadro, deslize na horizontal para ver todas as etapas do funil. Cada cartão tem um botão **WhatsApp**.  
+Use **Novo cliente** para cadastrar com Nome, Telefone e Campanha — o contato entra em **Novos leads**.
