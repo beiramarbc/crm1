@@ -47,10 +47,12 @@ Arquivos de apoio no projeto: `wrangler.toml` e `public/_redirects` (para as rot
 
 ## Rotas do app
 
-| Endereço     | Tela      |
-|--------------|-----------|
-| `/login`     | Entrar    |
-| `/cadastro`  | Cadastrar |
-| `/inicio`    | Tela inicial (após entrar) |
+| Endereço     | Tela                                      |
+|--------------|-------------------------------------------|
+| `/login`     | Entrar                                    |
+| `/cadastro`  | Cadastrar                                 |
+| `/inicio`    | Quadro de clientes (Kanban), após entrar  |
 
 A autenticação de agora é só no navegador (teste). Depois ligamos a um backend de verdade.
+
+No quadro, deslize na horizontal para ver todas as etapas do funil. Cada cartão tem um botão **WhatsApp**.
