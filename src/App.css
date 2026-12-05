@@ -950,8 +950,8 @@
   min-height: 0;
   padding: 0.05rem 0.45rem 0.05rem;
   display: grid;
-  /* seções mais juntas: o respiro fica entre as linhas */
-  gap: 0.28rem;
+  /* vão amarelo (entre linhas) → entre seções Frente Mar / Quadra Mar / 2ª Quadra */
+  gap: 3.1rem;
   align-content: start;
   overflow: hidden;
 }
@@ -972,8 +972,8 @@
 
 .imoveis-section__rows {
   display: grid;
-  /* faixa vermelha → vão entre 1ª e 2ª linha (marcado em verde) */
-  gap: 2.35rem;
+  /* linhas mais próximas; o respiro foi para entre as seções */
+  gap: 0.45rem;
 }
 
 .imoveis-grid {
