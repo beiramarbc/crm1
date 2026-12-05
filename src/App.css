@@ -861,7 +861,7 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding-bottom: 4.6rem;
+  padding-bottom: 5.1rem;
   color: #f4fbfd;
   background:
     radial-gradient(circle at top right, rgba(56, 178, 172, 0.18), transparent 35%),
@@ -948,10 +948,11 @@
 .imoveis-main {
   flex: 1;
   min-height: 0;
-  padding: 0.05rem 0.7rem 0.1rem;
+  padding: 0.05rem 0.7rem 0.35rem;
   display: grid;
-  gap: 0.52rem;
-  align-content: start;
+  gap: 0.35rem;
+  /* sobra abaixo da 2ª Quadra vira respiro entre as seções */
+  align-content: space-between;
   overflow: hidden;
 }
 
