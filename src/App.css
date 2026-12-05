@@ -972,8 +972,8 @@
 
 .imoveis-section__rows {
   display: grid;
-  /* linhas mais próximas; o respiro foi para entre as seções */
-  gap: 0.45rem;
+  /* sem vão extra entre 1ª e 2ª linha — só o espaço do nome */
+  gap: 0;
 }
 
 .imoveis-grid {
