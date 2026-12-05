@@ -6,11 +6,26 @@ import { useNotifications } from "../crm/NotificationsContext";
 import type { Property } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
 
+function PropertyTileName({ name }: { name: string }) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return <h3 className="imoveis-tile__name">{name}</h3>;
+  }
+  const splitAt = parts.length === 2 ? 1 : Math.ceil(parts.length / 2);
+  return (
+    <h3 className="imoveis-tile__name">
+      <span>{parts.slice(0, splitAt).join(" ")}</span>
+      <br />
+      <span>{parts.slice(splitAt).join(" ")}</span>
+    </h3>
+  );
+}
+
 function PropertyTile({ property }: { property: Property }) {
   return (
     <Link to={`/imoveis/${property.id}`} className="imoveis-tile">
       <img className="imoveis-tile__photo" src={property.image} alt="" />
-      <h3 className="imoveis-tile__name">{property.name}</h3>
+      <PropertyTileName name={property.name} />
     </Link>
   );
 }
