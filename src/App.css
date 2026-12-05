@@ -962,10 +962,12 @@
 
 .imoveis-section__title {
   margin: 0 0 0.18rem;
-  font-size: 0.62rem;
+  /* ~30% maior (0.62 → 0.806), ainda em uma linha */
+  font-size: 0.806rem;
   font-weight: 800;
-  letter-spacing: 0.11em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
+  white-space: nowrap;
   padding-bottom: 0.12rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.18);
 }
