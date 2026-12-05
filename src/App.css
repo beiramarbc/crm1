@@ -948,11 +948,10 @@
 .imoveis-main {
   flex: 1;
   min-height: 0;
-  padding: 0.05rem 0.7rem 0.35rem;
+  padding: 0.05rem 0.45rem 0.2rem;
   display: grid;
-  gap: 0.35rem;
-  /* sobra abaixo da 2ª Quadra vira respiro entre as seções */
-  align-content: space-between;
+  gap: 0.85rem;
+  align-content: start;
   overflow: hidden;
 }
 
@@ -972,13 +971,15 @@
 
 .imoveis-section__rows {
   display: grid;
-  gap: 0.28rem;
+  /* vão vertical entre as duas linhas de quadros */
+  gap: 1.85rem;
 }
 
 .imoveis-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.32rem 0.28rem;
+  /* vão horizontal entre quadros */
+  gap: 0.45rem 0.75rem;
 }
 
 .imoveis-tile {
