@@ -948,9 +948,10 @@
 .imoveis-main {
   flex: 1;
   min-height: 0;
-  padding: 0.05rem 0.45rem 0.2rem;
+  padding: 0.05rem 0.45rem 0.15rem;
   display: grid;
-  gap: 0.85rem;
+  /* seções mais juntas: o respiro vai para entre as linhas (verde) */
+  gap: 0.5rem;
   align-content: start;
   overflow: hidden;
 }
@@ -971,8 +972,8 @@
 
 .imoveis-section__rows {
   display: grid;
-  /* vão vertical entre as duas linhas de quadros */
-  gap: 1.85rem;
+  /* faixa vermelha → vão entre 1ª e 2ª linha (marcado em verde) */
+  gap: 2.35rem;
 }
 
 .imoveis-grid {
