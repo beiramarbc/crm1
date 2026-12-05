@@ -139,12 +139,17 @@ export function PropertiesHomePage() {
                 <div className="imoveis-grid">
                   <Link
                     to={`/imoveis/novo?zona=${section.id}`}
-                    className="imoveis-tile imoveis-tile--novo"
+                    className="imoveis-tile"
                   >
-                    <span className="imoveis-tile__plus" aria-hidden="true">
-                      +
+                    <span className="imoveis-tile__photo imoveis-tile__photo--novo">
+                      <span className="imoveis-tile__plus" aria-hidden="true">
+                        +
+                      </span>
+                      <span className="imoveis-tile__novo-label">Novo</span>
                     </span>
-                    <span className="imoveis-tile__novo-label">Novo</span>
+                    <span className="imoveis-tile__name imoveis-tile__name--spacer" aria-hidden="true">
+                      &nbsp;
+                    </span>
                   </Link>
                   {topRow.map((property) => (
                     <PropertyTile key={property.id} property={property} />

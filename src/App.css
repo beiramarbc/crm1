@@ -1004,16 +1004,18 @@
   grid-row: 3 / span 2;
 }
 
-.imoveis-tile--novo {
-  /* só a faixa das fotos (linha 1); sem ocupar a faixa do nome */
-  grid-row: 1 !important;
-  grid-template-rows: none;
-  /* 70.875% × 1.10 → 77.9625% (largura e altura) */
+.imoveis-tile__photo {
   width: 77.9625%;
   aspect-ratio: 1;
-  text-decoration: none;
-  color: #fff;
+  object-fit: cover;
   border-radius: 0.45rem;
+  display: block;
+  background: #0a2f36;
+}
+
+/* + Novo: mesmo tamanho/linha das fotos ao lado */
+.imoveis-tile__photo--novo {
+  color: #fff;
   background: linear-gradient(160deg, #134e5a, #0a2f36 70%);
   border: 1px solid rgba(255, 255, 255, 0.1);
   display: grid;
@@ -1036,15 +1038,6 @@
   text-transform: uppercase;
 }
 
-.imoveis-tile__photo {
-  width: 77.9625%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 0.45rem;
-  display: block;
-  background: #0a2f36;
-}
-
 .imoveis-tile__name {
   margin: 0;
   width: 100%;
@@ -1059,6 +1052,11 @@
   word-break: normal;
   hyphens: none;
   color: rgba(244, 251, 253, 0.92);
+}
+
+.imoveis-tile__name--spacer {
+  visibility: hidden;
+  user-select: none;
 }
 
 .imoveis-placeholder {
