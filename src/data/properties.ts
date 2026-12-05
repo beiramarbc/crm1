@@ -54,6 +54,10 @@ const SAMPLE_IMAGES = {
   brickell: "/properties/brickell.svg",
   vila: "/properties/vila-lavanda.svg",
   ocean: "/properties/ocean-tower.svg",
+  horizon: "/properties/horizon-bay.svg",
+  atlantico: "/properties/atlantico.svg",
+  nautica: "/properties/nautica.svg",
+  jardins: "/properties/jardins.svg",
 } as const;
 
 function buildTabs(
@@ -115,6 +119,10 @@ export const SAMPLE_PROPERTIES: Property[] = (
   sampleProperty(`${zone}-1`, "Brickell", zone, SAMPLE_IMAGES.brickell),
   sampleProperty(`${zone}-2`, "Vila Lavanda", zone, SAMPLE_IMAGES.vila),
   sampleProperty(`${zone}-3`, "Ocean Tower", zone, SAMPLE_IMAGES.ocean),
+  sampleProperty(`${zone}-4`, "Horizon Bay", zone, SAMPLE_IMAGES.horizon),
+  sampleProperty(`${zone}-5`, "Residencial Atlântico", zone, SAMPLE_IMAGES.atlantico),
+  sampleProperty(`${zone}-6`, "Torre Náutica", zone, SAMPLE_IMAGES.nautica),
+  sampleProperty(`${zone}-7`, "Jardins do Mar", zone, SAMPLE_IMAGES.jardins),
 ]);
 
 export function emptyTabsFromCover(cover: string): PropertyTabContent[] {
