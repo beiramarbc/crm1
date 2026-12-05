@@ -995,8 +995,8 @@
 }
 
 .imoveis-tile--novo {
-  /* 75% × 0.9 → 67.5% (só a largura do quadro) */
-  width: 67.5%;
+  /* 67.5% × 1.05 → 70.875% (largura e altura) */
+  width: 70.875%;
   aspect-ratio: 1;
   text-decoration: none;
   color: #fff;
@@ -1024,7 +1024,7 @@
 }
 
 .imoveis-tile__photo {
-  width: 67.5%;
+  width: 70.875%;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 0.45rem;
