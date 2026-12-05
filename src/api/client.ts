@@ -1,0 +1,172 @@
+import type { AgendaEvent } from "../agenda/AgendaContext";
+import type { AuthUser } from "../auth/AuthContext";
+import type { PresentationSession, TabVisit } from "../crm/PresentationsContext";
+import type { Lead, LeadHistoryEntry } from "../data/kanban";
+import type {
+  Property,
+  PropertyTabContent,
+  PropertyZone,
+} from "../data/properties";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api/${path}`, {
+    credentials: "include",
+    headers: {
+      "content-type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+  const data = (await response.json().catch(() => ({}))) as T & {
+    error?: string;
+  };
+  if (!response.ok) {
+    throw new Error(data.error || `Falha na API (${response.status})`);
+  }
+  return data;
+}
+
+export const api = {
+  health(): Promise<{ ok: boolean }> {
+    return request("health");
+  },
+
+  me(): Promise<{ user: AuthUser }> {
+    return request("auth/me");
+  },
+
+  login(email: string, password: string): Promise<{ user: AuthUser }> {
+    return request("auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  },
+
+  signup(input: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }): Promise<{ user: AuthUser }> {
+    return request("auth/signup", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  logout(): Promise<{ ok: boolean }> {
+    return request("auth/logout", { method: "POST", body: "{}" });
+  },
+
+  listBrokers(): Promise<AuthUser[]> {
+    return request("brokers");
+  },
+
+  listProperties(): Promise<Property[]> {
+    return request("properties");
+  },
+
+  createProperty(input: {
+    name: string;
+    zone: PropertyZone;
+    image: string;
+    tabs: PropertyTabContent[];
+  }): Promise<Property> {
+    return request("properties", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  listLeads(brokerEmail?: string | null): Promise<Lead[]> {
+    const q = brokerEmail
+      ? `?broker=${encodeURIComponent(brokerEmail)}`
+      : "";
+    return request(`leads${q}`);
+  },
+
+  createLead(input: {
+    name: string;
+    phone: string;
+    campaign: string;
+  }): Promise<Lead> {
+    return request("leads", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  appendLeadHistory(
+    leadId: number,
+    entry: Omit<LeadHistoryEntry, "id" | "at"> & { at?: string },
+  ): Promise<LeadHistoryEntry> {
+    return request(`leads/${leadId}/history`, {
+      method: "POST",
+      body: JSON.stringify(entry),
+    });
+  },
+
+  listAgenda(brokerEmail?: string | null): Promise<AgendaEvent[]> {
+    const q = brokerEmail
+      ? `?broker=${encodeURIComponent(brokerEmail)}`
+      : "";
+    return request(`agenda${q}`);
+  },
+
+  createAgendaEvent(input: {
+    leadId: number;
+    name: string;
+    phone: string;
+    campaign: string;
+    startsAt?: string;
+  }): Promise<AgendaEvent> {
+    return request("agenda", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  listPresentations(): Promise<PresentationSession[]> {
+    return request("presentations");
+  },
+
+  createPresentation(input: {
+    propertyId: string;
+    propertyName: string;
+    leadId: number;
+    leadName: string;
+    brokerPhone: string;
+  }): Promise<PresentationSession> {
+    return request("presentations", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  getPresentation(token: string): Promise<{
+    session: PresentationSession;
+    property: Property | null;
+    visits: TabVisit[];
+  }> {
+    return request(`presentations/${encodeURIComponent(token)}`);
+  },
+
+  markPresentationOpened(token: string): Promise<PresentationSession> {
+    return request(`presentations/${encodeURIComponent(token)}/open`, {
+      method: "POST",
+      body: "{}",
+    });
+  },
+
+  recordPresentationVisit(
+    token: string,
+    tabId: string,
+    seconds: number,
+  ): Promise<TabVisit> {
+    return request(`presentations/${encodeURIComponent(token)}/visits`, {
+      method: "POST",
+      body: JSON.stringify({ tabId, seconds }),
+    });
+  },
+};

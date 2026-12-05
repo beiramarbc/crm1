@@ -3,13 +3,40 @@ import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { useNotifications } from "../crm/NotificationsContext";
+import type { Property } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
 
+function PropertyTileName({ name }: { name: string }) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return <h3 className="imoveis-tile__name">{name}</h3>;
+  }
+  const splitAt = parts.length === 2 ? 1 : Math.ceil(parts.length / 2);
+  return (
+    <h3 className="imoveis-tile__name">
+      <span>{parts.slice(0, splitAt).join(" ")}</span>
+      <br />
+      <span>{parts.slice(splitAt).join(" ")}</span>
+    </h3>
+  );
+}
+
+function PropertyTile({ property }: { property: Property }) {
+  return (
+    <Link to={`/imoveis/${property.id}`} className="imoveis-tile">
+      <img className="imoveis-tile__photo" src={property.image} alt="" />
+      <PropertyTileName name={property.name} />
+    </Link>
+  );
+}
+
 export function PropertiesHomePage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { sections, propertiesByZone } = useProperties();
   const { notifications, unreadCount, markAllRead } = useNotifications();
   const [showNotes, setShowNotes] = useState(false);
+
+  if (authLoading) return null;
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -103,33 +130,38 @@ export function PropertiesHomePage() {
       <main className="imoveis-main">
         {sections.map((section) => {
           const properties = propertiesByZone(section.id);
+          const topRow = properties.slice(0, 3);
+          const bottomRow = properties.slice(3, 7);
           return (
             <section key={section.id} className="imoveis-section">
               <h2 className="imoveis-section__title">{section.title}</h2>
-              <div className="imoveis-grid">
-                <Link
-                  to={`/imoveis/novo?zona=${section.id}`}
-                  className="imoveis-tile imoveis-tile--novo"
-                >
-                  <span className="imoveis-tile__plus" aria-hidden="true">
-                    +
-                  </span>
-                  <span className="imoveis-tile__novo-label">Novo</span>
-                </Link>
-                {properties.map((property) => (
+              <div className="imoveis-section__rows">
+                <div className="imoveis-grid">
                   <Link
-                    key={property.id}
-                    to={`/imoveis/${property.id}`}
+                    to={`/imoveis/novo?zona=${section.id}`}
                     className="imoveis-tile"
                   >
-                    <img
-                      className="imoveis-tile__photo"
-                      src={property.image}
-                      alt=""
-                    />
-                    <h3 className="imoveis-tile__name">{property.name}</h3>
+                    <span className="imoveis-tile__photo imoveis-tile__photo--novo">
+                      <span className="imoveis-tile__plus" aria-hidden="true">
+                        +
+                      </span>
+                      <span className="imoveis-tile__novo-label">Novo</span>
+                    </span>
+                    <span className="imoveis-tile__name imoveis-tile__name--spacer" aria-hidden="true">
+                      &nbsp;
+                    </span>
                   </Link>
-                ))}
+                  {topRow.map((property) => (
+                    <PropertyTile key={property.id} property={property} />
+                  ))}
+                </div>
+                {bottomRow.length > 0 ? (
+                  <div className="imoveis-grid imoveis-grid--second">
+                    {bottomRow.map((property) => (
+                      <PropertyTile key={property.id} property={property} />
+                    ))}
+                  </div>
+                ) : null}
               </div>
             </section>
           );

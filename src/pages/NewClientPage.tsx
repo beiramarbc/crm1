@@ -20,7 +20,7 @@ export function NewClientPage() {
     return <Navigate to="/login" replace />;
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
@@ -29,14 +29,20 @@ export function NewClientPage() {
       return;
     }
 
-    const lead = addClient({ name, phone, campaign });
-    const agendaEvent = scheduleNextContact({
-      leadId: lead.id,
-      name: lead.name,
-      phone: lead.phone,
-      campaign: lead.source,
-    });
-    navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
+    try {
+      const lead = await addClient({ name, phone, campaign });
+      const agendaEvent = await scheduleNextContact({
+        leadId: lead.id,
+        name: lead.name,
+        phone: lead.phone,
+        campaign: lead.source,
+      });
+      navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível salvar o cliente.",
+      );
+    }
   }
 
   return (

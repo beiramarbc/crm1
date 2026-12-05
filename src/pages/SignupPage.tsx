@@ -6,7 +6,7 @@ import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 
 export function SignupPage() {
-  const { user, signup } = useAuth();
+  const { user, loading: authLoading, signup } = useAuth();
   const navigate = useNavigate();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -16,6 +16,10 @@ export function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  if (authLoading) {
+    return null;
+  }
 
   if (user) {
     return <Navigate to="/imoveis" replace />;
@@ -50,8 +54,12 @@ export function SignupPage() {
     try {
       await signup({ firstName, lastName, email, phone, password });
       navigate("/imoveis", { replace: true });
-    } catch {
-      setError("Não foi possível criar a conta. Tente de novo.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível criar a conta. Tente de novo.",
+      );
     } finally {
       setLoading(false);
     }
@@ -60,7 +68,7 @@ export function SignupPage() {
   return (
     <AuthShell
       mode="signup"
-      title="Cadastro"
+      title="Cadastro de Corretor"
       footer={
         <p className="auth-linkline">
           Já tem uma conta? <Link to="/login">Entrar</Link>

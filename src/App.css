@@ -403,6 +403,32 @@
   padding: 0 1rem 0.75rem;
 }
 
+.broker-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.65rem 0 0.85rem;
+}
+
+.broker-scope__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #667085;
+}
+
+.broker-scope__select {
+  width: 100%;
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+  background: #fff;
+  color: #101828;
+  font: inherit;
+  font-size: 0.95rem;
+  padding: 0.7rem 0.85rem;
+}
+
 .crm-main__intro-row {
   display: flex;
   align-items: flex-start;
@@ -831,9 +857,11 @@
 
 .imoveis-shell {
   min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding-bottom: 5.5rem;
+  padding-bottom: 5.1rem;
   color: #f4fbfd;
   background:
     radial-gradient(circle at top right, rgba(56, 178, 172, 0.18), transparent 35%),
@@ -848,13 +876,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: max(1rem, env(safe-area-inset-top)) 1rem 0.75rem;
+  gap: 0.65rem;
+  flex-shrink: 0;
+  padding: max(0.45rem, env(safe-area-inset-top)) 0.75rem 0.25rem;
 }
 
 .imoveis-header__greeting {
   margin: 0;
-  font-size: 1.55rem;
+  font-size: 1.15rem;
   font-weight: 800;
   letter-spacing: -0.03em;
 }
@@ -889,10 +918,10 @@
 
 .imoveis-icon-btn {
   position: relative;
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.05rem;
+  height: 2.05rem;
   border: 0;
-  border-radius: 0.7rem;
+  border-radius: 0.6rem;
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
   display: inline-flex;
@@ -918,76 +947,116 @@
 
 .imoveis-main {
   flex: 1;
-  padding: 0.5rem 1rem 1rem;
+  min-height: 0;
+  padding: 0.05rem 0.45rem 0.05rem;
   display: grid;
-  gap: 1.35rem;
+  /* vão amarelo (entre linhas) → entre seções Frente Mar / Quadra Mar / 2ª Quadra */
+  gap: 3.1rem;
+  align-content: start;
+  overflow: hidden;
+}
+
+.imoveis-section {
+  min-height: 0;
 }
 
 .imoveis-section__title {
-  margin: 0 0 0.75rem;
-  font-size: 0.95rem;
+  margin: 0 0 0.18rem;
+  /* ~30% maior (0.62 → 0.806), ainda em uma linha */
+  font-size: 0.806rem;
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  padding-bottom: 0.45rem;
+  white-space: nowrap;
+  padding-bottom: 0.12rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.18);
 }
 
-.imoveis-grid {
+.imoveis-section__rows {
+  /* 4 colunas: fotos1 | nomes1 | fotos2 | nomes2 — sem vão entre nome e 2ª linha */
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.65rem;
+  grid-template-rows: auto auto auto auto;
+  column-gap: 0.75rem;
+  row-gap: 0;
+}
+
+.imoveis-grid {
+  display: contents;
 }
 
 .imoveis-tile {
   display: grid;
-  gap: 0.4rem;
+  grid-template-rows: subgrid;
+  grid-row: span 2;
   min-width: 0;
+  text-decoration: none;
+  color: inherit;
+  justify-items: center;
+  align-content: start;
 }
 
-.imoveis-tile--novo {
+.imoveis-grid:not(.imoveis-grid--second) > .imoveis-tile {
+  grid-row: 1 / span 2;
+}
+
+.imoveis-grid--second > .imoveis-tile {
+  grid-row: 3 / span 2;
+}
+
+.imoveis-tile__photo {
+  width: 77.9625%;
   aspect-ratio: 1;
-  text-decoration: none;
+  object-fit: cover;
+  border-radius: 0.45rem;
+  display: block;
+  background: #0a2f36;
+}
+
+/* + Novo: mesmo tamanho/linha das fotos ao lado */
+.imoveis-tile__photo--novo {
   color: #fff;
-  border-radius: 0.9rem;
   background: linear-gradient(160deg, #134e5a, #0a2f36 70%);
   border: 1px solid rgba(255, 255, 255, 0.1);
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 0.15rem;
+  gap: 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .imoveis-tile__plus {
-  font-size: 1.8rem;
+  font-size: 0.95rem;
   font-weight: 300;
   line-height: 1;
 }
 
 .imoveis-tile__novo-label {
-  font-size: 0.68rem;
+  font-size: 0.45rem;
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.imoveis-tile__photo {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 0.9rem;
-  display: block;
-  background: #0a2f36;
 }
 
 .imoveis-tile__name {
   margin: 0;
-  font-size: 0.72rem;
+  width: 100%;
+  font-size: 0.56rem;
   font-weight: 600;
   text-align: center;
-  line-height: 1.25;
+  line-height: 1.15;
+  letter-spacing: 0.015em;
+  word-spacing: 0.14em;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
   color: rgba(244, 251, 253, 0.92);
+}
+
+.imoveis-tile__name--spacer {
+  visibility: hidden;
+  user-select: none;
 }
 
 .imoveis-placeholder {
@@ -1069,7 +1138,7 @@
   }
 
   .imoveis-grid {
-    gap: 1rem;
+    gap: 0.55rem;
   }
 }
 

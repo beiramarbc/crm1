@@ -1,12 +1,15 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { api } from "../api/client";
+import { useAuth } from "../auth/AuthContext";
 import {
-  SAMPLE_LEADS,
   type ColumnId,
   type Lead,
   type LeadHistoryEntry,
@@ -20,86 +23,87 @@ type NewClientInput = {
 
 type LeadsContextValue = {
   leads: Lead[];
+  loading: boolean;
+  brokerFilter: string | null;
+  setBrokerFilter: (email: string | null) => void;
   leadsByColumn: (columnId: ColumnId) => Lead[];
   getLead: (id: number) => Lead | undefined;
-  addClient: (input: NewClientInput) => Lead;
+  addClient: (input: NewClientInput) => Promise<Lead>;
   appendHistory: (
     leadId: number,
     entry: Omit<LeadHistoryEntry, "id" | "at"> & { at?: string },
-  ) => void;
+  ) => Promise<void>;
+  refresh: () => Promise<void>;
 };
-
-const STORAGE_KEY = "beiramar-crm-leads";
 
 const LeadsContext = createContext<LeadsContextValue | null>(null);
 
-function readStored(): Lead[] | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as Lead[];
-  } catch {
-    return null;
-  }
-}
-
-function persist(leads: Lead[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(leads));
-}
-
 export function LeadsProvider({ children }: { children: ReactNode }) {
-  const [leads, setLeads] = useState<Lead[]>(() => readStored() ?? SAMPLE_LEADS);
+  const { user, isGerente } = useAuth();
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [brokerFilter, setBrokerFilter] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!user) {
+      setLeads([]);
+      return;
+    }
+    const rows = await api.listLeads(isGerente ? brokerFilter : null);
+    setLeads(rows);
+  }, [user, isGerente, brokerFilter]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!user) {
+        setLeads([]);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      try {
+        await refresh();
+      } catch {
+        if (!cancelled) setLeads([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, refresh]);
 
   const value = useMemo<LeadsContextValue>(
     () => ({
       leads,
+      loading,
+      brokerFilter,
+      setBrokerFilter,
       leadsByColumn(columnId) {
         return leads.filter((lead) => lead.columnId === columnId);
       },
       getLead(id) {
         return leads.find((lead) => lead.id === id);
       },
-      addClient({ name, phone, campaign }) {
-        const nextId =
-          leads.reduce((max, lead) => Math.max(max, lead.id), 100) + 1;
-        const next: Lead = {
-          id: nextId,
-          name: name.trim(),
-          phone: phone.trim(),
-          source: campaign.trim(),
-          tags: [],
-          history: [],
-          columnId: "novos-leads",
-        };
-        setLeads((current) => {
-          const updated = [next, ...current];
-          persist(updated);
-          return updated;
-        });
+      async addClient({ name, phone, campaign }) {
+        const next = await api.createLead({ name, phone, campaign });
+        setLeads((current) => [next, ...current.filter((l) => l.id !== next.id)]);
         return next;
       },
-      appendHistory(leadId, entry) {
-        setLeads((current) => {
-          const updated = current.map((lead) => {
+      async appendHistory(leadId, entry) {
+        const item = await api.appendLeadHistory(leadId, entry);
+        setLeads((current) =>
+          current.map((lead) => {
             if (lead.id !== leadId) return lead;
-            const item: LeadHistoryEntry = {
-              id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              at: entry.at ?? new Date().toISOString(),
-              kind: entry.kind,
-              summary: entry.summary,
-              propertyId: entry.propertyId,
-              propertyName: entry.propertyName,
-              tabId: entry.tabId,
-              seconds: entry.seconds,
-            };
             return { ...lead, history: [item, ...(lead.history ?? [])] };
-          });
-          persist(updated);
-          return updated;
-        });
+          }),
+        );
       },
+      refresh,
     }),
-    [leads],
+    [leads, loading, brokerFilter, refresh],
   );
 
   return <LeadsContext.Provider value={value}>{children}</LeadsContext.Provider>;

@@ -93,7 +93,7 @@ export function NewPropertyPage() {
           `Conteúdo de ${tab.title.toLowerCase()} do ${name.trim()}.`,
       }));
 
-      const created = addProperty({
+      const created = await addProperty({
         name,
         zone,
         image: cover,

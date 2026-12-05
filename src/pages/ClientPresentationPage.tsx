@@ -1,40 +1,49 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
-import { useNotifications } from "../crm/NotificationsContext";
 import { usePresentations } from "../crm/PresentationsContext";
 import { whatsappUrl } from "../data/kanban";
+import type { Property } from "../data/properties";
 import type { PropertyTabId } from "../data/properties";
-import { useLeads } from "../leads/LeadsContext";
-import { useProperties } from "../properties/PropertiesContext";
-
-function labelFor(tabId: PropertyTabId): string {
-  switch (tabId) {
-    case "empreendimento":
-      return "Empreendimento";
-    case "apartamento":
-      return "Apartamento";
-    case "localizacao":
-      return "Localização";
-    case "condicao":
-      return "Condição de pagamento";
-  }
-}
+import type { PresentationSession } from "../crm/PresentationsContext";
 
 export function ClientPresentationPage() {
   const { token = "" } = useParams();
-  const { getSession, markOpened, recordTabVisit } = usePresentations();
-  const { getProperty } = useProperties();
-  const { appendHistory } = useLeads();
-  const { addNotification } = useNotifications();
-  const session = getSession(token);
-  const property = session ? getProperty(session.propertyId) : undefined;
+  const { loadPresentation, markOpened, recordTabVisit } = usePresentations();
 
+  const [session, setSession] = useState<PresentationSession | null>(null);
+  const [property, setProperty] = useState<Property | null>(null);
+  const [status, setStatus] = useState<"loading" | "ready" | "missing">(
+    "loading",
+  );
   const [tabId, setTabId] = useState<PropertyTabId>("empreendimento");
+
   const openedRef = useRef(false);
   const tabStartedAt = useRef(Date.now());
   const currentTab = useRef<PropertyTabId>("empreendimento");
   const sessionRef = useRef(session);
   sessionRef.current = session;
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const bundle = await loadPresentation(token);
+        if (cancelled) return;
+        if (!bundle.session || !bundle.property) {
+          setStatus("missing");
+          return;
+        }
+        setSession(bundle.session);
+        setProperty(bundle.property);
+        setStatus("ready");
+      } catch {
+        if (!cancelled) setStatus("missing");
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, loadPresentation]);
 
   const activeTab = useMemo(
     () => property?.tabs.find((tab) => tab.id === tabId) ?? property?.tabs[0],
@@ -44,18 +53,8 @@ export function ClientPresentationPage() {
   useEffect(() => {
     if (!session || !property || openedRef.current) return;
     openedRef.current = true;
-    markOpened(session.token);
-    appendHistory(session.leadId, {
-      kind: "presentation_opened",
-      summary: `${session.leadName} abriu a apresentação de ${property.name}`,
-      propertyId: property.id,
-      propertyName: property.name,
-    });
-    addNotification({
-      title: "Apresentação aberta",
-      body: `${session.leadName} está vendo ${property.name}`,
-    });
-  }, [session, property, markOpened, appendHistory, addNotification]);
+    void markOpened(session.token);
+  }, [session, property, markOpened]);
 
   useEffect(() => {
     function commitCurrent() {
@@ -65,16 +64,7 @@ export function ClientPresentationPage() {
         1,
         Math.round((Date.now() - tabStartedAt.current) / 1000),
       );
-      const tab = currentTab.current;
-      recordTabVisit(active.token, tab, seconds);
-      appendHistory(active.leadId, {
-        kind: "tab_view",
-        summary: `${active.leadName} ficou ${seconds}s em ${labelFor(tab)}`,
-        propertyId: active.propertyId,
-        propertyName: active.propertyName,
-        tabId: tab,
-        seconds,
-      });
+      void recordTabVisit(active.token, currentTab.current, seconds);
     }
 
     function onHide() {
@@ -88,7 +78,7 @@ export function ClientPresentationPage() {
       window.removeEventListener("pagehide", commitCurrent);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [appendHistory, recordTabVisit]);
+  }, [recordTabVisit]);
 
   function selectTab(next: PropertyTabId) {
     if (next === currentTab.current) return;
@@ -98,22 +88,22 @@ export function ClientPresentationPage() {
         1,
         Math.round((Date.now() - tabStartedAt.current) / 1000),
       );
-      recordTabVisit(active.token, currentTab.current, seconds);
-      appendHistory(active.leadId, {
-        kind: "tab_view",
-        summary: `${active.leadName} ficou ${seconds}s em ${labelFor(currentTab.current)}`,
-        propertyId: active.propertyId,
-        propertyName: active.propertyName,
-        tabId: currentTab.current,
-        seconds,
-      });
+      void recordTabVisit(active.token, currentTab.current, seconds);
     }
     currentTab.current = next;
     tabStartedAt.current = Date.now();
     setTabId(next);
   }
 
-  if (!session || !property || !activeTab) {
+  if (status === "loading") {
+    return (
+      <div className="client-presentation client-presentation--empty">
+        <p>Carregando apresentação…</p>
+      </div>
+    );
+  }
+
+  if (status === "missing" || !session || !property || !activeTab) {
     return (
       <div className="client-presentation client-presentation--empty">
         <p>Apresentação não encontrada.</p>

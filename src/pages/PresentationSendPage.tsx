@@ -40,68 +40,76 @@ export function PresentationSendPage() {
     return <Navigate to="/imoveis" replace />;
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
-    let lead =
-      mode === "pick" && selectedLeadId !== ""
-        ? leads.find((item) => item.id === selectedLeadId)
-        : undefined;
-    let createdNewLead = false;
+    try {
+      let lead =
+        mode === "pick" && selectedLeadId !== ""
+          ? leads.find((item) => item.id === selectedLeadId)
+          : undefined;
+      let createdNewLead = false;
 
-    if (mode === "new") {
-      if (!name.trim() || !phone.trim() || !campaign.trim()) {
-        setError("Preencha nome, telefone e campanha.");
+      if (mode === "new") {
+        if (!name.trim() || !phone.trim() || !campaign.trim()) {
+          setError("Preencha nome, telefone e campanha.");
+          return;
+        }
+        lead = await addClient({ name, phone, campaign });
+        createdNewLead = true;
+      }
+
+      if (!lead) {
+        setError("Escolha um lead ou cadastre um novo.");
         return;
       }
-      lead = addClient({ name, phone, campaign });
-      createdNewLead = true;
-    }
 
-    if (!lead) {
-      setError("Escolha um lead ou cadastre um novo.");
-      return;
-    }
+      const brokerPhone = user?.phone?.trim() ?? "";
+      if (!brokerPhone) {
+        setError(
+          "Seu cadastro ainda não tem telefone. Faça o cadastro de novo incluindo o telefone do corretor.",
+        );
+        return;
+      }
 
-    const brokerPhone = user?.phone?.trim() ?? "";
-    if (!brokerPhone) {
-      setError(
-        "Seu cadastro ainda não tem telefone. Faça o cadastro de novo incluindo o telefone do corretor.",
-      );
-      return;
-    }
-
-    const session = createSession({
-      propertyId: property!.id,
-      propertyName: property!.name,
-      leadId: lead.id,
-      leadName: lead.name,
-      brokerPhone,
-    });
-
-    appendHistory(lead.id, {
-      kind: "presentation_sent",
-      summary: `Apresentação de ${property!.name} enviada`,
-      propertyId: property!.id,
-      propertyName: property!.name,
-    });
-
-    const url = `${window.location.origin}/p/${session.token}`;
-    void navigator.clipboard?.writeText(url).catch(() => undefined);
-
-    if (createdNewLead) {
-      const agendaEvent = scheduleNextContact({
+      const session = await createSession({
+        propertyId: property!.id,
+        propertyName: property!.name,
         leadId: lead.id,
-        name: lead.name,
-        phone: lead.phone,
-        campaign: lead.source,
+        leadName: lead.name,
+        brokerPhone,
       });
-      navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
-      return;
-    }
 
-    setCreatedLink(url);
+      await appendHistory(lead.id, {
+        kind: "presentation_sent",
+        summary: `Apresentação de ${property!.name} enviada`,
+        propertyId: property!.id,
+        propertyName: property!.name,
+      });
+
+      const url = `${window.location.origin}/p/${session.token}`;
+      void navigator.clipboard?.writeText(url).catch(() => undefined);
+
+      if (createdNewLead) {
+        const agendaEvent = await scheduleNextContact({
+          leadId: lead.id,
+          name: lead.name,
+          phone: lead.phone,
+          campaign: lead.source,
+        });
+        navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
+        return;
+      }
+
+      setCreatedLink(url);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível criar a apresentação.",
+      );
+    }
   }
 
   return (
