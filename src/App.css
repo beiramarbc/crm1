@@ -992,11 +992,12 @@
 }
 
 .imoveis-tile--novo {
-  width: 88%;
+  /* ~15% menor que a versão anterior (88% → 75%) */
+  width: 75%;
   aspect-ratio: 1;
   text-decoration: none;
   color: #fff;
-  border-radius: 0.5rem;
+  border-radius: 0.45rem;
   background: linear-gradient(160deg, #134e5a, #0a2f36 70%);
   border: 1px solid rgba(255, 255, 255, 0.1);
   display: grid;
@@ -1007,23 +1008,23 @@
 }
 
 .imoveis-tile__plus {
-  font-size: 1.1rem;
+  font-size: 0.95rem;
   font-weight: 300;
   line-height: 1;
 }
 
 .imoveis-tile__novo-label {
-  font-size: 0.48rem;
+  font-size: 0.45rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .imoveis-tile__photo {
-  width: 88%;
+  width: 75%;
   aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 0.5rem;
+  border-radius: 0.45rem;
   display: block;
   background: #0a2f36;
 }
