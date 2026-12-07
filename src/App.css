@@ -1660,6 +1660,21 @@
   color: rgba(244, 251, 253, 0.65);
 }
 
+.leads-shell .leads-main__chips-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.leads-shell .leads-main__chips-row .crm-chips {
+  margin-bottom: 0;
+  padding: 0.15rem 0;
+  overflow: visible;
+}
+
 .leads-shell .leads-main__new {
   flex-shrink: 0;
   display: inline-flex;
@@ -1669,14 +1684,10 @@
   color: #06171c;
   text-decoration: none;
   border-radius: 999px;
-  padding: 0.55rem 0.9rem;
-  font-size: 0.8rem;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
-}
-
-.leads-shell .crm-chips {
-  margin-bottom: 0.45rem;
 }
 
 .leads-shell .broker-scope {

@@ -105,7 +105,12 @@ export function HomePage() {
 
       <main className="leads-main">
         <div className="leads-main__intro">
-          <CrmNavChips active="kanban" />
+          <div className="leads-main__chips-row">
+            <CrmNavChips active="kanban" />
+            <Link to="/inicio/novo" className="leads-main__new">
+              Novo cliente
+            </Link>
+          </div>
           <BrokerScopeFilter />
           <div className="leads-main__intro-row">
             <div>
@@ -114,9 +119,6 @@ export function HomePage() {
                 Deslize para o lado para ver todas as etapas.
               </p>
             </div>
-            <Link to="/inicio/novo" className="leads-main__new">
-              Novo cliente
-            </Link>
           </div>
         </div>
         <KanbanBoard />
