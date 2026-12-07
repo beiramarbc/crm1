@@ -31,7 +31,6 @@ export type Lead = {
 
 export type ColumnId =
   | "novos-leads"
-  | "em-conexao"
   | "em-atendimento"
   | "follow-up"
   | "buscar-opcoes"
@@ -47,7 +46,6 @@ export type KanbanColumn = {
 
 export const KANBAN_COLUMNS: KanbanColumn[] = [
   { id: "novos-leads", title: "Novos leads", color: "#f08a24" },
-  { id: "em-conexao", title: "Em conexão", color: "#4b5fd6" },
   { id: "em-atendimento", title: "Em atendimento", color: "#2f7cf6" },
   { id: "follow-up", title: "Follow up", color: "#7b5cff" },
   { id: "buscar-opcoes", title: "Buscar opções", color: "#2fbf5b" },
@@ -158,7 +156,7 @@ export const SAMPLE_LEADS: Lead[] = [
     location: "Balneário Camboriú",
     interest: "2 dormitórios vista mar",
     value: "R$ 890,00",
-    columnId: "em-conexao",
+    columnId: "novos-leads",
   }),
   lead({
     id: 88,
