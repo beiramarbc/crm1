@@ -1744,8 +1744,10 @@
 }
 
 .leads-shell .kanban-column__body {
-  padding: 0.4rem;
-  gap: 0.45rem;
+  padding: 0.35rem;
+  gap: 0.4rem;
+  overflow-x: hidden;
+  align-content: start;
 }
 
 .leads-shell .kanban-column__empty {
@@ -1754,12 +1756,65 @@
 }
 
 .leads-shell .lead-card {
-  padding: 0.55rem;
-  gap: 0.4rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.4rem;
+  gap: 0.3rem;
+  border-radius: 0.65rem;
+  overflow: hidden;
+}
+
+.leads-shell .lead-card__header {
+  gap: 0.25rem;
+}
+
+.leads-shell .lead-card__identity {
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.leads-shell .lead-card__avatar {
+  width: 1.45rem;
+  height: 1.45rem;
+  font-size: 0.65rem;
 }
 
 .leads-shell .lead-card__name {
-  font-size: 0.95rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.leads-shell .lead-card__source,
+.leads-shell .lead-card__phone,
+.leads-shell .lead-card__value,
+.leads-shell .lead-card__note {
+  font-size: 0.62rem;
+}
+
+.leads-shell .lead-card__id {
+  font-size: 0.58rem;
+}
+
+.leads-shell .lead-tag {
+  padding: 0.1rem 0.35rem;
+  font-size: 0.55rem;
+}
+
+.leads-shell .lead-card__whatsapp {
+  gap: 0.25rem;
+  margin-top: 0.05rem;
+  border-radius: 0.45rem;
+  font-size: 0.62rem;
+  padding: 0.35rem 0.4rem;
+}
+
+.leads-shell .lead-card__whatsapp svg {
+  width: 12px;
+  height: 12px;
 }
 
 .leads-shell .kanban-board::-webkit-scrollbar-thumb {
@@ -1776,8 +1831,40 @@
     font-size: 0.82rem;
   }
 
+  .leads-shell .lead-card {
+    padding: 0.85rem;
+    gap: 0.55rem;
+    border-radius: 0.85rem;
+  }
+
+  .leads-shell .lead-card__avatar {
+    width: 2rem;
+    height: 2rem;
+    font-size: 0.85rem;
+  }
+
   .leads-shell .lead-card__name {
     font-size: 1.2rem;
+  }
+
+  .leads-shell .lead-card__source {
+    font-size: 0.75rem;
+  }
+
+  .leads-shell .lead-card__phone {
+    font-size: 0.8rem;
+  }
+
+  .leads-shell .lead-card__whatsapp {
+    gap: 0.4rem;
+    border-radius: 0.65rem;
+    font-size: 0.85rem;
+    padding: 0.6rem 0.75rem;
+  }
+
+  .leads-shell .lead-card__whatsapp svg {
+    width: 16px;
+    height: 16px;
   }
 }
 
