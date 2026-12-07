@@ -391,6 +391,10 @@
   background: #f5f6f8;
 }
 
+.crm-shell--form .crm-topbar {
+  padding-top: max(0.85rem, calc(env(safe-area-inset-top, 0px) + 0.35rem));
+}
+
 .crm-main {
   flex: 1;
   min-height: 0;
