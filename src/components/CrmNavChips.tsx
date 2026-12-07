@@ -1,11 +1,7 @@
 import { Link } from "react-router-dom";
 
 const CHIPS = [
-  { id: "bot", label: "Bot", to: "/agenda", disabled: true },
-  { id: "fila", label: "Fila", to: "/agenda", disabled: true },
-  { id: "inbox", label: "Inbox", to: "/agenda", disabled: true },
   { id: "kanban", label: "Kanban", to: "/inicio", disabled: false },
-  { id: "follow", label: "Follow up", to: "/agenda", disabled: true },
   { id: "agenda", label: "Agenda", to: "/agenda", disabled: false },
 ] as const;
 
