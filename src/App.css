@@ -1623,6 +1623,98 @@
   color: #fff;
 }
 
+/* Leads em tela cheia — mesmo shell/barra da home de imóveis */
+.leads-shell .leads-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.15rem 0 0.35rem;
+}
+
+.leads-shell .leads-main__intro {
+  flex-shrink: 0;
+  padding: 0 0.75rem 0.55rem;
+}
+
+.leads-shell .leads-main__intro-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
+.leads-shell .leads-main__heading {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #f4fbfd;
+}
+
+.leads-shell .leads-main__hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  color: rgba(244, 251, 253, 0.65);
+}
+
+.leads-shell .leads-main__new {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #06171c;
+  text-decoration: none;
+  border-radius: 999px;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.leads-shell .crm-chips {
+  margin-bottom: 0.45rem;
+}
+
+.leads-shell .broker-scope {
+  margin: 0.35rem 0 0.55rem;
+}
+
+.leads-shell .broker-scope__label {
+  color: rgba(244, 251, 253, 0.55);
+}
+
+.leads-shell .broker-scope__select {
+  background: rgba(255, 255, 255, 0.08);
+  color: #f4fbfd;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.leads-shell .kanban-board {
+  flex: 1;
+  min-height: 0;
+  padding: 0.1rem 0.75rem 0.35rem;
+}
+
+.leads-shell .kanban-column {
+  min-height: 0;
+  max-height: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.leads-shell .kanban-column__empty {
+  color: rgba(244, 251, 253, 0.45);
+}
+
+.leads-shell .kanban-board::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 .agenda-shell {
   min-height: 100dvh;
   padding-bottom: 5.5rem;
