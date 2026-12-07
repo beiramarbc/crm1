@@ -1708,10 +1708,15 @@
 .leads-shell .kanban-board {
   flex: 1;
   min-height: 0;
-  padding: 0.1rem 0.75rem 0.35rem;
+  /* 3 colunas visíveis no celular; o resto no deslize */
+  gap: 0.4rem;
+  padding: 0.1rem 0.5rem 0.35rem;
 }
 
 .leads-shell .kanban-column {
+  flex: 0 0 calc((100% - 0.8rem) / 3);
+  max-width: none;
+  min-width: 0;
   min-height: 0;
   max-height: 100%;
   height: 100%;
@@ -1719,12 +1724,61 @@
   border-color: rgba(255, 255, 255, 0.12);
 }
 
+.leads-shell .kanban-column__header {
+  padding: 0.55rem 0.4rem 0.45rem;
+}
+
+.leads-shell .kanban-column__title {
+  font-size: 0.58rem;
+  letter-spacing: 0.03em;
+}
+
+.leads-shell .kanban-column__count {
+  min-width: 1.15rem;
+  height: 1.15rem;
+  font-size: 0.65rem;
+}
+
+.leads-shell .kanban-column__subtitle {
+  font-size: 0.62rem;
+}
+
+.leads-shell .kanban-column__body {
+  padding: 0.4rem;
+  gap: 0.45rem;
+}
+
 .leads-shell .kanban-column__empty {
   color: rgba(244, 251, 253, 0.45);
+  font-size: 0.72rem;
+}
+
+.leads-shell .lead-card {
+  padding: 0.55rem;
+  gap: 0.4rem;
+}
+
+.leads-shell .lead-card__name {
+  font-size: 0.95rem;
 }
 
 .leads-shell .kanban-board::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.22);
+}
+
+@media (min-width: 768px) {
+  .leads-shell .kanban-column {
+    flex-basis: 18.5rem;
+    max-width: 18.5rem;
+  }
+
+  .leads-shell .kanban-column__title {
+    font-size: 0.82rem;
+  }
+
+  .leads-shell .lead-card__name {
+    font-size: 1.2rem;
+  }
 }
 
 .agenda-shell {
