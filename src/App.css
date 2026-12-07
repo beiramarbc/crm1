@@ -629,10 +629,11 @@
 
 .lead-card__name {
   margin: 0;
-  font-size: 0.92rem;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: #101828;
 }
 
 .lead-card__source {
