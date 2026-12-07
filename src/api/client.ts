@@ -90,6 +90,7 @@ export const api = {
     name: string;
     phone: string;
     campaign: string;
+    columnId?: string;
   }): Promise<Lead> {
     return request("leads", {
       method: "POST",

@@ -11,7 +11,11 @@ export function KanbanColumn({ column, leads }: KanbanColumnProps) {
   const count = leads.length;
 
   return (
-    <section className="kanban-column" aria-labelledby={`col-${column.id}`}>
+    <section
+      className="kanban-column"
+      data-column-id={column.id}
+      aria-labelledby={`col-${column.id}`}
+    >
       <header
         className="kanban-column__header"
         style={{ backgroundColor: column.color }}

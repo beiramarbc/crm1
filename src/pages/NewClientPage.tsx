@@ -4,6 +4,7 @@ import { useAgenda } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
+import { KANBAN_COLUMNS, type ColumnId } from "../data/kanban";
 import { useLeads } from "../leads/LeadsContext";
 
 export function NewClientPage() {
@@ -14,6 +15,7 @@ export function NewClientPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [campaign, setCampaign] = useState("");
+  const [columnId, setColumnId] = useState<ColumnId>("novos-leads");
   const [error, setError] = useState("");
 
   if (!user) {
@@ -30,14 +32,16 @@ export function NewClientPage() {
     }
 
     try {
-      const lead = await addClient({ name, phone, campaign });
-      const agendaEvent = await scheduleNextContact({
+      const lead = await addClient({ name, phone, campaign, columnId });
+      await scheduleNextContact({
         leadId: lead.id,
         name: lead.name,
         phone: lead.phone,
         campaign: lead.source,
       });
-      navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
+      navigate(`/inicio?coluna=${encodeURIComponent(columnId)}`, {
+        replace: true,
+      });
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Não foi possível salvar o cliente.",
@@ -99,6 +103,40 @@ export function NewClientPage() {
             value={campaign}
             onChange={(e) => setCampaign(e.target.value)}
           />
+
+          <fieldset className="new-client__stage">
+            <legend className="new-client__stage-label">Etapa do CRM</legend>
+            <div
+              className="new-client__stage-grid"
+              role="radiogroup"
+              aria-label="Etapa do CRM"
+            >
+              {KANBAN_COLUMNS.map((column) => {
+                const selected = columnId === column.id;
+                return (
+                  <button
+                    key={column.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`new-client__stage-btn ${selected ? "is-selected" : ""}`}
+                    style={
+                      selected
+                        ? {
+                            borderColor: column.color,
+                            backgroundColor: column.color,
+                          }
+                        : undefined
+                    }
+                    onClick={() => setColumnId(column.id)}
+                  >
+                    {column.title}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
           {error ? (
             <p className="auth-error" role="alert">
               {error}

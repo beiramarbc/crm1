@@ -505,21 +505,36 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           name?: string;
           phone?: string;
           campaign?: string;
+          columnId?: string;
         }>(request);
         if (!body?.name?.trim() || !body.phone?.trim() || !body.campaign?.trim()) {
           return bad("Preencha nome, telefone e campanha");
         }
+        const allowedColumns = new Set([
+          "novos-leads",
+          "em-atendimento",
+          "follow-up",
+          "buscar-opcoes",
+          "call",
+          "visita",
+          "fechamento",
+        ]);
+        const columnId =
+          body.columnId && allowedColumns.has(body.columnId)
+            ? body.columnId
+            : "novos-leads";
         const createdAt = new Date().toISOString();
         const result = await db
           .prepare(
             `INSERT INTO leads (broker_email, name, phone, source, tags_json, column_id, created_at)
-             VALUES (?, ?, ?, ?, '[]', 'novos-leads', ?)`,
+             VALUES (?, ?, ?, ?, '[]', ?, ?)`,
           )
           .bind(
             user.email,
             body.name.trim(),
             body.phone.trim(),
             body.campaign.trim(),
+            columnId,
             createdAt,
           )
           .run();
@@ -532,7 +547,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             phone: body.phone.trim(),
             source: body.campaign.trim(),
             tags: [],
-            columnId: "novos-leads",
+            columnId,
             history: [],
           },
           201,
