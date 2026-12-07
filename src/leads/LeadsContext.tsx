@@ -19,7 +19,7 @@ type NewClientInput = {
   name: string;
   phone: string;
   campaign: string;
-  columnId: ColumnId;
+  columnId?: ColumnId;
 };
 
 type LeadsContextValue = {
@@ -88,7 +88,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       getLead(id) {
         return leads.find((lead) => lead.id === id);
       },
-      async addClient({ name, phone, campaign, columnId }) {
+      async addClient({ name, phone, campaign, columnId = "novos-leads" }) {
         const next = await api.createLead({ name, phone, campaign, columnId });
         setLeads((current) => [next, ...current.filter((l) => l.id !== next.id)]);
         return next;
