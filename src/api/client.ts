@@ -146,9 +146,29 @@ export const api = {
     });
   },
 
+  listImpulsos(leadId?: number): Promise<
+    Array<{
+      id: string;
+      leadId?: number;
+      startsAt: string;
+      message: string;
+      presentationLink?: string;
+      mediaKind?: string;
+      mediaName?: string;
+      mediaUrl?: string;
+      agendaEventId?: string;
+      createdAt: string;
+    }>
+  > {
+    const query =
+      typeof leadId === "number" ? `impulsos?leadId=${leadId}` : "impulsos";
+    return request(query);
+  },
+
   createImpulso(input: {
     startsAt: string;
     message: string;
+    leadId?: number | null;
     presentationLink?: string;
     mediaKind?: "photo" | "video" | null;
     mediaName?: string;
@@ -156,6 +176,7 @@ export const api = {
     mediaData?: string;
   }): Promise<{
     id: string;
+    leadId?: number;
     startsAt: string;
     message: string;
     presentationLink?: string;

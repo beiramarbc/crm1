@@ -39,6 +39,7 @@ function fileToBase64(file: File): Promise<string> {
 type ImpulsoComposerProps = {
   day: Date;
   hour: number;
+  leadId?: number | null;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -46,6 +47,7 @@ type ImpulsoComposerProps = {
 export function ImpulsoComposer({
   day,
   hour,
+  leadId = null,
   onClose,
   onSaved,
 }: ImpulsoComposerProps) {
@@ -109,6 +111,7 @@ export function ImpulsoComposer({
       await api.createImpulso({
         startsAt,
         message: message.trim(),
+        leadId: leadId ?? undefined,
         presentationLink: presentationLink.trim() || undefined,
         mediaKind,
         mediaName: mediaFile?.name,

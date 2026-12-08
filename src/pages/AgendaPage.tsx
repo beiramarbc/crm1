@@ -73,6 +73,11 @@ export function AgendaPage() {
   const [params] = useSearchParams();
   const highlightId = params.get("destaque");
   const viewParam = params.get("view");
+  const leadIdParam = params.get("leadId");
+  const composerLeadId =
+    leadIdParam && Number.isFinite(Number(leadIdParam))
+      ? Number(leadIdParam)
+      : null;
   const initialView: CalendarView =
     viewParam === "diario" ||
     viewParam === "3dias" ||
@@ -352,6 +357,7 @@ export function AgendaPage() {
         <ImpulsoComposer
           day={composer.day}
           hour={composer.hour}
+          leadId={composerLeadId}
           onClose={() => setComposer(null)}
           onSaved={async () => {
             setComposer(null);

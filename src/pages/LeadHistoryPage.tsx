@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -9,6 +10,14 @@ import {
 } from "../data/kanban";
 import { PROPERTY_TAB_DEFS } from "../data/properties";
 import { useLeads } from "../leads/LeadsContext";
+
+type LeadImpulso = {
+  id: string;
+  startsAt: string;
+  message: string;
+  presentationLink?: string;
+  mediaUrl?: string;
+};
 
 type AccessSession = {
   id: string;
@@ -43,6 +52,22 @@ function formatDateTime(iso: string): { date: string; time: string } {
       minute: "2-digit",
     }),
   };
+}
+
+function impulsoWhatsAppHref(
+  phone: string,
+  impulso: LeadImpulso,
+): string {
+  const parts = [impulso.message.trim()];
+  if (impulso.presentationLink?.trim()) {
+    parts.push(impulso.presentationLink.trim());
+  } else if (impulso.mediaUrl) {
+    const absolute = impulso.mediaUrl.startsWith("http")
+      ? impulso.mediaUrl
+      : `${window.location.origin}${impulso.mediaUrl}`;
+    parts.push(absolute);
+  }
+  return `${whatsappUrl(phone)}?text=${encodeURIComponent(parts.join("\n\n"))}`;
 }
 
 function tabLabel(tabId: string): string {
@@ -112,19 +137,44 @@ function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
 export function LeadHistoryPage() {
   const { leadId = "" } = useParams();
   const { user } = useAuth();
-  const { getLead, updateNote } = useLeads();
+  const { getLead, updateNote, loading: leadsLoading } = useLeads();
   const id = Number(leadId);
   const lead = Number.isFinite(id) ? getLead(id) : undefined;
   const [profile, setProfile] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [impulsos, setImpulsos] = useState<LeadImpulso[]>([]);
+  const [impulsosLoading, setImpulsosLoading] = useState(false);
 
   useEffect(() => {
     setProfile(lead?.note ?? "");
     setSaved(false);
     setError("");
   }, [lead?.id, lead?.note]);
+
+  useEffect(() => {
+    if (!lead?.id) {
+      setImpulsos([]);
+      return;
+    }
+    let cancelled = false;
+    setImpulsosLoading(true);
+    void api
+      .listImpulsos(lead.id)
+      .then((rows) => {
+        if (!cancelled) setImpulsos(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setImpulsos([]);
+      })
+      .finally(() => {
+        if (!cancelled) setImpulsosLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [lead?.id]);
 
   const accesses = useMemo(
     () => (lead ? buildAccessSessions(lead.history ?? []) : []),
@@ -133,6 +183,10 @@ export function LeadHistoryPage() {
 
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (leadsLoading) {
+    return null;
   }
 
   if (!lead) {
@@ -197,9 +251,9 @@ export function LeadHistoryPage() {
                 WhatsApp
               </a>
               <Link
-                to="/agenda?view=mensal"
+                to={`/agenda?view=diario&leadId=${lead.id}`}
                 className="lead-history__impulsos"
-                aria-label="Impulsos — abrir agenda mensal"
+                aria-label="Impulsos — agendar na agenda"
               >
                 IMPULSOS
               </Link>
@@ -237,6 +291,44 @@ export function LeadHistoryPage() {
               </p>
             ) : null}
           </form>
+
+          <section
+            className="lead-history__impulsos-box"
+            aria-label="Impulsos agendados"
+          >
+            <h2 className="lead-history__title">Impulsos agendados</h2>
+            {impulsosLoading ? (
+              <p className="lead-history__empty">Carregando impulsos…</p>
+            ) : impulsos.length === 0 ? (
+              <p className="lead-history__empty">Nenhum impulso agendado.</p>
+            ) : (
+              <ul className="lead-history__impulsos-list">
+                {impulsos.map((impulso) => {
+                  const { date, time } = formatDateTime(impulso.startsAt);
+                  return (
+                    <li key={impulso.id} className="lead-history__impulso-row">
+                      <div className="lead-history__impulso-body">
+                        <p className="lead-history__impulso-when">
+                          {date} · {time}
+                        </p>
+                        <p className="lead-history__impulso-message">
+                          {impulso.message}
+                        </p>
+                      </div>
+                      <a
+                        className="lead-history__impulso-send"
+                        href={impulsoWhatsAppHref(lead.phone, impulso)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Enviar
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
           <h2 className="lead-history__title">Acessos à apresentação</h2>
 

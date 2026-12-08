@@ -1053,31 +1053,62 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (request.method === "GET" && !id) {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
-        const rows = await db
-          .prepare(
-            `SELECT id, broker_email, starts_at, message, presentation_link,
-                    media_kind, media_name, media_mime, agenda_event_id, created_at
-             FROM impulsos
-             WHERE broker_email = ?
-             ORDER BY starts_at ASC`,
-          )
-          .bind(user.email)
-          .all<{
-            id: string;
-            broker_email: string;
-            starts_at: string;
-            message: string;
-            presentation_link: string | null;
-            media_kind: string | null;
-            media_name: string | null;
-            media_mime: string | null;
-            agenda_event_id: string | null;
-            created_at: string;
-          }>();
+        const leadIdParam = url.searchParams.get("leadId");
+        const leadIdFilter =
+          leadIdParam && Number.isFinite(Number(leadIdParam))
+            ? Number(leadIdParam)
+            : null;
+
+        const rows = leadIdFilter
+          ? await db
+              .prepare(
+                `SELECT id, broker_email, lead_id, starts_at, message, presentation_link,
+                        media_kind, media_name, media_mime, agenda_event_id, created_at
+                 FROM impulsos
+                 WHERE broker_email = ? AND lead_id = ?
+                 ORDER BY starts_at ASC`,
+              )
+              .bind(user.email, leadIdFilter)
+              .all<{
+                id: string;
+                broker_email: string;
+                lead_id: number | null;
+                starts_at: string;
+                message: string;
+                presentation_link: string | null;
+                media_kind: string | null;
+                media_name: string | null;
+                media_mime: string | null;
+                agenda_event_id: string | null;
+                created_at: string;
+              }>()
+          : await db
+              .prepare(
+                `SELECT id, broker_email, lead_id, starts_at, message, presentation_link,
+                        media_kind, media_name, media_mime, agenda_event_id, created_at
+                 FROM impulsos
+                 WHERE broker_email = ?
+                 ORDER BY starts_at ASC`,
+              )
+              .bind(user.email)
+              .all<{
+                id: string;
+                broker_email: string;
+                lead_id: number | null;
+                starts_at: string;
+                message: string;
+                presentation_link: string | null;
+                media_kind: string | null;
+                media_name: string | null;
+                media_mime: string | null;
+                agenda_event_id: string | null;
+                created_at: string;
+              }>();
         return json(
           (rows.results ?? []).map((row) => ({
             id: row.id,
             brokerEmail: row.broker_email,
+            leadId: row.lead_id ?? undefined,
             startsAt: row.starts_at,
             message: row.message,
             presentationLink: row.presentation_link ?? undefined,
@@ -1100,6 +1131,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           startsAt?: string;
           message?: string;
           presentationLink?: string;
+          leadId?: number | null;
           mediaKind?: "photo" | "video" | null;
           mediaName?: string;
           mediaMime?: string;
@@ -1118,12 +1150,48 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           return bad("Arquivo muito grande (máx. ~2 MB)");
         }
 
+        const leadId =
+          typeof body.leadId === "number" && Number.isFinite(body.leadId)
+            ? body.leadId
+            : null;
+        let eventLeadId = 0;
+        let eventPhone = "-";
+        let eventCampaign = "Impulso";
+        let eventTitle = "";
+
+        const message = body.message.trim();
+        eventTitle =
+          message.length > 40 ? `${message.slice(0, 37)}…` : message;
+
+        if (leadId) {
+          const lead = await db
+            .prepare(
+              `SELECT id, name, phone, source, broker_email FROM leads WHERE id = ?`,
+            )
+            .bind(leadId)
+            .first<{
+              id: number;
+              name: string;
+              phone: string;
+              source: string;
+              broker_email: string;
+            }>();
+          if (!lead) return bad("Lead não encontrado", 404);
+          if (!isGerente(user) && lead.broker_email !== user.email) {
+            return bad("Sem permissão", 403);
+          }
+          eventLeadId = lead.id;
+          eventPhone = lead.phone;
+          eventCampaign = lead.source || "Impulso";
+          eventTitle =
+            message.length > 28
+              ? `${lead.name}: ${message.slice(0, 25)}…`
+              : `${lead.name}: ${message}`;
+        }
+
         const impulsoId = newId("imp");
         const eventId = newId("evt");
         const createdAt = new Date().toISOString();
-        const message = body.message.trim();
-        const title =
-          message.length > 40 ? `${message.slice(0, 37)}…` : message;
 
         await db
           .prepare(
@@ -1134,10 +1202,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .bind(
             eventId,
             user.email,
-            0,
-            title,
-            "-",
-            "Impulso",
+            eventLeadId,
+            eventTitle,
+            eventPhone,
+            eventCampaign,
             body.startsAt,
             createdAt,
           )
@@ -1146,13 +1214,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         await db
           .prepare(
             `INSERT INTO impulsos
-             (id, broker_email, starts_at, message, presentation_link,
+             (id, broker_email, lead_id, starts_at, message, presentation_link,
               media_kind, media_name, media_mime, media_data, agenda_event_id, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             impulsoId,
             user.email,
+            leadId,
             body.startsAt,
             message,
             body.presentationLink?.trim() || null,
@@ -1169,6 +1238,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           {
             id: impulsoId,
             brokerEmail: user.email,
+            leadId: leadId ?? undefined,
             startsAt: body.startsAt,
             message,
             presentationLink: body.presentationLink?.trim() || undefined,
