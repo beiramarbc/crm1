@@ -340,6 +340,11 @@ export function contactLabel(count: number): string {
   return count === 1 ? "1 contato" : `${count} contatos`;
 }
 
+export function impulsoLabel(count: number): string {
+  if (count === 1) return "1 impulso";
+  return `${count} impulsos`;
+}
+
 export function whatsappUrl(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   return `https://wa.me/${digits}`;

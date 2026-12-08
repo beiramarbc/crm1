@@ -3,16 +3,22 @@ import type {
   KanbanColumn as Column,
   Lead,
 } from "../../data/kanban";
-import { contactLabel } from "../../data/kanban";
+import { impulsoLabel } from "../../data/kanban";
 import { LeadCard } from "./LeadCard";
 
 type KanbanColumnProps = {
   column: Column;
   leads: Lead[];
+  impulsoCount: number;
   onMoveLead: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
 
-export function KanbanColumn({ column, leads, onMoveLead }: KanbanColumnProps) {
+export function KanbanColumn({
+  column,
+  leads,
+  impulsoCount,
+  onMoveLead,
+}: KanbanColumnProps) {
   const count = leads.length;
 
   return (
@@ -32,7 +38,7 @@ export function KanbanColumn({ column, leads, onMoveLead }: KanbanColumnProps) {
           </h2>
           <span className="kanban-column__count">{count}</span>
         </div>
-        <p className="kanban-column__subtitle">{contactLabel(count)}</p>
+        <p className="kanban-column__subtitle">{impulsoLabel(impulsoCount)}</p>
       </header>
 
       <div className="kanban-column__body">
