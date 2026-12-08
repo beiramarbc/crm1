@@ -349,13 +349,6 @@ export function LeadHistoryPage() {
               >
                 WhatsApp
               </a>
-              <Link
-                to={`/agenda?view=diario&leadId=${lead.id}`}
-                className="lead-history__impulsos"
-                aria-label="Impulsos — agendar na agenda"
-              >
-                IMPULSOS
-              </Link>
             </div>
           </div>
 
@@ -420,7 +413,16 @@ export function LeadHistoryPage() {
             className="lead-history__impulsos-box"
             aria-label="Impulsos agendados"
           >
-            <h2 className="lead-history__title">Impulsos agendados</h2>
+            <div className="lead-history__impulsos-head">
+              <h2 className="lead-history__title">Impulsos agendados</h2>
+              <Link
+                to={`/agenda?view=diario&leadId=${lead.id}`}
+                className="lead-history__impulsos"
+                aria-label="Impulsos — agendar na agenda"
+              >
+                IMPULSOS
+              </Link>
+            </div>
             {impulsosLoading ? (
               <p className="lead-history__empty">Carregando impulsos…</p>
             ) : impulsos.length === 0 ? (
