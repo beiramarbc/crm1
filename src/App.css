@@ -1610,11 +1610,41 @@
   border: 1px solid #e8ecf1;
 }
 
+.presentation-history__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
 .presentation-history__name {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 700;
   color: #0f172a;
+  min-width: 0;
+  flex: 1;
+}
+
+.presentation-history__whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #25d366;
+  color: #fff;
+  text-decoration: none;
+}
+
+.presentation-history__whatsapp:hover {
+  filter: brightness(0.96);
+}
+
+.presentation-history__whatsapp:active {
+  transform: translateY(1px);
 }
 
 .presentation-history__meta {

@@ -9,10 +9,21 @@ import {
   usePresentations,
   type TabVisit,
 } from "../crm/PresentationsContext";
-import { KANBAN_COLUMNS, type ColumnId } from "../data/kanban";
+import { KANBAN_COLUMNS, type ColumnId, whatsappUrl } from "../data/kanban";
 import { PROPERTY_TAB_DEFS } from "../data/properties";
 import { useLeads } from "../leads/LeadsContext";
 import { useProperties } from "../properties/PropertiesContext";
+
+function HistoryWhatsAppIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M12.04 2c-5.46 0-9.9 4.43-9.9 9.9 0 1.74.45 3.44 1.32 4.94L2 22l5.3-1.39a9.87 9.87 0 0 0 4.74 1.21h.01c5.46 0 9.9-4.44 9.9-9.9C22 6.44 17.5 2 12.04 2zm5.78 14.15c-.24.68-1.4 1.25-1.93 1.33-.5.07-1.13.1-1.82-.11-.42-.13-.96-.31-1.66-.61-2.92-1.26-4.82-4.2-4.96-4.4-.14-.19-1.15-1.53-1.15-2.92 0-1.39.73-2.07.99-2.36.26-.29.57-.36.76-.36h.55c.17 0 .41-.06.64.49.24.57.81 1.98.88 2.12.07.14.12.31.02.5-.1.19-.14.31-.28.48-.14.17-.3.38-.43.51-.14.14-.29.29-.12.57.17.28.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.14.45.12.62-.07.17-.19.72-.84.91-1.13.19-.28.39-.24.65-.14.26.1 1.66.78 1.95.93.29.14.48.21.55.33.07.12.07.68-.17 1.36z"
+      />
+    </svg>
+  );
+}
 
 function formatDuration(totalSeconds: number): string {
   if (totalSeconds < 1) return "0s";
@@ -77,14 +88,17 @@ export function PresentationSendPage() {
       .map((session) => {
         const visits = getVisits(session.token);
         const summary = summarizeVisits(visits);
+        const phone =
+          leads.find((lead) => lead.id === session.leadId)?.phone?.trim() ?? "";
         return {
           token: session.token,
           leadName: session.leadName,
+          phone,
           opened: Boolean(session.openedAt),
           ...summary,
         };
       });
-  }, [sessions, propertyId, getVisits]);
+  }, [sessions, propertyId, getVisits, leads]);
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -354,9 +368,22 @@ export function PresentationSendPage() {
                   <ul className="presentation-history__list">
                     {recentShares.map((share) => (
                       <li key={share.token} className="presentation-history__item">
-                        <p className="presentation-history__name">
-                          {share.leadName}
-                        </p>
+                        <div className="presentation-history__head">
+                          <p className="presentation-history__name">
+                            {share.leadName}
+                          </p>
+                          {share.phone ? (
+                            <a
+                              className="presentation-history__whatsapp"
+                              href={whatsappUrl(share.phone)}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={`WhatsApp de ${share.leadName}`}
+                            >
+                              <HistoryWhatsAppIcon />
+                            </a>
+                          ) : null}
+                        </div>
                         <p className="presentation-history__meta">
                           {share.opened
                             ? `Ficou ${formatDuration(share.totalSeconds)}`
