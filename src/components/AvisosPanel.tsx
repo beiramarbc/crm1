@@ -61,8 +61,8 @@ export function upcomingAgendaAvisos(
 
 export function formatAvisoLine(event: AgendaEvent): string {
   return [
-    formatHourLabel(event.startsAt),
     formatDayLabel(event.startsAt),
+    formatHourLabel(event.startsAt),
     event.title.trim(),
     taskLabel(event),
   ].join(", ");
@@ -78,9 +78,9 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
 
   return (
     <div className={`imoveis-notes imoveis-notes--compact ${className}`.trim()}>
-      <h2>Avisos</h2>
+      <h2>Tarefas</h2>
       {upcoming.length === 0 ? (
-        <p>Nenhum aviso ainda.</p>
+        <p>Nenhuma tarefa ainda.</p>
       ) : (
         <ul className="imoveis-notes__list">
           {upcoming.map((event) => (

@@ -66,7 +66,7 @@ export function PropertiesHomePage() {
           <button
             type="button"
             className="imoveis-icon-btn"
-            aria-label="Avisos da agenda"
+            aria-label="Tarefas da agenda"
             onClick={() => {
               markAllRead();
               document
