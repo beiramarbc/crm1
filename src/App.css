@@ -1817,6 +1817,7 @@ html.keyboard-open .new-property--new-lead {
   border: none;
   background: #2563eb;
   color: #fff;
+  text-decoration: none;
   cursor: pointer;
 }
 

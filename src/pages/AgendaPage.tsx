@@ -69,10 +69,29 @@ export function AgendaPage() {
   const { unreadCount, notifications, markAllRead } = useNotifications();
   const [params] = useSearchParams();
   const highlightId = params.get("destaque");
+  const viewParam = params.get("view");
+  const initialView: CalendarView =
+    viewParam === "diario" ||
+    viewParam === "3dias" ||
+    viewParam === "semanal" ||
+    viewParam === "mensal"
+      ? viewParam
+      : "mensal";
 
-  const [view, setView] = useState<CalendarView>("mensal");
+  const [view, setView] = useState<CalendarView>(initialView);
   const [cursor, setCursor] = useState(() => new Date());
   const [showNotes, setShowNotes] = useState(false);
+
+  useEffect(() => {
+    if (
+      viewParam === "diario" ||
+      viewParam === "3dias" ||
+      viewParam === "semanal" ||
+      viewParam === "mensal"
+    ) {
+      setView(viewParam);
+    }
+  }, [viewParam]);
 
   const today = startOfDay(new Date());
   const monthCells = useMemo(() => buildMonthCells(cursor), [cursor]);

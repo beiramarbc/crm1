@@ -196,13 +196,13 @@ export function LeadHistoryPage() {
               >
                 WhatsApp
               </a>
-              <button
-                type="button"
+              <Link
+                to="/agenda?view=mensal"
                 className="lead-history__impulsos"
-                aria-label="Impulsos"
+                aria-label="Impulsos — abrir agenda mensal"
               >
                 IMPULSOS
-              </button>
+              </Link>
             </div>
           </div>
 
