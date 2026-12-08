@@ -1,22 +1,29 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { useAgenda } from "../agenda/AgendaContext";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 import { KANBAN_COLUMNS, type ColumnId } from "../data/kanban";
 import { useLeads } from "../leads/LeadsContext";
 
+/** Impulso do cadastro: hoje, para o lead aparecer no filtro Hoje do CRM. */
+function defaultCadastroImpulsoAt(from = new Date()): Date {
+  const next = new Date(from);
+  next.setSeconds(0, 0);
+  return next;
+}
+
 export function NewClientPage() {
   const { user } = useAuth();
   const { addClient } = useLeads();
-  const { scheduleNextContact } = useAgenda();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [campaign, setCampaign] = useState("");
   const [columnId, setColumnId] = useState<ColumnId>("novos-leads");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -31,13 +38,15 @@ export function NewClientPage() {
       return;
     }
 
+    setSaving(true);
     try {
       const lead = await addClient({ name, phone, campaign, columnId });
-      await scheduleNextContact({
+      // createImpulso também agenda o próximo contato; o startsAt de hoje
+      // faz o card aparecer no filtro de período do Kanban.
+      await api.createImpulso({
         leadId: lead.id,
-        name: lead.name,
-        phone: lead.phone,
-        campaign: lead.source,
+        startsAt: defaultCadastroImpulsoAt().toISOString(),
+        message: "Próximo contato",
       });
       navigate(`/inicio?coluna=${encodeURIComponent(columnId)}`, {
         replace: true,
@@ -46,6 +55,8 @@ export function NewClientPage() {
       setError(
         err instanceof Error ? err.message : "Não foi possível salvar o cliente.",
       );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -142,7 +153,9 @@ export function NewClientPage() {
               {error}
             </p>
           ) : null}
-          <PrimaryButton type="submit">Salvar cliente</PrimaryButton>
+          <PrimaryButton type="submit" disabled={saving}>
+            {saving ? "Salvando…" : "Salvar cliente"}
+          </PrimaryButton>
         </form>
       </main>
     </div>
