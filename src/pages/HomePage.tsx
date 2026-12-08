@@ -112,14 +112,6 @@ export function HomePage() {
             </Link>
           </div>
           <BrokerScopeFilter />
-          <div className="leads-main__intro-row">
-            <div>
-              <h2 className="leads-main__heading">Clientes</h2>
-              <p className="leads-main__hint">
-                Deslize para o lado para ver todas as etapas.
-              </p>
-            </div>
-          </div>
         </div>
         <KanbanBoard />
       </main>
