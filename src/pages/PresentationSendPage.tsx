@@ -191,7 +191,9 @@ export function PresentationSendPage() {
         <span className="imoveis-header__spacer" />
       </header>
 
-      <main className="new-property">
+      <main
+        className={`new-property${mode === "new" && !createdLink ? " new-property--new-lead" : ""}`}
+      >
         <p className="new-property__zone">{property.name}</p>
 
         {createdLink ? (
@@ -227,7 +229,11 @@ export function PresentationSendPage() {
             </div>
           </div>
         ) : (
-          <form className="new-property__form" onSubmit={handleSubmit} noValidate>
+          <form
+            className={`new-property__form${mode === "new" ? " new-property__form--new-lead" : ""}`}
+            onSubmit={handleSubmit}
+            noValidate
+          >
             <div className="presentation-modes">
               <button
                 type="button"
