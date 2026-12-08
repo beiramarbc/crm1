@@ -1086,8 +1086,8 @@ html.keyboard-open .new-property--new-lead {
   min-height: 0;
   padding: 0.05rem 0.45rem 1.35rem;
   display: grid;
-  /* Espaço entre Frente Mar / Quadra Mar / 2ª Quadra — enxuto para a última linha não cortar */
-  gap: 0.55rem;
+  /* Folga entre galerias: botão não pode cobrir nomes/quadros da linha de cima */
+  gap: 1.55rem;
   align-content: start;
   overflow-x: hidden;
   overflow-y: auto;
@@ -1098,6 +1098,8 @@ html.keyboard-open .new-property--new-lead {
 .imoveis-section {
   min-height: 0;
   overflow: visible;
+  display: grid;
+  gap: 0.45rem;
 }
 
 .imoveis-section:last-child {
@@ -1106,9 +1108,11 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-section__heading {
-  margin: 0 0 0.28rem;
+  margin: 0;
   display: flex;
   justify-content: flex-start;
+  position: relative;
+  z-index: 1;
 }
 
 .imoveis-section__title {
