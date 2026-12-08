@@ -122,7 +122,15 @@ export function PropertiesHomePage() {
           const bottomRow = properties.slice(3, 7);
           return (
             <section key={section.id} className="imoveis-section">
-              <h2 className="imoveis-section__title">{section.title}</h2>
+              <h2 className="imoveis-section__heading">
+                <button
+                  type="button"
+                  className="imoveis-section__title"
+                  tabIndex={-1}
+                >
+                  {section.title}
+                </button>
+              </h2>
               <div className="imoveis-section__rows">
                 <div className="imoveis-grid">
                   <Link

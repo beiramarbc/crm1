@@ -39,9 +39,9 @@ export const PROPERTY_TAB_DEFS: { id: PropertyTabId; title: string }[] = [
 ];
 
 export const ZONE_LABELS: Record<PropertyZone, string> = {
-  "frente-mar": "Frente mar",
-  "quadra-mar": "Quadra mar",
-  "segunda-quadra": "2a quadra",
+  "frente-mar": "Frente Mar",
+  "quadra-mar": "Quadra Mar",
+  "segunda-quadra": "2ª Quadra",
 };
 
 export const PROPERTY_SECTIONS_META: PropertySectionMeta[] = [
