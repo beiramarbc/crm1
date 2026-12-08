@@ -267,6 +267,14 @@ export function AgendaPage() {
               onClick={() => {
                 setDayFocus(null);
                 setView(id);
+                if (id === "diario") {
+                  // Volta ao mês de agora e abre a grade de hoje
+                  setCursor(startOfDay(new Date()));
+                } else if (id === "3dias") {
+                  // Amanhã: mês de amanhã (ex.: 31/12 → janeiro)
+                  setCursor(addDays(startOfDay(new Date()), 1));
+                }
+                // 30 dias: mantém o mês que o corretor estava vendo
               }}
             >
               {label}
