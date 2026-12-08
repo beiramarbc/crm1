@@ -1085,10 +1085,11 @@ html.keyboard-open .new-property--new-lead {
   flex: 1;
   min-height: 0;
   padding: 0.05rem 0.45rem 1.35rem;
-  display: grid;
-  /* Folga entre galerias: botão não pode cobrir nomes/quadros da linha de cima */
-  gap: 1.55rem;
+  display: flex;
+  flex-direction: column;
   align-content: start;
+  /* Espaço limpo entre galerias via margem da seção seguinte */
+  gap: 0;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -1097,10 +1098,17 @@ html.keyboard-open .new-property--new-lead {
 
 .imoveis-section {
   /* Não encolher: evita o título da próxima galeria cobrir nomes/quadros */
+  flex: 0 0 auto;
   min-height: min-content;
   overflow: visible;
   display: grid;
-  gap: 0.5rem;
+  gap: 0.55rem;
+}
+
+.imoveis-section + .imoveis-section {
+  /* Folga real acima do botão da próxima galeria */
+  margin-top: 1.85rem;
+  padding-top: 0.15rem;
 }
 
 .imoveis-section:last-child {
