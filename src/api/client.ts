@@ -98,6 +98,13 @@ export const api = {
     });
   },
 
+  updateLeadNote(leadId: number, note: string): Promise<Lead> {
+    return request(`leads/${leadId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ note }),
+    });
+  },
+
   appendLeadHistory(
     leadId: number,
     entry: Omit<LeadHistoryEntry, "id" | "at"> & { at?: string },

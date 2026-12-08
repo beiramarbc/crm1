@@ -554,6 +554,40 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         );
       }
 
+      if (request.method === "PATCH" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const leadId = Number(id);
+        if (!Number.isFinite(leadId)) return bad("Lead inválido");
+        const lead = await assertLeadAccess(db, user, leadId);
+        if (lead instanceof Response) return lead;
+
+        const body = await readJson<{ note?: string }>(request);
+        if (body?.note === undefined) return bad("Nada para atualizar");
+        const note = body.note.trim();
+        await db
+          .prepare(`UPDATE leads SET note = ? WHERE id = ?`)
+          .bind(note || null, leadId)
+          .run();
+
+        const history = await db
+          .prepare(
+            `SELECT id, at, kind, summary, property_id, property_name, tab_id, seconds
+             FROM lead_history WHERE lead_id = ? ORDER BY at DESC`,
+          )
+          .bind(leadId)
+          .all<HistoryRow>();
+        const row = await db
+          .prepare(
+            `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, column_id
+             FROM leads WHERE id = ?`,
+          )
+          .bind(leadId)
+          .first<LeadRow>();
+        if (!row) return bad("Lead não encontrado", 404);
+        return json(mapLead(row, history.results ?? []));
+      }
+
       if (request.method === "POST" && id && action === "history") {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;

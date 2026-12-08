@@ -30,6 +30,7 @@ type LeadsContextValue = {
   leadsByColumn: (columnId: ColumnId) => Lead[];
   getLead: (id: number) => Lead | undefined;
   addClient: (input: NewClientInput) => Promise<Lead>;
+  updateNote: (leadId: number, note: string) => Promise<Lead>;
   appendHistory: (
     leadId: number,
     entry: Omit<LeadHistoryEntry, "id" | "at"> & { at?: string },
@@ -91,6 +92,13 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       async addClient({ name, phone, campaign, columnId = "novos-leads" }) {
         const next = await api.createLead({ name, phone, campaign, columnId });
         setLeads((current) => [next, ...current.filter((l) => l.id !== next.id)]);
+        return next;
+      },
+      async updateNote(leadId, note) {
+        const next = await api.updateLeadNote(leadId, note);
+        setLeads((current) =>
+          current.map((lead) => (lead.id === leadId ? next : lead)),
+        );
         return next;
       },
       async appendHistory(leadId, entry) {

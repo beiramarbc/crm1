@@ -1646,6 +1646,56 @@ html.keyboard-open .new-property--new-lead {
   padding: 0.55rem 0.85rem;
 }
 
+.lead-history__profile {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.lead-history__profile-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #344054;
+}
+
+.lead-history__profile-input {
+  width: 100%;
+  min-height: 5.5rem;
+  resize: vertical;
+  border: 1px solid #d0d5dd;
+  border-radius: 0.75rem;
+  background: #f8fafc;
+  padding: 0.75rem 0.85rem;
+  font: inherit;
+  color: #0f172a;
+  line-height: 1.4;
+}
+
+.lead-history__profile-input:focus {
+  outline: none;
+  border-color: #98a2b3;
+  background: #fff;
+}
+
+.lead-history__profile-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.lead-history__profile-actions .btn-primary--full {
+  width: auto;
+  margin-top: 0;
+  padding: 0.65rem 1rem;
+  font-size: 0.88rem;
+}
+
+.lead-history__profile-saved {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #12b76a;
+}
+
 .lead-history__title {
   margin: 0;
   font-size: 0.78rem;

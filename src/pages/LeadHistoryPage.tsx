@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { PrimaryButton } from "../components/PrimaryButton";
 import {
   type LeadHistoryEntry,
   whatsappUrl,
@@ -111,9 +112,19 @@ function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
 export function LeadHistoryPage() {
   const { leadId = "" } = useParams();
   const { user } = useAuth();
-  const { getLead } = useLeads();
+  const { getLead, updateNote } = useLeads();
   const id = Number(leadId);
   const lead = Number.isFinite(id) ? getLead(id) : undefined;
+  const [profile, setProfile] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setProfile(lead?.note ?? "");
+    setSaved(false);
+    setError("");
+  }, [lead?.id, lead?.note]);
 
   const accesses = useMemo(
     () => (lead ? buildAccessSessions(lead.history ?? []) : []),
@@ -126,6 +137,25 @@ export function LeadHistoryPage() {
 
   if (!lead) {
     return <Navigate to="/inicio" replace />;
+  }
+
+  async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setSaved(false);
+    try {
+      await updateNote(lead!.id, profile);
+      setSaved(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar o perfil.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -166,6 +196,38 @@ export function LeadHistoryPage() {
               WhatsApp
             </a>
           </div>
+
+          <form className="lead-history__profile" onSubmit={handleSaveProfile}>
+            <label className="lead-history__profile-label" htmlFor="lead-profile">
+              Perfil do cliente
+            </label>
+            <textarea
+              id="lead-profile"
+              className="lead-history__profile-input"
+              rows={4}
+              value={profile}
+              onChange={(event) => {
+                setProfile(event.target.value);
+                setSaved(false);
+              }}
+              placeholder="Detalhes pessoais e perfil do cliente"
+            />
+            <div className="lead-history__profile-actions">
+              <PrimaryButton type="submit" disabled={saving}>
+                {saving ? "Salvando..." : "Salvar perfil"}
+              </PrimaryButton>
+              {saved ? (
+                <p className="lead-history__profile-saved" role="status">
+                  Salvo
+                </p>
+              ) : null}
+            </div>
+            {error ? (
+              <p className="auth-error" role="alert">
+                {error}
+              </p>
+            ) : null}
+          </form>
 
           <h2 className="lead-history__title">Acessos à apresentação</h2>
 
