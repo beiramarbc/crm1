@@ -246,60 +246,26 @@ export function PresentationSendPage() {
             </div>
 
             {mode === "pick" ? (
-              <>
-                <label className="field" htmlFor="lead-pick">
-                  <span className="field__label">Cliente</span>
-                  <select
-                    id="lead-pick"
-                    className="field__input"
-                    value={selectedLeadId}
-                    onChange={(e) =>
-                      setSelectedLeadId(
-                        e.target.value ? Number(e.target.value) : "",
-                      )
-                    }
-                  >
-                    <option value="">Selecione um lead</option>
-                    {sortedLeads.map((lead) => (
-                      <option key={lead.id} value={lead.id}>
-                        {lead.name} · {lead.phone}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <section
-                  className="presentation-history"
-                  aria-label="Últimos compartilhamentos"
+              <label className="field" htmlFor="lead-pick">
+                <span className="field__label">Cliente</span>
+                <select
+                  id="lead-pick"
+                  className="field__input"
+                  value={selectedLeadId}
+                  onChange={(e) =>
+                    setSelectedLeadId(
+                      e.target.value ? Number(e.target.value) : "",
+                    )
+                  }
                 >
-                  <h2 className="presentation-history__title">
-                    Últimos compartilhamentos
-                  </h2>
-                  {recentShares.length === 0 ? (
-                    <p className="presentation-history__empty">
-                      Nenhum compartilhamento ainda
-                    </p>
-                  ) : (
-                    <ul className="presentation-history__list">
-                      {recentShares.map((share) => (
-                        <li key={share.token} className="presentation-history__item">
-                          <p className="presentation-history__name">
-                            {share.leadName}
-                          </p>
-                          <p className="presentation-history__meta">
-                            {share.opened
-                              ? `Ficou ${formatDuration(share.totalSeconds)}`
-                              : "Link ainda não aberto"}
-                          </p>
-                          <p className="presentation-history__tabs">
-                            {share.tabsLine}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </section>
-              </>
+                  <option value="">Selecione um lead</option>
+                  {sortedLeads.map((lead) => (
+                    <option key={lead.id} value={lead.id}>
+                      {lead.name} · {lead.phone}
+                    </option>
+                  ))}
+                </select>
+              </label>
             ) : (
               <>
                 <TextField
@@ -365,6 +331,40 @@ export function PresentationSendPage() {
               </p>
             ) : null}
             <PrimaryButton type="submit">Gerar apresentação</PrimaryButton>
+
+            {mode === "pick" ? (
+              <section
+                className="presentation-history"
+                aria-label="Últimos compartilhamentos"
+              >
+                <h2 className="presentation-history__title">
+                  Últimos compartilhamentos
+                </h2>
+                {recentShares.length === 0 ? (
+                  <p className="presentation-history__empty">
+                    Nenhum compartilhamento ainda
+                  </p>
+                ) : (
+                  <ul className="presentation-history__list">
+                    {recentShares.map((share) => (
+                      <li key={share.token} className="presentation-history__item">
+                        <p className="presentation-history__name">
+                          {share.leadName}
+                        </p>
+                        <p className="presentation-history__meta">
+                          {share.opened
+                            ? `Ficou ${formatDuration(share.totalSeconds)}`
+                            : "Link ainda não aberto"}
+                        </p>
+                        <p className="presentation-history__tabs">
+                          {share.tabsLine}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ) : null}
           </form>
         )}
       </main>

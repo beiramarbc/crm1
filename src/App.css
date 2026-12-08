@@ -1515,9 +1515,8 @@
 }
 
 .presentation-history {
-  margin-top: 0.15rem;
-  margin-bottom: -0.15rem;
-  padding-top: 0.15rem;
+  margin-top: 0.1rem;
+  padding-top: 0.1rem;
 }
 
 .presentation-history__title {
