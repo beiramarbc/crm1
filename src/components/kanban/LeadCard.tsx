@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ColumnId, Lead } from "../../data/kanban";
-import { whatsappUrl } from "../../data/kanban";
+import { telUrl, whatsappUrl } from "../../data/kanban";
 
 type LeadCardProps = {
   lead: Lead;
@@ -222,6 +222,13 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
 
   function onMainPointerDown(event: ReactPointerEvent<HTMLElement>) {
     if (event.button !== 0) return;
+    // Toque longo no telefone = ligar (tel:). Arrastar só fora do número.
+    if (
+      event.target instanceof Element &&
+      event.target.closest("a.lead-card__phone")
+    ) {
+      return;
+    }
     pointerIdRef.current = event.pointerId;
     didDragRef.current = false;
     draggingRef.current = false;
@@ -325,12 +332,31 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
             {lead.source ? <p className="lead-card__source">{lead.source}</p> : null}
           </div>
         </div>
-        <p className="lead-card__phone">
-          <span className="lead-card__phone-icon">
-            <PhoneIcon />
-          </span>
-          <span>{lead.phone || "Sem telefone"}</span>
-        </p>
+        {lead.phone?.trim() ? (
+          <a
+            className="lead-card__phone"
+            href={telUrl(lead.phone)}
+            aria-label={`Ligar para ${lead.name}`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onPointerMove={(event) => event.stopPropagation()}
+            onPointerUp={(event) => event.stopPropagation()}
+            onPointerCancel={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+          >
+            <span className="lead-card__phone-icon">
+              <PhoneIcon />
+            </span>
+            <span>{lead.phone}</span>
+          </a>
+        ) : (
+          <p className="lead-card__phone lead-card__phone--empty">
+            <span className="lead-card__phone-icon">
+              <PhoneIcon />
+            </span>
+            <span>Sem telefone</span>
+          </p>
+        )}
       </div>
       <a
         className="lead-card__whatsapp"

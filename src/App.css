@@ -751,6 +751,17 @@
   color: #344054;
   font-size: 0.8rem;
   font-weight: 500;
+  text-decoration: none;
+  -webkit-touch-callout: default;
+  touch-action: manipulation;
+}
+
+a.lead-card__phone:active {
+  color: #101828;
+}
+
+.lead-card__phone--empty {
+  opacity: 0.72;
 }
 
 .lead-card__phone-icon {
@@ -1871,6 +1882,7 @@ html.keyboard-open .new-property--new-lead {
   margin: 0.2rem 0 0;
   font-size: 0.85rem;
   color: #667085;
+  text-decoration: none;
 }
 
 .lead-history__actions {

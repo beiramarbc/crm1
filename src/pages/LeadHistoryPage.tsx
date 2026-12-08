@@ -9,6 +9,7 @@ import { PrimaryButton } from "../components/PrimaryButton";
 import {
   type LeadHistoryEntry,
   type LeadTemperature,
+  telUrl,
   whatsappUrl,
 } from "../data/kanban";
 import { PROPERTY_TAB_DEFS } from "../data/properties";
@@ -328,7 +329,13 @@ export function LeadHistoryPage() {
           <div className="lead-history__identity">
             <div>
               <p className="lead-history__name">{lead.name}</p>
-              <p className="lead-history__phone">{lead.phone}</p>
+              {lead.phone?.trim() ? (
+                <a className="lead-history__phone" href={telUrl(lead.phone)}>
+                  {lead.phone}
+                </a>
+              ) : (
+                <p className="lead-history__phone">Sem telefone</p>
+              )}
             </div>
             <div className="lead-history__actions">
               <a

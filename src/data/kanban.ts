@@ -349,3 +349,12 @@ export function whatsappUrl(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   return `https://wa.me/${digits}`;
 }
+
+/** Link nativo para a folha “Ligar” do iPhone. */
+export function telUrl(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("55")) return `tel:+${digits}`;
+  if (digits.length === 10 || digits.length === 11) return `tel:+55${digits}`;
+  return `tel:${digits}`;
+}
