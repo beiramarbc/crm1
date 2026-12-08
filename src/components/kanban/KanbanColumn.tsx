@@ -1,13 +1,18 @@
-import type { KanbanColumn as Column, Lead } from "../../data/kanban";
+import type {
+  ColumnId,
+  KanbanColumn as Column,
+  Lead,
+} from "../../data/kanban";
 import { contactLabel } from "../../data/kanban";
 import { LeadCard } from "./LeadCard";
 
 type KanbanColumnProps = {
   column: Column;
   leads: Lead[];
+  onMoveLead: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
 
-export function KanbanColumn({ column, leads }: KanbanColumnProps) {
+export function KanbanColumn({ column, leads, onMoveLead }: KanbanColumnProps) {
   const count = leads.length;
 
   return (
@@ -34,7 +39,9 @@ export function KanbanColumn({ column, leads }: KanbanColumnProps) {
         {leads.length === 0 ? (
           <p className="kanban-column__empty">Nenhum contato nesta etapa.</p>
         ) : (
-          leads.map((lead) => <LeadCard key={lead.id} lead={lead} />)
+          leads.map((lead) => (
+            <LeadCard key={lead.id} lead={lead} onMove={onMoveLead} />
+          ))
         )}
       </div>
     </section>

@@ -562,13 +562,39 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const lead = await assertLeadAccess(db, user, leadId);
         if (lead instanceof Response) return lead;
 
-        const body = await readJson<{ note?: string }>(request);
-        if (body?.note === undefined) return bad("Nada para atualizar");
-        const note = body.note.trim();
-        await db
-          .prepare(`UPDATE leads SET note = ? WHERE id = ?`)
-          .bind(note || null, leadId)
-          .run();
+        const body = await readJson<{ note?: string; columnId?: string }>(
+          request,
+        );
+        if (body?.note === undefined && body?.columnId === undefined) {
+          return bad("Nada para atualizar");
+        }
+
+        const allowedColumns = new Set([
+          "novos-leads",
+          "em-atendimento",
+          "follow-up",
+          "buscar-opcoes",
+          "call",
+          "visita",
+          "fechamento",
+        ]);
+
+        if (body.note !== undefined) {
+          await db
+            .prepare(`UPDATE leads SET note = ? WHERE id = ?`)
+            .bind(body.note.trim() || null, leadId)
+            .run();
+        }
+
+        if (body.columnId !== undefined) {
+          if (!allowedColumns.has(body.columnId)) {
+            return bad("Etapa inválida");
+          }
+          await db
+            .prepare(`UPDATE leads SET column_id = ? WHERE id = ?`)
+            .bind(body.columnId, leadId)
+            .run();
+        }
 
         const history = await db
           .prepare(

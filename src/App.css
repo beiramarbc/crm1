@@ -773,6 +773,40 @@
   text-decoration: none;
   color: inherit;
   min-width: 0;
+  touch-action: manipulation;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lead-card.is-dragging .lead-card__main {
+  touch-action: none;
+  cursor: grabbing;
+}
+
+.lead-card.is-dragging {
+  position: fixed;
+  z-index: 80;
+  margin: 0;
+  pointer-events: none;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+  transform: scale(1.03);
+  cursor: grabbing;
+  opacity: 0.96;
+}
+
+.kanban-column.is-drop-target {
+  outline: 2px solid rgba(255, 255, 255, 0.55);
+  outline-offset: -2px;
+}
+
+body.kanban-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+body.kanban-dragging .kanban-board {
+  scroll-behavior: auto;
 }
 
 .lead-card__whatsapp {

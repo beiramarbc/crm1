@@ -31,6 +31,7 @@ type LeadsContextValue = {
   getLead: (id: number) => Lead | undefined;
   addClient: (input: NewClientInput) => Promise<Lead>;
   updateNote: (leadId: number, note: string) => Promise<Lead>;
+  moveLead: (leadId: number, columnId: ColumnId) => Promise<Lead>;
   appendHistory: (
     leadId: number,
     entry: Omit<LeadHistoryEntry, "id" | "at"> & { at?: string },
@@ -100,6 +101,28 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
           current.map((lead) => (lead.id === leadId ? next : lead)),
         );
         return next;
+      },
+      async moveLead(leadId, columnId) {
+        const previous = leads.find((lead) => lead.id === leadId);
+        setLeads((current) =>
+          current.map((lead) =>
+            lead.id === leadId ? { ...lead, columnId } : lead,
+          ),
+        );
+        try {
+          const next = await api.updateLeadColumn(leadId, columnId);
+          setLeads((current) =>
+            current.map((lead) => (lead.id === leadId ? next : lead)),
+          );
+          return next;
+        } catch (error) {
+          if (previous) {
+            setLeads((current) =>
+              current.map((lead) => (lead.id === leadId ? previous : lead)),
+            );
+          }
+          throw error;
+        }
       },
       async appendHistory(leadId, entry) {
         const item = await api.appendLeadHistory(leadId, entry);

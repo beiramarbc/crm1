@@ -98,11 +98,22 @@ export const api = {
     });
   },
 
-  updateLeadNote(leadId: number, note: string): Promise<Lead> {
+  updateLead(
+    leadId: number,
+    input: { note?: string; columnId?: string },
+  ): Promise<Lead> {
     return request(`leads/${leadId}`, {
       method: "PATCH",
-      body: JSON.stringify({ note }),
+      body: JSON.stringify(input),
     });
+  },
+
+  updateLeadNote(leadId: number, note: string): Promise<Lead> {
+    return this.updateLead(leadId, { note });
+  },
+
+  updateLeadColumn(leadId: number, columnId: string): Promise<Lead> {
+    return this.updateLead(leadId, { columnId });
   },
 
   appendLeadHistory(
