@@ -77,7 +77,7 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
 
   return (
     <div className={`imoveis-notes imoveis-notes--compact ${className}`.trim()}>
-      <h2>Tarefas</h2>
+      <h2>Próximos impulsos</h2>
       {upcoming.length === 0 ? (
         <p>Nenhuma tarefa ainda.</p>
       ) : (
