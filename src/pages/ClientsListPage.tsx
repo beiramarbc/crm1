@@ -57,11 +57,16 @@ function nextImpulsoForLead(
   return rows[0] ?? null;
 }
 
+function normalizeName(value: string): string {
+  return value.trim().toLocaleLowerCase("pt-BR");
+}
+
 export function ClientsListPage() {
   const { user, loading: authLoading } = useAuth();
   const { leads, loading: leadsLoading } = useLeads();
   const [impulsos, setImpulsos] = useState<ImpulsoRow[]>([]);
   const [impulsosLoading, setImpulsosLoading] = useState(true);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +102,16 @@ export function ClientsListPage() {
     [leads],
   );
 
+  const filteredLeads = useMemo(() => {
+    const needle = normalizeName(query);
+    if (!needle) return sortedLeads;
+    return sortedLeads.filter((lead) => {
+      const nameHit = normalizeName(lead.name).includes(needle);
+      const campaignHit = normalizeName(lead.source ?? "").includes(needle);
+      return nameHit || campaignHit;
+    });
+  }, [query, sortedLeads]);
+
   if (authLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
 
@@ -124,13 +139,30 @@ export function ClientsListPage() {
       </header>
 
       <main className="clients-list">
+        <label className="clients-list__search" htmlFor="clients-search">
+          <span className="visually-hidden">Buscar por nome ou campanha</span>
+          <input
+            id="clients-search"
+            type="search"
+            inputMode="search"
+            autoComplete="off"
+            placeholder="Buscar por nome ou campanha"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
+
         {loading ? (
           <p className="clients-list__empty">Carregando clientes…</p>
         ) : sortedLeads.length === 0 ? (
           <p className="clients-list__empty">Nenhum cliente cadastrado.</p>
+        ) : filteredLeads.length === 0 ? (
+          <p className="clients-list__empty">
+            Nenhum cliente com esse nome ou campanha.
+          </p>
         ) : (
           <ul className="clients-list__rows">
-            {sortedLeads.map((lead) => {
+            {filteredLeads.map((lead) => {
               const next = nextImpulsoForLead(lead.id, impulsos);
               return (
                 <li key={lead.id}>
