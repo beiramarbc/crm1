@@ -37,6 +37,7 @@ type LeadsContextValue = {
     temperature: LeadTemperature,
   ) => Promise<Lead>;
   moveLead: (leadId: number, columnId: ColumnId) => Promise<Lead>;
+  deleteClient: (leadId: number) => Promise<void>;
   appendHistory: (
     leadId: number,
     entry: Omit<LeadHistoryEntry, "id" | "at"> & { at?: string },
@@ -159,6 +160,10 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
           }
           throw error;
         }
+      },
+      async deleteClient(leadId) {
+        await api.deleteLead(leadId);
+        setLeads((current) => current.filter((lead) => lead.id !== leadId));
       },
       async appendHistory(leadId, entry) {
         const item = await api.appendLeadHistory(leadId, entry);

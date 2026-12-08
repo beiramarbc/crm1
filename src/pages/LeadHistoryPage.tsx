@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAgenda } from "../agenda/AgendaContext";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -156,11 +156,13 @@ function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
 
 export function LeadHistoryPage() {
   const { leadId = "" } = useParams();
+  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const {
     getLead,
     updateNote,
     updateTemperature,
+    deleteClient,
     loading: leadsLoading,
   } = useLeads();
   const { refresh: refreshAgenda } = useAgenda();
@@ -180,6 +182,8 @@ export function LeadHistoryPage() {
   const [editingImpulso, setEditingImpulso] = useState<LeadImpulso | null>(
     null,
   );
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletingClient, setDeletingClient] = useState(false);
 
   useEffect(() => {
     setProfile(lead?.note ?? "");
@@ -302,6 +306,25 @@ export function LeadHistoryPage() {
       );
     } finally {
       setTempSaving(false);
+    }
+  }
+
+  async function handleDeleteClient() {
+    if (!lead || deletingClient) return;
+    setDeletingClient(true);
+    setError("");
+    try {
+      await deleteClient(lead.id);
+      void refreshAgenda().catch(() => undefined);
+      navigate("/inicio", { replace: true });
+    } catch (err) {
+      setConfirmDelete(false);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível apagar o cliente.",
+      );
+      setDeletingClient(false);
     }
   }
 
@@ -541,6 +564,44 @@ export function LeadHistoryPage() {
               })}
             </ul>
           )}
+
+          <div className="lead-history__delete">
+            {confirmDelete ? (
+              <div className="lead-history__delete-confirm" role="alertdialog">
+                <p className="lead-history__delete-question">
+                  Apagar este cliente?
+                </p>
+                <div className="lead-history__delete-actions">
+                  <button
+                    type="button"
+                    className="lead-history__delete-cancel"
+                    disabled={deletingClient}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="lead-history__delete-confirm-btn"
+                    disabled={deletingClient}
+                    onClick={() => {
+                      void handleDeleteClient();
+                    }}
+                  >
+                    {deletingClient ? "Apagando…" : "Apagar"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="lead-history__delete-btn"
+                onClick={() => setConfirmDelete(true)}
+              >
+                Deletar cliente
+              </button>
+            )}
+          </div>
         </section>
       </main>
 

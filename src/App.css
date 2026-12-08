@@ -2180,6 +2180,80 @@ html.keyboard-open .new-property--new-lead {
   line-height: 1.35;
 }
 
+.lead-history__delete {
+  margin-top: 0.85rem;
+}
+
+.lead-history__delete-btn {
+  width: 100%;
+  margin: 0;
+  border: 1px solid #fda29b;
+  border-radius: 0.85rem;
+  padding: 0.75rem 1rem;
+  background: #fef3f2;
+  color: #b42318;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lead-history__delete-btn:active {
+  background: #fee4e2;
+}
+
+.lead-history__delete-confirm {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.75rem 0.8rem;
+  border-radius: 0.85rem;
+  background: #fef3f2;
+  border: 1px solid #fda29b;
+}
+
+.lead-history__delete-question {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #912018;
+  text-align: center;
+}
+
+.lead-history__delete-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem;
+}
+
+.lead-history__delete-cancel,
+.lead-history__delete-confirm-btn {
+  margin: 0;
+  border: 0;
+  border-radius: 0.7rem;
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.lead-history__delete-cancel {
+  background: #fff;
+  color: #344054;
+  border: 1px solid #d0d5dd;
+}
+
+.lead-history__delete-confirm-btn {
+  background: #d92d20;
+  color: #fff;
+}
+
+.lead-history__delete-cancel:disabled,
+.lead-history__delete-confirm-btn:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}
+
 .clients-list {
   flex: 1;
   min-height: 0;

@@ -127,6 +127,10 @@ export const api = {
     return this.updateLead(leadId, { temperature });
   },
 
+  deleteLead(leadId: number): Promise<{ ok: boolean }> {
+    return request(`leads/${leadId}`, { method: "DELETE" });
+  },
+
   appendLeadHistory(
     leadId: number,
     entry: Omit<LeadHistoryEntry, "id" | "at"> & { at?: string },

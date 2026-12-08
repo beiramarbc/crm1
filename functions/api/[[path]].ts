@@ -642,6 +642,45 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return json(mapLead(row, history.results ?? []));
       }
 
+      if (request.method === "DELETE" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const leadId = Number(id);
+        if (!Number.isFinite(leadId)) return bad("Lead inválido");
+        const lead = await assertLeadAccess(db, user, leadId);
+        if (lead instanceof Response) return lead;
+
+        await db
+          .prepare(`DELETE FROM impulsos WHERE lead_id = ?`)
+          .bind(leadId)
+          .run();
+        await db
+          .prepare(`DELETE FROM agenda_events WHERE lead_id = ?`)
+          .bind(leadId)
+          .run();
+        await db
+          .prepare(`DELETE FROM lead_history WHERE lead_id = ?`)
+          .bind(leadId)
+          .run();
+        // Visitas de apresentação ficam órfãs se o token permanecer; remove sessões do lead.
+        const presentationRows = await db
+          .prepare(`SELECT token FROM presentations WHERE lead_id = ?`)
+          .bind(leadId)
+          .all<{ token: string }>();
+        for (const row of presentationRows.results ?? []) {
+          await db
+            .prepare(`DELETE FROM presentation_visits WHERE token = ?`)
+            .bind(row.token)
+            .run();
+        }
+        await db
+          .prepare(`DELETE FROM presentations WHERE lead_id = ?`)
+          .bind(leadId)
+          .run();
+        await db.prepare(`DELETE FROM leads WHERE id = ?`).bind(leadId).run();
+        return json({ ok: true });
+      }
+
       if (request.method === "POST" && id && action === "history") {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
