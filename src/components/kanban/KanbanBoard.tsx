@@ -4,16 +4,25 @@ import { api } from "../../api/client";
 import { KANBAN_COLUMNS, type ColumnId } from "../../data/kanban";
 import { useLeads } from "../../leads/LeadsContext";
 import { KanbanColumn } from "./KanbanColumn";
+import {
+  isImpulsoInPeriod,
+  PERIOD_OPTIONS,
+  type PeriodId,
+} from "./periodFilter";
 
 const COLUMN_IDS = new Set(KANBAN_COLUMNS.map((column) => column.id));
+
+type ImpulsoRow = {
+  leadId?: number;
+  startsAt: string;
+};
 
 export function KanbanBoard() {
   const { leads, leadsByColumn, moveLead } = useLeads();
   const [params] = useSearchParams();
   const boardRef = useRef<HTMLDivElement>(null);
-  const [impulsosByLead, setImpulsosByLead] = useState<Map<number, number>>(
-    () => new Map(),
-  );
+  const [period, setPeriod] = useState<PeriodId>("hoje");
+  const [impulsos, setImpulsos] = useState<ImpulsoRow[]>([]);
   const rawColumn = params.get("coluna");
   const focusColumn =
     rawColumn && COLUMN_IDS.has(rawColumn as ColumnId)
@@ -33,33 +42,56 @@ export function KanbanBoard() {
       .listImpulsos()
       .then((rows) => {
         if (cancelled) return;
-        const counts = new Map<number, number>();
-        for (const row of rows) {
-          if (typeof row.leadId !== "number") continue;
-          counts.set(row.leadId, (counts.get(row.leadId) ?? 0) + 1);
-        }
-        setImpulsosByLead(counts);
+        setImpulsos(
+          rows.map((row) => ({
+            leadId: row.leadId,
+            startsAt: row.startsAt,
+          })),
+        );
       })
       .catch(() => {
-        if (!cancelled) setImpulsosByLead(new Map());
+        if (!cancelled) setImpulsos([]);
       });
     return () => {
       cancelled = true;
     };
   }, [leads]);
 
+  const impulsosInPeriodByLead = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const row of impulsos) {
+      if (typeof row.leadId !== "number") continue;
+      if (!isImpulsoInPeriod(row.startsAt, period)) continue;
+      counts.set(row.leadId, (counts.get(row.leadId) ?? 0) + 1);
+    }
+    return counts;
+  }, [impulsos, period]);
+
+  const visibleLeadsByColumn = useMemo(() => {
+    const map = new Map<ColumnId, ReturnType<typeof leadsByColumn>>();
+    for (const column of KANBAN_COLUMNS) {
+      map.set(
+        column.id,
+        leadsByColumn(column.id).filter(
+          (lead) => (impulsosInPeriodByLead.get(lead.id) ?? 0) > 0,
+        ),
+      );
+    }
+    return map;
+  }, [impulsosInPeriodByLead, leadsByColumn]);
+
   const impulsoCountByColumn = useMemo(() => {
     const totals = new Map<ColumnId, number>();
     for (const column of KANBAN_COLUMNS) {
-      const columnLeads = leadsByColumn(column.id);
+      const columnLeads = visibleLeadsByColumn.get(column.id) ?? [];
       const total = columnLeads.reduce(
-        (sum, lead) => sum + (impulsosByLead.get(lead.id) ?? 0),
+        (sum, lead) => sum + (impulsosInPeriodByLead.get(lead.id) ?? 0),
         0,
       );
       totals.set(column.id, total);
     }
     return totals;
-  }, [impulsosByLead, leadsByColumn]);
+  }, [impulsosInPeriodByLead, visibleLeadsByColumn]);
 
   useEffect(() => {
     if (!focusColumn || !boardRef.current) return;
@@ -75,21 +107,44 @@ export function KanbanBoard() {
   }, [focusColumn]);
 
   return (
-    <div
-      ref={boardRef}
-      className="kanban-board"
-      role="region"
-      aria-label="Quadro de clientes"
-    >
-      {KANBAN_COLUMNS.map((column) => (
-        <KanbanColumn
-          key={column.id}
-          column={column}
-          leads={leadsByColumn(column.id)}
-          impulsoCount={impulsoCountByColumn.get(column.id) ?? 0}
-          onMoveLead={onMoveLead}
-        />
-      ))}
-    </div>
+    <>
+      <div
+        className="period-filter"
+        role="tablist"
+        aria-label="Filtrar por período dos impulsos"
+      >
+        {PERIOD_OPTIONS.map((option) => {
+          const selected = period === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              className={`period-filter__btn${selected ? " is-selected" : ""}`}
+              onClick={() => setPeriod(option.id)}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+      <div
+        ref={boardRef}
+        className="kanban-board"
+        role="region"
+        aria-label="Quadro de clientes"
+      >
+        {KANBAN_COLUMNS.map((column) => (
+          <KanbanColumn
+            key={column.id}
+            column={column}
+            leads={visibleLeadsByColumn.get(column.id) ?? []}
+            impulsoCount={impulsoCountByColumn.get(column.id) ?? 0}
+            onMoveLead={onMoveLead}
+          />
+        ))}
+      </div>
+    </>
   );
 }
