@@ -752,7 +752,38 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const rows = binds.length
           ? await stmt.bind(...binds).all<PresentationRow>()
           : await stmt.all<PresentationRow>();
-        return json((rows.results ?? []).map(mapPresentation));
+        const presentations = rows.results ?? [];
+        const tokens = presentations.map((row) => row.token);
+        const visitsByToken: Record<
+          string,
+          { tabId: string; seconds: number; at: string }[]
+        > = {};
+        if (tokens.length > 0) {
+          const placeholders = tokens.map(() => "?").join(", ");
+          const visitRows = await db
+            .prepare(
+              `SELECT token, tab_id, seconds, at FROM presentation_visits
+               WHERE token IN (${placeholders})
+               ORDER BY at ASC`,
+            )
+            .bind(...tokens)
+            .all<VisitRow & { token: string }>();
+          for (const visit of visitRows.results ?? []) {
+            const list = visitsByToken[visit.token] ?? [];
+            list.push({
+              tabId: visit.tab_id,
+              seconds: visit.seconds,
+              at: visit.at,
+            });
+            visitsByToken[visit.token] = list;
+          }
+        }
+        return json(
+          presentations.map((row) => ({
+            ...mapPresentation(row),
+            visits: visitsByToken[row.token] ?? [],
+          })),
+        );
       }
 
       if (request.method === "POST" && !id) {

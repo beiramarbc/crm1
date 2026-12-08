@@ -5,10 +5,46 @@ import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
-import { usePresentations } from "../crm/PresentationsContext";
+import {
+  usePresentations,
+  type TabVisit,
+} from "../crm/PresentationsContext";
 import { KANBAN_COLUMNS, type ColumnId } from "../data/kanban";
+import { PROPERTY_TAB_DEFS } from "../data/properties";
 import { useLeads } from "../leads/LeadsContext";
 import { useProperties } from "../properties/PropertiesContext";
+
+function formatDuration(totalSeconds: number): string {
+  if (totalSeconds < 1) return "0s";
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds > 0 ? `${minutes}min ${seconds}s` : `${minutes}min`;
+}
+
+function tabLabel(tabId: string): string {
+  return (
+    PROPERTY_TAB_DEFS.find((tab) => tab.id === tabId)?.title ?? tabId
+  );
+}
+
+function summarizeVisits(visits: TabVisit[]): {
+  totalSeconds: number;
+  tabsLine: string;
+} {
+  const byTab = new Map<string, number>();
+  for (const visit of visits) {
+    byTab.set(visit.tabId, (byTab.get(visit.tabId) ?? 0) + visit.seconds);
+  }
+  const totalSeconds = [...byTab.values()].reduce((sum, n) => sum + n, 0);
+  const tabsLine =
+    byTab.size === 0
+      ? "Ainda não abriu abas"
+      : [...byTab.entries()]
+          .map(([id, seconds]) => `${tabLabel(id)} (${formatDuration(seconds)})`)
+          .join(" · ");
+  return { totalSeconds, tabsLine };
+}
 
 export function PresentationSendPage() {
   const { propertyId = "" } = useParams();
@@ -16,7 +52,7 @@ export function PresentationSendPage() {
   const { getProperty } = useProperties();
   const { leads, addClient, appendHistory } = useLeads();
   const { scheduleNextContact } = useAgenda();
-  const { createSession } = usePresentations();
+  const { createSession, sessions, getVisits } = usePresentations();
   const navigate = useNavigate();
   const property = getProperty(propertyId);
 
@@ -33,6 +69,22 @@ export function PresentationSendPage() {
     () => [...leads].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
     [leads],
   );
+
+  const recentShares = useMemo(() => {
+    return sessions
+      .filter((session) => session.propertyId === propertyId)
+      .slice(0, 5)
+      .map((session) => {
+        const visits = getVisits(session.token);
+        const summary = summarizeVisits(visits);
+        return {
+          token: session.token,
+          leadName: session.leadName,
+          opened: Boolean(session.openedAt),
+          ...summary,
+        };
+      });
+  }, [sessions, propertyId, getVisits]);
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -194,26 +246,60 @@ export function PresentationSendPage() {
             </div>
 
             {mode === "pick" ? (
-              <label className="field" htmlFor="lead-pick">
-                <span className="field__label">Cliente</span>
-                <select
-                  id="lead-pick"
-                  className="field__input"
-                  value={selectedLeadId}
-                  onChange={(e) =>
-                    setSelectedLeadId(
-                      e.target.value ? Number(e.target.value) : "",
-                    )
-                  }
+              <>
+                <label className="field" htmlFor="lead-pick">
+                  <span className="field__label">Cliente</span>
+                  <select
+                    id="lead-pick"
+                    className="field__input"
+                    value={selectedLeadId}
+                    onChange={(e) =>
+                      setSelectedLeadId(
+                        e.target.value ? Number(e.target.value) : "",
+                      )
+                    }
+                  >
+                    <option value="">Selecione um lead</option>
+                    {sortedLeads.map((lead) => (
+                      <option key={lead.id} value={lead.id}>
+                        {lead.name} · {lead.phone}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <section
+                  className="presentation-history"
+                  aria-label="Últimos compartilhamentos"
                 >
-                  <option value="">Selecione um lead</option>
-                  {sortedLeads.map((lead) => (
-                    <option key={lead.id} value={lead.id}>
-                      {lead.name} · {lead.phone}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                  <h2 className="presentation-history__title">
+                    Últimos compartilhamentos
+                  </h2>
+                  {recentShares.length === 0 ? (
+                    <p className="presentation-history__empty">
+                      Nenhum compartilhamento ainda
+                    </p>
+                  ) : (
+                    <ul className="presentation-history__list">
+                      {recentShares.map((share) => (
+                        <li key={share.token} className="presentation-history__item">
+                          <p className="presentation-history__name">
+                            {share.leadName}
+                          </p>
+                          <p className="presentation-history__meta">
+                            {share.opened
+                              ? `Ficou ${formatDuration(share.totalSeconds)}`
+                              : "Link ainda não aberto"}
+                          </p>
+                          <p className="presentation-history__tabs">
+                            {share.tabsLine}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </>
             ) : (
               <>
                 <TextField

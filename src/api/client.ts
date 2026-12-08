@@ -128,7 +128,9 @@ export const api = {
     });
   },
 
-  listPresentations(): Promise<PresentationSession[]> {
+  listPresentations(): Promise<
+    Array<PresentationSession & { visits?: TabVisit[] }>
+  > {
     return request("presentations");
   },
 

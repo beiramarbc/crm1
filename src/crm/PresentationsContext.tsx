@@ -70,10 +70,18 @@ export function PresentationsProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!user) {
       setSessions([]);
+      setVisits({});
       return;
     }
     const rows = await api.listPresentations();
-    setSessions(rows);
+    setSessions(
+      rows.map(({ visits: _visits, ...session }) => session),
+    );
+    setVisits(
+      Object.fromEntries(
+        rows.map((row) => [row.token, row.visits ?? []] as const),
+      ),
+    );
   }, [user]);
 
   useEffect(() => {
