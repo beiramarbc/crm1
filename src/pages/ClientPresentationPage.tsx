@@ -18,10 +18,31 @@ export function ClientPresentationPage() {
   const [tabId, setTabId] = useState<PropertyTabId>("empreendimento");
 
   const openedRef = useRef(false);
-  const tabStartedAt = useRef(Date.now());
+  /** Só conta enquanto a aba está visível; null = pausado. */
+  const visibleStartedAtRef = useRef<number | null>(null);
   const currentTab = useRef<PropertyTabId>("empreendimento");
   const sessionRef = useRef(session);
   sessionRef.current = session;
+  const recordVisitRef = useRef(recordTabVisit);
+  recordVisitRef.current = recordTabVisit;
+
+  function startVisibleTimer() {
+    if (document.visibilityState === "visible") {
+      visibleStartedAtRef.current = Date.now();
+    } else {
+      visibleStartedAtRef.current = null;
+    }
+  }
+
+  function commitVisibleTime() {
+    const active = sessionRef.current;
+    const started = visibleStartedAtRef.current;
+    if (!active || started == null) return;
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    visibleStartedAtRef.current = null;
+    if (seconds < 1) return;
+    void recordVisitRef.current(active.token, currentTab.current, seconds);
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -57,42 +78,37 @@ export function ClientPresentationPage() {
   }, [session, property, markOpened]);
 
   useEffect(() => {
-    function commitCurrent() {
-      const active = sessionRef.current;
-      if (!active) return;
-      const seconds = Math.max(
-        1,
-        Math.round((Date.now() - tabStartedAt.current) / 1000),
-      );
-      void recordTabVisit(active.token, currentTab.current, seconds);
+    if (status !== "ready") return;
+
+    startVisibleTimer();
+
+    function onVisibility() {
+      if (document.visibilityState === "hidden") {
+        commitVisibleTime();
+      } else {
+        startVisibleTimer();
+      }
     }
 
-    function onHide() {
-      if (document.visibilityState === "hidden") commitCurrent();
+    function onPageHide() {
+      commitVisibleTime();
     }
 
-    window.addEventListener("pagehide", commitCurrent);
-    document.addEventListener("visibilitychange", onHide);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
-      commitCurrent();
-      window.removeEventListener("pagehide", commitCurrent);
-      document.removeEventListener("visibilitychange", onHide);
+      commitVisibleTime();
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", onPageHide);
     };
-  }, [recordTabVisit]);
+  }, [status, token]);
 
   function selectTab(next: PropertyTabId) {
     if (next === currentTab.current) return;
-    const active = sessionRef.current;
-    if (active) {
-      const seconds = Math.max(
-        1,
-        Math.round((Date.now() - tabStartedAt.current) / 1000),
-      );
-      void recordTabVisit(active.token, currentTab.current, seconds);
-    }
+    commitVisibleTime();
     currentTab.current = next;
-    tabStartedAt.current = Date.now();
     setTabId(next);
+    startVisibleTimer();
   }
 
   if (status === "loading") {
