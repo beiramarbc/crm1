@@ -1340,6 +1340,12 @@ html.keyboard-open .new-property--new-lead {
   line-height: 1.25;
 }
 
+.imoveis-notes__body {
+  position: relative;
+  min-height: 0;
+  padding-right: 1.25rem;
+}
+
 .imoveis-notes__scroll {
   flex: none;
   height: calc(
@@ -1353,12 +1359,53 @@ html.keyboard-open .new-property--new-lead {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   -webkit-overflow-scrolling: touch;
   scroll-snap-type: y mandatory;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
-  padding-right: 0.15rem;
+  scrollbar-width: none;
+  padding-right: 0.1rem;
+  min-width: 0;
+}
+
+.imoveis-notes__scrub {
+  position: absolute;
+  right: 0;
+  width: 1.05rem;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border: 2.5px solid #111;
+  border-radius: 999px;
+  background: #d7e7f5;
+  color: #111;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+  z-index: 2;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.imoveis-notes__scrub:active {
+  cursor: grabbing;
+}
+
+.imoveis-notes__scrub:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.imoveis-notes__scrub-grip {
+  display: grid;
+  gap: 0.16rem;
+  width: 0.42rem;
+}
+
+.imoveis-notes__scrub-grip span {
+  display: block;
+  height: 0.14rem;
+  border-radius: 999px;
+  background: #111;
 }
 
 .imoveis-notes__scroll::-webkit-scrollbar {

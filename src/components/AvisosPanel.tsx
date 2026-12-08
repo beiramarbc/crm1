@@ -1,3 +1,10 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { Link } from "react-router-dom";
 import type { AgendaEvent } from "../agenda/AgendaContext";
 
@@ -72,8 +79,84 @@ type AvisosPanelProps = {
   className?: string;
 };
 
+const HANDLE_HEIGHT_PX = 28;
+
 export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
   const upcoming = upcomingAgendaAvisos(events);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef(false);
+  const [handleTop, setHandleTop] = useState(0);
+  const [canScroll, setCanScroll] = useState(false);
+
+  const syncFromScroll = useCallback(() => {
+    const scroller = scrollRef.current;
+    const track = trackRef.current;
+    if (!scroller || !track) return;
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    const travel = Math.max(0, track.clientHeight - HANDLE_HEIGHT_PX);
+    setCanScroll(maxScroll > 1);
+    if (maxScroll <= 1 || travel <= 0) {
+      setHandleTop(0);
+      return;
+    }
+    setHandleTop((scroller.scrollTop / maxScroll) * travel);
+  }, []);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    syncFromScroll();
+    scroller.addEventListener("scroll", syncFromScroll, { passive: true });
+    const ro = new ResizeObserver(() => syncFromScroll());
+    ro.observe(scroller);
+    if (trackRef.current) ro.observe(trackRef.current);
+    return () => {
+      scroller.removeEventListener("scroll", syncFromScroll);
+      ro.disconnect();
+    };
+  }, [syncFromScroll, upcoming.length]);
+
+  function scrollFromClientY(clientY: number) {
+    const scroller = scrollRef.current;
+    const track = trackRef.current;
+    if (!scroller || !track) return;
+    const rect = track.getBoundingClientRect();
+    const travel = Math.max(1, rect.height - HANDLE_HEIGHT_PX);
+    const top = Math.min(
+      travel,
+      Math.max(0, clientY - rect.top - HANDLE_HEIGHT_PX / 2),
+    );
+    const ratio = top / travel;
+    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
+    scroller.scrollTop = ratio * Math.max(0, maxScroll);
+    setHandleTop(top);
+  }
+
+  function onHandlePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!canScroll) return;
+    event.preventDefault();
+    event.stopPropagation();
+    draggingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    scrollFromClientY(event.clientY);
+  }
+
+  function onHandlePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!draggingRef.current) return;
+    event.preventDefault();
+    scrollFromClientY(event.clientY);
+  }
+
+  function onHandlePointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // ignore
+    }
+  }
 
   return (
     <div className={`imoveis-notes imoveis-notes--compact ${className}`.trim()}>
@@ -81,19 +164,38 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
       {upcoming.length === 0 ? (
         <p>Nenhuma tarefa ainda.</p>
       ) : (
-        <div className="imoveis-notes__scroll" tabIndex={0}>
-          <ul className="imoveis-notes__list">
-            {upcoming.map((event) => (
-              <li key={event.id}>
-                <Link
-                  to={`/agenda?destaque=${encodeURIComponent(event.id)}`}
-                  className="imoveis-notes__item imoveis-notes__item--row"
-                >
-                  {formatAvisoLine(event)}
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <div className="imoveis-notes__body" ref={trackRef}>
+          <div className="imoveis-notes__scroll" tabIndex={0} ref={scrollRef}>
+            <ul className="imoveis-notes__list">
+              {upcoming.map((event) => (
+                <li key={event.id}>
+                  <Link
+                    to={`/agenda?destaque=${encodeURIComponent(event.id)}`}
+                    className="imoveis-notes__item imoveis-notes__item--row"
+                  >
+                    {formatAvisoLine(event)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <button
+            type="button"
+            className="imoveis-notes__scrub"
+            aria-label="Rolar próximos impulsos"
+            disabled={!canScroll}
+            style={{ top: `${handleTop}px` }}
+            onPointerDown={onHandlePointerDown}
+            onPointerMove={onHandlePointerMove}
+            onPointerUp={onHandlePointerUp}
+            onPointerCancel={onHandlePointerUp}
+          >
+            <span className="imoveis-notes__scrub-grip" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </span>
+          </button>
         </div>
       )}
     </div>
