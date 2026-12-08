@@ -4,6 +4,7 @@ import { useAgenda } from "../agenda/AgendaContext";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { ImpulsoComposer } from "../components/ImpulsoComposer";
 import { PrimaryButton } from "../components/PrimaryButton";
 import {
   type LeadHistoryEntry,
@@ -20,6 +21,16 @@ type LeadImpulso = {
   presentationLink?: string;
   mediaUrl?: string;
 };
+
+function reloadImpulsos(
+  leadId: number,
+  setImpulsos: (rows: LeadImpulso[]) => void,
+) {
+  return api
+    .listImpulsos(leadId)
+    .then((rows) => setImpulsos(rows))
+    .catch(() => setImpulsos([]));
+}
 
 const TEMPERATURE_OPTIONS: { id: LeadTemperature; label: string }[] = [
   { id: "quente", label: "Quente" },
@@ -162,6 +173,12 @@ export function LeadHistoryPage() {
   const [impulsos, setImpulsos] = useState<LeadImpulso[]>([]);
   const [impulsosLoading, setImpulsosLoading] = useState(false);
   const [sendingImpulsoId, setSendingImpulsoId] = useState<string | null>(null);
+  const [deletingImpulsoId, setDeletingImpulsoId] = useState<string | null>(
+    null,
+  );
+  const [editingImpulso, setEditingImpulso] = useState<LeadImpulso | null>(
+    null,
+  );
 
   useEffect(() => {
     setProfile(lead?.note ?? "");
@@ -246,6 +263,25 @@ export function LeadHistoryPage() {
       );
     } finally {
       setSendingImpulsoId(null);
+    }
+  }
+
+  async function handleDeleteImpulso(impulso: LeadImpulso) {
+    if (!lead || deletingImpulsoId || sendingImpulsoId) return;
+    setDeletingImpulsoId(impulso.id);
+    setImpulsos((current) => current.filter((row) => row.id !== impulso.id));
+    try {
+      await api.deleteImpulso(impulso.id);
+      void refreshAgenda().catch(() => undefined);
+    } catch {
+      setImpulsos((current) =>
+        [...current, impulso].sort(
+          (a, b) =>
+            new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
+        ),
+      );
+    } finally {
+      setDeletingImpulsoId(null);
     }
   }
 
@@ -394,24 +430,43 @@ export function LeadHistoryPage() {
                           {impulso.message}
                         </p>
                       </div>
-                      <a
-                        className={`lead-history__impulso-send${
-                          sendingImpulsoId === impulso.id ? " is-sending" : ""
-                        }`}
-                        href={impulsoWhatsAppHref(lead.phone, impulso)}
-                        target="_blank"
-                        rel="noreferrer"
-                        aria-disabled={sendingImpulsoId === impulso.id}
-                        onClick={(event) => {
-                          if (sendingImpulsoId) {
-                            event.preventDefault();
-                            return;
-                          }
-                          void handleSendImpulso(impulso);
-                        }}
-                      >
-                        Enviar
-                      </a>
+                      <div className="lead-history__impulso-actions">
+                        <button
+                          type="button"
+                          className="lead-history__impulso-edit"
+                          onClick={() => setEditingImpulso(impulso)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="lead-history__impulso-delete"
+                          disabled={deletingImpulsoId === impulso.id}
+                          onClick={() => {
+                            void handleDeleteImpulso(impulso);
+                          }}
+                        >
+                          Apagar
+                        </button>
+                        <a
+                          className={`lead-history__impulso-send${
+                            sendingImpulsoId === impulso.id ? " is-sending" : ""
+                          }`}
+                          href={impulsoWhatsAppHref(lead.phone, impulso)}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-disabled={sendingImpulsoId === impulso.id}
+                          onClick={(event) => {
+                            if (sendingImpulsoId) {
+                              event.preventDefault();
+                              return;
+                            }
+                            void handleSendImpulso(impulso);
+                          }}
+                        >
+                          Enviar
+                        </a>
+                      </div>
                     </li>
                   );
                 })}
@@ -459,6 +514,21 @@ export function LeadHistoryPage() {
       </main>
 
       <BrokerBottomNav active="leads" />
+
+      {editingImpulso ? (
+        <ImpulsoComposer
+          day={new Date(editingImpulso.startsAt)}
+          hour={new Date(editingImpulso.startsAt).getHours()}
+          leadId={lead.id}
+          initial={editingImpulso}
+          onClose={() => setEditingImpulso(null)}
+          onSaved={() => {
+            setEditingImpulso(null);
+            void reloadImpulsos(lead.id, setImpulsos);
+            void refreshAgenda().catch(() => undefined);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

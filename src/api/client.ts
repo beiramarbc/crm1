@@ -202,6 +202,31 @@ export const api = {
     });
   },
 
+  updateImpulso(
+    impulsoId: string,
+    input: {
+      startsAt?: string;
+      message?: string;
+      presentationLink?: string | null;
+    },
+  ): Promise<{
+    id: string;
+    leadId?: number;
+    startsAt: string;
+    message: string;
+    presentationLink?: string;
+    mediaKind?: string;
+    mediaName?: string;
+    mediaUrl?: string;
+    agendaEventId?: string;
+    createdAt: string;
+  }> {
+    return request(`impulsos/${encodeURIComponent(impulsoId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
   deleteImpulso(impulsoId: string): Promise<{ ok: boolean }> {
     return request(`impulsos/${encodeURIComponent(impulsoId)}`, {
       method: "DELETE",

@@ -1283,6 +1283,98 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         );
       }
 
+      if (request.method === "PATCH" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const row = await db
+          .prepare(
+            `SELECT id, broker_email, lead_id, starts_at, message, presentation_link,
+                    media_kind, media_name, media_mime, agenda_event_id, created_at
+             FROM impulsos WHERE id = ?`,
+          )
+          .bind(id)
+          .first<{
+            id: string;
+            broker_email: string;
+            lead_id: number | null;
+            starts_at: string;
+            message: string;
+            presentation_link: string | null;
+            media_kind: string | null;
+            media_name: string | null;
+            media_mime: string | null;
+            agenda_event_id: string | null;
+            created_at: string;
+          }>();
+        if (!row) return bad("Impulso não encontrado", 404);
+        if (!isGerente(user) && row.broker_email !== user.email) {
+          return bad("Sem permissão", 403);
+        }
+
+        const body = await readJson<{
+          startsAt?: string;
+          message?: string;
+          presentationLink?: string | null;
+        }>(request);
+        const startsAt = body?.startsAt?.trim() || row.starts_at;
+        const message = body?.message?.trim() || row.message;
+        if (!message) return bad("Informe a mensagem do impulso");
+        const presentationLink =
+          body?.presentationLink === undefined
+            ? row.presentation_link
+            : body.presentationLink?.trim() || null;
+
+        await db
+          .prepare(
+            `UPDATE impulsos
+             SET starts_at = ?, message = ?, presentation_link = ?
+             WHERE id = ?`,
+          )
+          .bind(startsAt, message, presentationLink, id)
+          .run();
+
+        if (row.agenda_event_id) {
+          let eventTitle =
+            message.length > 40 ? `${message.slice(0, 37)}…` : message;
+          if (row.lead_id) {
+            const lead = await db
+              .prepare(`SELECT name FROM leads WHERE id = ?`)
+              .bind(row.lead_id)
+              .first<{ name: string }>();
+            if (lead?.name) {
+              eventTitle =
+                message.length > 28
+                  ? `${lead.name}: ${message.slice(0, 25)}…`
+                  : `${lead.name}: ${message}`;
+            }
+          }
+          await db
+            .prepare(
+              `UPDATE agenda_events
+               SET title = ?, starts_at = ?
+               WHERE id = ?`,
+            )
+            .bind(eventTitle, startsAt, row.agenda_event_id)
+            .run();
+        }
+
+        return json({
+          id: row.id,
+          brokerEmail: row.broker_email,
+          leadId: row.lead_id ?? undefined,
+          startsAt,
+          message,
+          presentationLink: presentationLink ?? undefined,
+          mediaKind: row.media_kind ?? undefined,
+          mediaName: row.media_name ?? undefined,
+          mediaUrl: row.media_kind
+            ? `/api/impulsos/${row.id}/media`
+            : undefined,
+          agendaEventId: row.agenda_event_id ?? undefined,
+          createdAt: row.created_at,
+        });
+      }
+
       if (request.method === "DELETE" && id && !action) {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
