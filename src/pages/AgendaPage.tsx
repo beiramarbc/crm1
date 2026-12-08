@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAgenda, type AgendaEvent } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
@@ -67,6 +67,7 @@ function buildMonthCells(cursor: Date): Date[] {
 }
 
 export function AgendaPage() {
+  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { events, eventsOnDay, refresh } = useAgenda();
   const { unreadCount, notifications, markAllRead } = useNotifications();
@@ -359,9 +360,13 @@ export function AgendaPage() {
           hour={composer.hour}
           leadId={composerLeadId}
           onClose={() => setComposer(null)}
-          onSaved={async () => {
+          onSaved={async (result) => {
             setComposer(null);
             await refresh();
+            const targetLeadId = result.leadId ?? composerLeadId;
+            if (targetLeadId) {
+              navigate(`/inicio/lead/${targetLeadId}`);
+            }
           }}
         />
       ) : null}

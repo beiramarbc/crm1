@@ -41,7 +41,7 @@ type ImpulsoComposerProps = {
   hour: number;
   leadId?: number | null;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (result: { leadId?: number }) => void;
 };
 
 export function ImpulsoComposer({
@@ -108,7 +108,7 @@ export function ImpulsoComposer({
       if (mediaFile && mediaKind) {
         mediaData = await fileToBase64(mediaFile);
       }
-      await api.createImpulso({
+      const saved = await api.createImpulso({
         startsAt,
         message: message.trim(),
         leadId: leadId ?? undefined,
@@ -118,7 +118,7 @@ export function ImpulsoComposer({
         mediaMime: mediaFile?.type,
         mediaData,
       });
-      onSaved();
+      onSaved({ leadId: saved.leadId ?? leadId ?? undefined });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Falha ao salvar impulso");
     } finally {
