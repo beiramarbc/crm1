@@ -1390,9 +1390,10 @@
 
 .ficha-tabs {
   display: flex;
-  gap: 0.28rem;
+  align-items: stretch;
+  gap: 0.22rem;
   width: 100%;
-  overflow-x: hidden;
+  overflow: hidden;
   padding-bottom: 0.15rem;
 }
 
@@ -1401,16 +1402,17 @@
   min-width: 0;
   border: 0;
   border-radius: 999px;
-  padding: 0.45rem 0.28rem;
+  padding: 0.42rem 0.2rem;
   background: rgba(40, 40, 40, 0.55);
   color: #fff;
-  font-size: clamp(0.5rem, 2.45vw, 0.68rem);
+  font-size: clamp(0.46rem, 2.15vw, 0.62rem);
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
   text-transform: uppercase;
   white-space: normal;
-  line-height: 1.15;
+  line-height: 1.12;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .ficha-tab.is-active {
