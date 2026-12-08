@@ -230,9 +230,8 @@ export function LeadHistoryPage() {
 
   async function handleSendImpulso(impulso: LeadImpulso) {
     if (!lead || sendingImpulsoId) return;
-    const href = impulsoWhatsAppHref(lead.phone, impulso);
-    // Abre o WhatsApp no gesto do toque; remove o impulso em seguida.
-    window.open(href, "_blank", "noopener,noreferrer");
+    // Não usar window.open: no celular ele deixa about:blank ao voltar.
+    // O <a target="_blank"> abre o WhatsApp e mantém o histórico nesta aba.
     setSendingImpulsoId(impulso.id);
     setImpulsos((current) => current.filter((row) => row.id !== impulso.id));
     try {
@@ -395,16 +394,24 @@ export function LeadHistoryPage() {
                           {impulso.message}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        className="lead-history__impulso-send"
-                        disabled={sendingImpulsoId === impulso.id}
-                        onClick={() => {
+                      <a
+                        className={`lead-history__impulso-send${
+                          sendingImpulsoId === impulso.id ? " is-sending" : ""
+                        }`}
+                        href={impulsoWhatsAppHref(lead.phone, impulso)}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-disabled={sendingImpulsoId === impulso.id}
+                        onClick={(event) => {
+                          if (sendingImpulsoId) {
+                            event.preventDefault();
+                            return;
+                          }
                           void handleSendImpulso(impulso);
                         }}
                       >
                         Enviar
-                      </button>
+                      </a>
                     </li>
                   );
                 })}

@@ -2095,9 +2095,9 @@ html.keyboard-open .new-property--new-lead {
   cursor: pointer;
 }
 
-.lead-history__impulso-send:disabled {
+.lead-history__impulso-send.is-sending {
   opacity: 0.7;
-  cursor: wait;
+  pointer-events: none;
 }
 
 .lead-history__title {
