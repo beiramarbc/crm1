@@ -303,17 +303,19 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
           <span className="lead-card__avatar" aria-hidden="true">
             {initial}
           </span>
-          <div className="lead-card__identity">
+          <div className="lead-card__name-block">
             <div className="lead-card__name-row">
-              <strong>{lead.name}</strong>
-              <span>#{lead.id}</span>
+              <p className="lead-card__name">{lead.name}</p>
+              <span className="lead-card__id">#{lead.id}</span>
             </div>
-            <p>{lead.source}</p>
+            {lead.source ? <p className="lead-card__source">{lead.source}</p> : null}
           </div>
         </div>
         <p className="lead-card__phone">
-          <PhoneIcon />
-          <span>{lead.phone}</span>
+          <span className="lead-card__phone-icon">
+            <PhoneIcon />
+          </span>
+          <span>{lead.phone || "Sem telefone"}</span>
         </p>
       </div>
       <a
