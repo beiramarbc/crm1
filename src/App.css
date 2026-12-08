@@ -1103,17 +1103,19 @@ html.keyboard-open .new-property--new-lead {
   overflow: visible;
   display: grid;
   gap: 0.55rem;
+  /* Folga sob os nomes da fileira, antes do próximo botão */
+  padding-bottom: 0.35rem;
 }
 
 .imoveis-section + .imoveis-section {
-  /* Folga real acima do botão da próxima galeria */
-  margin-top: 1.85rem;
-  padding-top: 0.15rem;
+  /* Botão no espaço limpo acima da fileira seguinte, com folga */
+  margin-top: 2.75rem;
+  padding-top: 0.35rem;
 }
 
 .imoveis-section:last-child {
   /* Folga extra sob os nomes da última linha, acima da barra Imóveis/Leads */
-  padding-bottom: 1.1rem;
+  padding-bottom: 1.35rem;
 }
 
 .imoveis-section__heading {
