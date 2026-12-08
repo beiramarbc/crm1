@@ -1,6 +1,7 @@
-import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { useAgenda } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
+import { AvisosPanel } from "../components/AvisosPanel";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { useNotifications } from "../crm/NotificationsContext";
 import type { Property } from "../data/properties";
@@ -33,8 +34,8 @@ function PropertyTile({ property }: { property: Property }) {
 export function PropertiesHomePage() {
   const { user, loading: authLoading } = useAuth();
   const { sections, propertiesByZone } = useProperties();
-  const { notifications, unreadCount, markAllRead } = useNotifications();
-  const [showNotes, setShowNotes] = useState(false);
+  const { events } = useAgenda();
+  const { unreadCount, markAllRead } = useNotifications();
 
   if (authLoading) return null;
 
@@ -65,11 +66,12 @@ export function PropertiesHomePage() {
           <button
             type="button"
             className="imoveis-icon-btn"
-            aria-label="Notificações"
-            aria-expanded={showNotes}
+            aria-label="Avisos da agenda"
             onClick={() => {
-              setShowNotes((open) => !open);
-              if (!showNotes) markAllRead();
+              markAllRead();
+              document
+                .getElementById("imoveis-avisos")
+                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
@@ -109,23 +111,9 @@ export function PropertiesHomePage() {
         </div>
       </header>
 
-      {showNotes ? (
-        <div className="imoveis-notes">
-          <h2>Avisos</h2>
-          {notifications.length === 0 ? (
-            <p>Nenhum aviso ainda.</p>
-          ) : (
-            <ul>
-              {notifications.slice(0, 8).map((note) => (
-                <li key={note.id}>
-                  <strong>{note.title}</strong>
-                  <span>{note.body}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      <div id="imoveis-avisos">
+        <AvisosPanel events={events} />
+      </div>
 
       <main className="imoveis-main">
         {sections.map((section) => {
