@@ -1785,18 +1785,43 @@ html.keyboard-open .new-property--new-lead {
   color: #667085;
 }
 
-.lead-history__whatsapp {
+.lead-history__actions {
+  display: flex;
+  align-items: stretch;
+  flex-shrink: 0;
+  gap: 0.4rem;
+}
+
+.lead-history__whatsapp,
+.lead-history__impulsos {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
+  min-height: 2.15rem;
   border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.55rem 0.8rem;
+  line-height: 1;
+}
+
+.lead-history__whatsapp {
   background: #25d366;
   color: #fff;
   text-decoration: none;
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 0.55rem 0.85rem;
+}
+
+.lead-history__impulsos {
+  border: none;
+  background: #2563eb;
+  color: #fff;
+  cursor: pointer;
+}
+
+.lead-history__impulsos:active {
+  filter: brightness(0.94);
 }
 
 .lead-history__profile {

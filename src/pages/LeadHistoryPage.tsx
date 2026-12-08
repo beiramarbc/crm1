@@ -186,15 +186,24 @@ export function LeadHistoryPage() {
               <p className="lead-history__name">{lead.name}</p>
               <p className="lead-history__phone">{lead.phone}</p>
             </div>
-            <a
-              className="lead-history__whatsapp"
-              href={whatsappUrl(lead.phone)}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`WhatsApp de ${lead.name}`}
-            >
-              WhatsApp
-            </a>
+            <div className="lead-history__actions">
+              <a
+                className="lead-history__whatsapp"
+                href={whatsappUrl(lead.phone)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`WhatsApp de ${lead.name}`}
+              >
+                WhatsApp
+              </a>
+              <button
+                type="button"
+                className="lead-history__impulsos"
+                aria-label="Impulsos"
+              >
+                IMPULSOS
+              </button>
+            </div>
           </div>
 
           <form className="lead-history__profile" onSubmit={handleSaveProfile}>
