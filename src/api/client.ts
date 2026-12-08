@@ -146,6 +146,30 @@ export const api = {
     });
   },
 
+  createImpulso(input: {
+    startsAt: string;
+    message: string;
+    presentationLink?: string;
+    mediaKind?: "photo" | "video" | null;
+    mediaName?: string;
+    mediaMime?: string;
+    mediaData?: string;
+  }): Promise<{
+    id: string;
+    startsAt: string;
+    message: string;
+    presentationLink?: string;
+    mediaKind?: string;
+    mediaName?: string;
+    mediaUrl?: string;
+    agendaEventId?: string;
+  }> {
+    return request("impulsos", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
   listPresentations(): Promise<
     Array<PresentationSession & { visits?: TabVisit[] }>
   > {

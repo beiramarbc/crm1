@@ -5,9 +5,12 @@ import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
 import { CrmNavChips } from "../components/CrmNavChips";
+import { ImpulsoComposer } from "../components/ImpulsoComposer";
 import { useNotifications } from "../crm/NotificationsContext";
 
 type CalendarView = "diario" | "3dias" | "semanal" | "mensal";
+
+const DAY_HOURS = Array.from({ length: 16 }, (_, index) => 7 + index); // 07:00–22:00
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -65,7 +68,7 @@ function buildMonthCells(cursor: Date): Date[] {
 
 export function AgendaPage() {
   const { user, loading: authLoading } = useAuth();
-  const { events, eventsOnDay } = useAgenda();
+  const { events, eventsOnDay, refresh } = useAgenda();
   const { unreadCount, notifications, markAllRead } = useNotifications();
   const [params] = useSearchParams();
   const highlightId = params.get("destaque");
@@ -81,6 +84,9 @@ export function AgendaPage() {
   const [view, setView] = useState<CalendarView>(initialView);
   const [cursor, setCursor] = useState(() => new Date());
   const [showNotes, setShowNotes] = useState(false);
+  const [composer, setComposer] = useState<{ day: Date; hour: number } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (
@@ -286,33 +292,73 @@ export function AgendaPage() {
               })}
             </div>
           </div>
+        ) : view === "diario" || view === "3dias" ? (
+          (() => {
+            const day =
+              view === "diario" ? today : addDays(today, 1);
+            const dayEvents = eventsOnDay(day);
+            return (
+              <div className="agenda-daygrid" aria-label="Horários do dia">
+                {DAY_HOURS.map((hour) => {
+                  const label = `${String(hour).padStart(2, "0")}:00`;
+                  const slotEvents = dayEvents.filter(
+                    (event) => new Date(event.startsAt).getHours() === hour,
+                  );
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      className="agenda-daygrid__row"
+                      onClick={() => setComposer({ day, hour })}
+                    >
+                      <span className="agenda-daygrid__hour">{label}</span>
+                      <span className="agenda-daygrid__slot">
+                        {slotEvents.map((event) => (
+                          <span key={event.id} className="agenda-daygrid__event">
+                            {event.title}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()
         ) : (
           <div className="agenda-list">
-            {Array.from(
-              {
-                length: view === "diario" ? 1 : view === "3dias" ? 3 : 7,
-              },
-              (_, index) => {
-                const day = addDays(startOfDay(cursor), index);
-                const dayEvents = eventsOnDay(day);
-                return (
-                  <section key={day.toISOString()} className="agenda-list__day">
-                    <h3>
-                      {WEEKDAYS[day.getDay()]} · {day.getDate()}{" "}
-                      {MONTHS[day.getMonth()].slice(0, 3)}
-                    </h3>
-                    {dayEvents.length === 0 ? (
-                      <p className="agenda-list__empty">Sem contatos</p>
-                    ) : (
-                      dayEvents.map((event) => renderEventChip(event, false))
-                    )}
-                  </section>
-                );
-              },
-            )}
+            {Array.from({ length: 7 }, (_, index) => {
+              const day = addDays(startOfDay(cursor), index);
+              const dayEvents = eventsOnDay(day);
+              return (
+                <section key={day.toISOString()} className="agenda-list__day">
+                  <h3>
+                    {WEEKDAYS[day.getDay()]} · {day.getDate()}{" "}
+                    {MONTHS[day.getMonth()].slice(0, 3)}
+                  </h3>
+                  {dayEvents.length === 0 ? (
+                    <p className="agenda-list__empty">Sem contatos</p>
+                  ) : (
+                    dayEvents.map((event) => renderEventChip(event, false))
+                  )}
+                </section>
+              );
+            })}
           </div>
         )}
       </main>
+
+      {composer ? (
+        <ImpulsoComposer
+          day={composer.day}
+          hour={composer.hour}
+          onClose={() => setComposer(null)}
+          onSaved={async () => {
+            setComposer(null);
+            await refresh();
+          }}
+        />
+      ) : null}
 
       <BrokerBottomNav active="leads" />
     </div>

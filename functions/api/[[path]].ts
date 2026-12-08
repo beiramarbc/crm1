@@ -1015,6 +1015,177 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
     }
 
+    // ——— Impulsos (comunicação agendada) ———
+    if (resource === "impulsos") {
+      if (request.method === "GET" && id && action === "media") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const row = await db
+          .prepare(
+            `SELECT broker_email, media_kind, media_name, media_mime, media_data
+             FROM impulsos WHERE id = ?`,
+          )
+          .bind(id)
+          .first<{
+            broker_email: string;
+            media_kind: string | null;
+            media_name: string | null;
+            media_mime: string | null;
+            media_data: string | null;
+          }>();
+        if (!row || !row.media_data) return bad("Mídia não encontrada", 404);
+        if (!isGerente(user) && row.broker_email !== user.email) {
+          return bad("Sem permissão", 403);
+        }
+        const binary = Uint8Array.from(atob(row.media_data), (c) =>
+          c.charCodeAt(0),
+        );
+        return new Response(binary, {
+          status: 200,
+          headers: {
+            "content-type": row.media_mime || "application/octet-stream",
+            "content-disposition": `inline; filename="${(row.media_name || "anexo").replace(/"/g, "")}"`,
+            "cache-control": "private, max-age=3600",
+          },
+        });
+      }
+
+      if (request.method === "GET" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const rows = await db
+          .prepare(
+            `SELECT id, broker_email, starts_at, message, presentation_link,
+                    media_kind, media_name, media_mime, agenda_event_id, created_at
+             FROM impulsos
+             WHERE broker_email = ?
+             ORDER BY starts_at ASC`,
+          )
+          .bind(user.email)
+          .all<{
+            id: string;
+            broker_email: string;
+            starts_at: string;
+            message: string;
+            presentation_link: string | null;
+            media_kind: string | null;
+            media_name: string | null;
+            media_mime: string | null;
+            agenda_event_id: string | null;
+            created_at: string;
+          }>();
+        return json(
+          (rows.results ?? []).map((row) => ({
+            id: row.id,
+            brokerEmail: row.broker_email,
+            startsAt: row.starts_at,
+            message: row.message,
+            presentationLink: row.presentation_link ?? undefined,
+            mediaKind: row.media_kind ?? undefined,
+            mediaName: row.media_name ?? undefined,
+            mediaMime: row.media_mime ?? undefined,
+            mediaUrl: row.media_kind
+              ? `/api/impulsos/${row.id}/media`
+              : undefined,
+            agendaEventId: row.agenda_event_id ?? undefined,
+            createdAt: row.created_at,
+          })),
+        );
+      }
+
+      if (request.method === "POST" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          startsAt?: string;
+          message?: string;
+          presentationLink?: string;
+          mediaKind?: "photo" | "video" | null;
+          mediaName?: string;
+          mediaMime?: string;
+          mediaData?: string;
+        }>(request);
+        if (!body?.startsAt || !body.message?.trim()) {
+          return bad("Informe horário e mensagem do impulso");
+        }
+        if (body.mediaKind && body.mediaKind !== "photo" && body.mediaKind !== "video") {
+          return bad("Anexo deve ser foto ou vídeo");
+        }
+        if (body.mediaKind && !body.mediaData) {
+          return bad("Arquivo do anexo incompleto");
+        }
+        if (body.mediaData && body.mediaData.length > 2_800_000) {
+          return bad("Arquivo muito grande (máx. ~2 MB)");
+        }
+
+        const impulsoId = newId("imp");
+        const eventId = newId("evt");
+        const createdAt = new Date().toISOString();
+        const message = body.message.trim();
+        const title =
+          message.length > 40 ? `${message.slice(0, 37)}…` : message;
+
+        await db
+          .prepare(
+            `INSERT INTO agenda_events
+             (id, broker_email, lead_id, title, phone, campaign, starts_at, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            eventId,
+            user.email,
+            0,
+            title,
+            "-",
+            "Impulso",
+            body.startsAt,
+            createdAt,
+          )
+          .run();
+
+        await db
+          .prepare(
+            `INSERT INTO impulsos
+             (id, broker_email, starts_at, message, presentation_link,
+              media_kind, media_name, media_mime, media_data, agenda_event_id, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            impulsoId,
+            user.email,
+            body.startsAt,
+            message,
+            body.presentationLink?.trim() || null,
+            body.mediaKind ?? null,
+            body.mediaName ?? null,
+            body.mediaMime ?? null,
+            body.mediaData ?? null,
+            eventId,
+            createdAt,
+          )
+          .run();
+
+        return json(
+          {
+            id: impulsoId,
+            brokerEmail: user.email,
+            startsAt: body.startsAt,
+            message,
+            presentationLink: body.presentationLink?.trim() || undefined,
+            mediaKind: body.mediaKind ?? undefined,
+            mediaName: body.mediaName ?? undefined,
+            mediaMime: body.mediaMime ?? undefined,
+            mediaUrl: body.mediaKind
+              ? `/api/impulsos/${impulsoId}/media`
+              : undefined,
+            agendaEventId: eventId,
+            createdAt,
+          },
+          201,
+        );
+      }
+    }
+
     return bad(`Rota não encontrada: ${url.pathname}`, 404);
   } catch (error) {
     const message =
