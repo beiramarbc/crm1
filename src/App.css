@@ -2718,25 +2718,30 @@ html.keyboard-open .new-property--new-lead {
   white-space: nowrap;
 }
 
+.leads-shell .leads-main__list-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin: -0.15rem 0 0.45rem;
+}
+
 .leads-shell .leads-main__list {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  max-width: 5.4rem;
-  margin-left: auto;
   background: rgba(255, 255, 255, 0.12);
   color: #f4fbfd;
   border: 1px solid rgba(255, 255, 255, 0.22);
   text-decoration: none;
-  border-radius: 0.85rem;
-  padding: 0.28rem 0.42rem;
-  font-size: 0.58rem;
+  border-radius: 999px;
+  padding: 0.42rem 0.95rem;
+  font-size: 0.72rem;
   font-weight: 800;
-  line-height: 1.15;
+  letter-spacing: 0.04em;
+  line-height: 1;
   text-align: center;
-  white-space: normal;
-  hyphens: none;
+  white-space: nowrap;
 }
 
 .leads-shell .broker-scope {
