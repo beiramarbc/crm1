@@ -795,6 +795,14 @@
   opacity: 0.96;
 }
 
+.lead-card-placeholder {
+  flex: none;
+  border-radius: 0.85rem;
+  border: 1px dashed color-mix(in srgb, var(--text) 22%, transparent);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  pointer-events: none;
+}
+
 .kanban-column.is-drop-target {
   outline: 2px solid rgba(255, 255, 255, 0.55);
   outline-offset: -2px;
@@ -803,10 +811,18 @@
 body.kanban-dragging {
   cursor: grabbing;
   user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
 }
 
-body.kanban-dragging .kanban-board {
+body.kanban-dragging .kanban-board,
+.kanban-board.is-drag-locked {
+  overflow-x: hidden !important;
+  touch-action: none;
   scroll-behavior: auto;
+  -webkit-overflow-scrolling: auto;
+  overscroll-behavior: none;
 }
 
 .lead-card__whatsapp {

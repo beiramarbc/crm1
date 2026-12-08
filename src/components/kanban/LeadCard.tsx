@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ColumnId, Lead } from "../../data/kanban";
 import { whatsappUrl } from "../../data/kanban";
@@ -8,8 +8,8 @@ type LeadCardProps = {
   onMove: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
 
-const LONG_PRESS_MS = 220;
-const MOVE_CANCEL_PX = 10;
+const LONG_PRESS_MS = 280;
+const MOVE_CANCEL_PX = 8;
 
 function WhatsAppIcon() {
   return (
@@ -39,10 +39,24 @@ function columnFromPoint(x: number, y: number): ColumnId | null {
   return (column?.dataset.columnId as ColumnId | undefined) ?? null;
 }
 
+function getBoard(): HTMLElement | null {
+  const board = document.querySelector(".kanban-board");
+  return board instanceof HTMLElement ? board : null;
+}
+
+let boardDragLocks = 0;
+
+function blockBoardTouchScroll(event: TouchEvent) {
+  if (boardDragLocks > 0) {
+    event.preventDefault();
+  }
+}
+
 export function LeadCard({ lead, onMove }: LeadCardProps) {
   const navigate = useNavigate();
   const articleRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
+  const placeholderRef = useRef<HTMLDivElement | null>(null);
   const pressTimer = useRef<number | null>(null);
   const startPoint = useRef({ x: 0, y: 0 });
   const grabOffset = useRef({ x: 0, y: 0 });
@@ -50,14 +64,70 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
   const didDragRef = useRef(false);
   const draggingRef = useRef(false);
   const lastOverRef = useRef<ColumnId | null>(null);
+  const lockedScrollLeft = useRef(0);
   const [dragging, setDragging] = useState(false);
   const initial = lead.name.trim().charAt(0).toUpperCase() || "?";
+
+  useEffect(() => {
+    return () => {
+      if (pressTimer.current != null) {
+        window.clearTimeout(pressTimer.current);
+        pressTimer.current = null;
+      }
+      if (draggingRef.current) {
+        boardDragLocks = Math.max(0, boardDragLocks - 1);
+        if (boardDragLocks === 0) {
+          document.removeEventListener("touchmove", blockBoardTouchScroll);
+        }
+      }
+      placeholderRef.current?.remove();
+      placeholderRef.current = null;
+      document.body.classList.remove("kanban-dragging");
+      const board = getBoard();
+      if (board) {
+        board.classList.remove("is-drag-locked");
+        board.style.overflowX = "";
+      }
+    };
+  }, []);
 
   function clearPressTimer() {
     if (pressTimer.current != null) {
       window.clearTimeout(pressTimer.current);
       pressTimer.current = null;
     }
+  }
+
+  function lockBoardScroll() {
+    const board = getBoard();
+    if (!board) return;
+    lockedScrollLeft.current = board.scrollLeft;
+    board.classList.add("is-drag-locked");
+    board.style.overflowX = "hidden";
+    if (boardDragLocks === 0) {
+      document.addEventListener("touchmove", blockBoardTouchScroll, {
+        passive: false,
+      });
+    }
+    boardDragLocks += 1;
+  }
+
+  function unlockBoardScroll() {
+    const board = getBoard();
+    if (board) {
+      board.classList.remove("is-drag-locked");
+      board.style.overflowX = "";
+      board.scrollLeft = lockedScrollLeft.current;
+    }
+    boardDragLocks = Math.max(0, boardDragLocks - 1);
+    if (boardDragLocks === 0) {
+      document.removeEventListener("touchmove", blockBoardTouchScroll);
+    }
+  }
+
+  function removePlaceholder() {
+    placeholderRef.current?.remove();
+    placeholderRef.current = null;
   }
 
   function clearDropHighlights() {
@@ -78,26 +148,37 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
   function beginDrag(pointerId: number, clientX: number, clientY: number) {
     const article = articleRef.current;
     const main = mainRef.current;
-    if (!article || !main) return;
+    if (!article || !main || draggingRef.current) return;
+
     const rect = article.getBoundingClientRect();
     grabOffset.current = {
       x: clientX - rect.left,
       y: clientY - rect.top,
     };
+
+    const placeholder = document.createElement("div");
+    placeholder.className = "lead-card-placeholder";
+    placeholder.style.height = `${rect.height}px`;
+    placeholder.setAttribute("aria-hidden", "true");
+    article.parentElement?.insertBefore(placeholder, article);
+    placeholderRef.current = placeholder;
+
     didDragRef.current = true;
     draggingRef.current = true;
     setDragging(true);
     document.body.classList.add("kanban-dragging");
+    lockBoardScroll();
+
     try {
       main.setPointerCapture(pointerId);
     } catch {
       // ignore
     }
+
     article.style.width = `${rect.width}px`;
     article.style.left = `${rect.left}px`;
     article.style.top = `${rect.top}px`;
-    const nextColumn = columnFromPoint(clientX, clientY);
-    highlightColumn(nextColumn);
+    highlightColumn(columnFromPoint(clientX, clientY));
   }
 
   function endDrag(clientX: number, clientY: number) {
@@ -105,8 +186,12 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
     const wasDragging = didDragRef.current;
     const target =
       columnFromPoint(clientX, clientY) ?? lastOverRef.current;
+
     clearDropHighlights();
     document.body.classList.remove("kanban-dragging");
+    unlockBoardScroll();
+    removePlaceholder();
+
     const article = articleRef.current;
     const main = mainRef.current;
     if (main && pointerIdRef.current != null) {
@@ -121,6 +206,7 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
       article.style.left = "";
       article.style.top = "";
     }
+
     pointerIdRef.current = null;
     draggingRef.current = false;
     didDragRef.current = false;
@@ -164,17 +250,15 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
     article.style.left = `${event.clientX - grabOffset.current.x}px`;
     article.style.top = `${event.clientY - grabOffset.current.y}px`;
 
+    // Keep board scroll frozen if anything tries to change it.
+    const board = getBoard();
+    if (board && board.scrollLeft !== lockedScrollLeft.current) {
+      board.scrollLeft = lockedScrollLeft.current;
+    }
+
     const nextColumn = columnFromPoint(event.clientX, event.clientY);
     if (nextColumn !== lastOverRef.current) {
       highlightColumn(nextColumn);
-    }
-
-    const board = document.querySelector(".kanban-board");
-    if (board instanceof HTMLElement) {
-      const bounds = board.getBoundingClientRect();
-      const edge = 36;
-      if (event.clientX > bounds.right - edge) board.scrollLeft += 18;
-      if (event.clientX < bounds.left + edge) board.scrollLeft -= 18;
     }
   }
 
