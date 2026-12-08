@@ -10,6 +10,7 @@ type LeadCardProps = {
 
 const LONG_PRESS_MS = 280;
 const MOVE_CANCEL_PX = 8;
+const DOUBLE_TAP_MS = 320;
 
 function WhatsAppIcon() {
   return (
@@ -65,6 +66,7 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
   const draggingRef = useRef(false);
   const lastOverRef = useRef<ColumnId | null>(null);
   const lockedScrollLeft = useRef(0);
+  const lastTapAtRef = useRef(0);
   const [dragging, setDragging] = useState(false);
   const initial = lead.name.trim().charAt(0).toUpperCase() || "?";
 
@@ -266,9 +268,15 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
     if (pointerIdRef.current !== event.pointerId) return;
     const wasDragging = didDragRef.current;
     endDrag(event.clientX, event.clientY);
-    if (!wasDragging) {
+    if (wasDragging) return;
+
+    const now = Date.now();
+    if (now - lastTapAtRef.current <= DOUBLE_TAP_MS) {
+      lastTapAtRef.current = 0;
       navigate(`/inicio/lead/${lead.id}`);
+      return;
     }
+    lastTapAtRef.current = now;
   }
 
   function onMainPointerCancel(event: ReactPointerEvent<HTMLElement>) {
@@ -285,13 +293,19 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
       <div
         ref={mainRef}
         className="lead-card__main"
-        role="link"
+        role="button"
         tabIndex={0}
-        aria-label={`Histórico de ${lead.name}`}
+        aria-label={`Histórico de ${lead.name} (dois toques)`}
         onPointerDown={onMainPointerDown}
         onPointerMove={onMainPointerMove}
         onPointerUp={onMainPointerUp}
         onPointerCancel={onMainPointerCancel}
+        onDoubleClick={(event) => {
+          event.preventDefault();
+          if (draggingRef.current || didDragRef.current) return;
+          lastTapAtRef.current = 0;
+          navigate(`/inicio/lead/${lead.id}`);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
