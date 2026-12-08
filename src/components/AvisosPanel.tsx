@@ -9,11 +9,13 @@ function startOfDay(date: Date): Date {
   return d;
 }
 
-function formatHour(iso: string): string {
-  return new Date(iso).toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+/** Ex.: "14 horas" ou "14h30" */
+function formatHourLabel(iso: string): string {
+  const date = new Date(iso);
+  const hours = date.getHours();
+  const minutes = date.getMinutes();
+  if (minutes === 0) return `${hours} horas`;
+  return `${hours}h${String(minutes).padStart(2, "0")}`;
 }
 
 function formatDayLabel(iso: string): string {
@@ -22,13 +24,24 @@ function formatDayLabel(iso: string): string {
   const diffDays = Math.round(
     (day.getTime() - today.getTime()) / (24 * 60 * 60 * 1000),
   );
-  if (diffDays === 0) return "Hoje";
-  if (diffDays === 1) return "Amanhã";
-  return new Date(iso).toLocaleDateString("pt-BR", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-  });
+  if (diffDays === 0) return "hoje";
+  if (diffDays === 1) return "amanhã";
+  return new Date(iso)
+    .toLocaleDateString("pt-BR", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+    })
+    .replace(/\.$/, "")
+    .toLowerCase();
+}
+
+function taskLabel(event: AgendaEvent): string {
+  const campaign = event.campaign?.trim();
+  if (campaign && !/^meta(\s+ads)?$/i.test(campaign) && !/^instagram$/i.test(campaign) && !/^site$/i.test(campaign)) {
+    return campaign;
+  }
+  return "Próximo contato";
 }
 
 /** Compromissos futuros, do mais perto ao mais longe. */
@@ -46,6 +59,15 @@ export function upcomingAgendaAvisos(
     .slice(0, limit);
 }
 
+export function formatAvisoLine(event: AgendaEvent): string {
+  return [
+    formatHourLabel(event.startsAt),
+    formatDayLabel(event.startsAt),
+    event.title.trim(),
+    taskLabel(event),
+  ].join(", ");
+}
+
 type AvisosPanelProps = {
   events: AgendaEvent[];
   className?: string;
@@ -55,7 +77,7 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
   const upcoming = upcomingAgendaAvisos(events);
 
   return (
-    <div className={`imoveis-notes ${className}`.trim()}>
+    <div className={`imoveis-notes imoveis-notes--compact ${className}`.trim()}>
       <h2>Avisos</h2>
       {upcoming.length === 0 ? (
         <p>Nenhum aviso ainda.</p>
@@ -65,13 +87,9 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
             <li key={event.id}>
               <Link
                 to={`/agenda?destaque=${encodeURIComponent(event.id)}`}
-                className="imoveis-notes__item"
+                className="imoveis-notes__item imoveis-notes__item--row"
               >
-                <strong>
-                  {formatHour(event.startsAt)} · {formatDayLabel(event.startsAt)}
-                </strong>
-                <span className="imoveis-notes__client">{event.title}</span>
-                <span className="imoveis-notes__task">Próximo contato</span>
+                {formatAvisoLine(event)}
               </Link>
             </li>
           ))}
