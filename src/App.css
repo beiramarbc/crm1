@@ -845,6 +845,8 @@
   background: #06171c;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   color: #d7e6ea;
+  /* transform é aplicado via visualViewport para ficar atrás do teclado */
+  will-change: transform;
 }
 
 .broker-nav__item {
@@ -910,6 +912,20 @@
   background:
     radial-gradient(circle at top right, rgba(56, 178, 172, 0.18), transparent 35%),
     linear-gradient(180deg, #0b2f36 0%, #071c22 48%, #051519 100%);
+}
+
+html.keyboard-open .imoveis-shell {
+  height: var(--vv-height, 100dvh);
+  min-height: var(--vv-height, 100dvh);
+  max-height: var(--vv-height, 100dvh);
+  padding-bottom: 0.35rem;
+}
+
+html.keyboard-open .new-property--new-lead {
+  justify-content: flex-start;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.35rem;
 }
 
 .imoveis-shell--form {

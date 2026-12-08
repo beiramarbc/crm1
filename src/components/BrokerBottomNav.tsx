@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 type BrokerBottomNavProps =
@@ -11,9 +12,47 @@ type BrokerBottomNavProps =
 export function BrokerBottomNav(props: BrokerBottomNavProps) {
   const mode = props.mode ?? "home";
   const active = props.active;
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    const viewport = window.visualViewport;
+    if (!nav || !viewport) return;
+
+    const syncToLayoutBottom = () => {
+      // Mantém a barra no fundo do layout viewport (atrás do teclado no iOS).
+      const offset = Math.max(
+        0,
+        window.innerHeight - viewport.height - viewport.offsetTop,
+      );
+      nav.style.transform =
+        offset > 0 ? `translate3d(0, ${offset}px, 0)` : "";
+
+      const keyboardOpen = offset > 80;
+      document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
+      document.documentElement.style.setProperty(
+        "--vv-height",
+        `${Math.round(viewport.height)}px`,
+      );
+    };
+
+    syncToLayoutBottom();
+    viewport.addEventListener("resize", syncToLayoutBottom);
+    viewport.addEventListener("scroll", syncToLayoutBottom);
+    window.addEventListener("resize", syncToLayoutBottom);
+
+    return () => {
+      viewport.removeEventListener("resize", syncToLayoutBottom);
+      viewport.removeEventListener("scroll", syncToLayoutBottom);
+      window.removeEventListener("resize", syncToLayoutBottom);
+      nav.style.transform = "";
+      document.documentElement.classList.remove("keyboard-open");
+      document.documentElement.style.removeProperty("--vv-height");
+    };
+  }, []);
 
   return (
-    <nav className="broker-nav" aria-label="Navegação principal">
+    <nav ref={navRef} className="broker-nav" aria-label="Navegação principal">
       <Link
         to="/imoveis"
         className={`broker-nav__item ${active === "imoveis" ? "is-active" : ""}`}
