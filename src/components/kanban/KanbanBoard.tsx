@@ -17,17 +17,28 @@ type ImpulsoRow = {
   startsAt: string;
 };
 
+const PERIOD_IDS = new Set<PeriodId>(PERIOD_OPTIONS.map((option) => option.id));
+
 export function KanbanBoard() {
   const { leads, leadsByColumn, moveLead } = useLeads();
   const [params] = useSearchParams();
   const boardRef = useRef<HTMLDivElement>(null);
-  const [period, setPeriod] = useState<PeriodId>("hoje");
+  const rawPeriod = params.get("periodo");
+  const periodFromUrl =
+    rawPeriod && PERIOD_IDS.has(rawPeriod as PeriodId)
+      ? (rawPeriod as PeriodId)
+      : null;
+  const [period, setPeriod] = useState<PeriodId>(periodFromUrl ?? "hoje");
   const [impulsos, setImpulsos] = useState<ImpulsoRow[]>([]);
   const rawColumn = params.get("coluna");
   const focusColumn =
     rawColumn && COLUMN_IDS.has(rawColumn as ColumnId)
       ? (rawColumn as ColumnId)
       : null;
+
+  useEffect(() => {
+    if (periodFromUrl) setPeriod(periodFromUrl);
+  }, [periodFromUrl]);
 
   const onMoveLead = useCallback(
     async (leadId: number, columnId: ColumnId) => {

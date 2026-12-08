@@ -83,7 +83,7 @@ const HANDLE_HEIGHT_PX = 28;
 
 export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
   const upcoming = upcomingAgendaAvisos(events);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLAnchorElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const [handleTop, setHandleTop] = useState(0);
@@ -165,20 +165,35 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
         <p>Nenhuma tarefa ainda.</p>
       ) : (
         <div className="imoveis-notes__body" ref={trackRef}>
-          <div className="imoveis-notes__scroll" tabIndex={0} ref={scrollRef}>
+          <Link
+            to="/inicio?periodo=hoje"
+            className="imoveis-notes__scroll imoveis-notes__scroll--link"
+            aria-label="Abrir CRM com impulsos de hoje"
+            ref={scrollRef}
+            onClick={(event) => {
+              // Permite rolar a lista sem navegar ao arrastar o dedo.
+              const scroller = scrollRef.current;
+              if (!scroller) return;
+              if (scroller.dataset.didScroll === "1") {
+                event.preventDefault();
+                scroller.dataset.didScroll = "0";
+              }
+            }}
+            onScroll={() => {
+              const scroller = scrollRef.current;
+              if (scroller) scroller.dataset.didScroll = "1";
+            }}
+          >
             <ul className="imoveis-notes__list">
               {upcoming.map((event) => (
                 <li key={event.id}>
-                  <Link
-                    to={`/agenda?destaque=${encodeURIComponent(event.id)}`}
-                    className="imoveis-notes__item imoveis-notes__item--row"
-                  >
+                  <span className="imoveis-notes__item imoveis-notes__item--row">
                     {formatAvisoLine(event)}
-                  </Link>
+                  </span>
                 </li>
               ))}
             </ul>
-          </div>
+          </Link>
           <button
             type="button"
             className="imoveis-notes__scrub"

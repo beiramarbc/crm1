@@ -1354,11 +1354,11 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-notes {
-  --tarefas-line: 0.82rem;
-  --tarefas-gap: 0.08rem;
-  --tarefas-visible: 2;
-  margin: 0 0.75rem 0.3rem;
-  padding: 0.28rem 0.62rem;
+  --tarefas-line: 0.76rem;
+  --tarefas-gap: 0.06rem;
+  --tarefas-visible: 3;
+  margin: 0 0.75rem 0.25rem;
+  padding: 0.22rem 0.55rem;
   border-radius: 0.75rem;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1371,17 +1371,17 @@ html.keyboard-open .new-property--new-lead {
 .imoveis-notes--compact {
   /* título + exatamente N linhas inteiras */
   max-height: calc(
-    0.35rem + 0.35rem + 0.9rem + 0.15rem +
+    0.28rem + 0.28rem + 0.82rem + 0.12rem +
       (var(--tarefas-visible) * var(--tarefas-line)) +
       ((var(--tarefas-visible) - 1) * var(--tarefas-gap))
   );
 }
 
 .imoveis-notes h2 {
-  margin: 0 0 0.15rem;
-  font-size: 0.72rem;
+  margin: 0 0 0.12rem;
+  font-size: 0.68rem;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.1;
   flex-shrink: 0;
 }
 
@@ -1417,6 +1417,13 @@ html.keyboard-open .new-property--new-lead {
   scrollbar-width: none;
   padding-right: 0.1rem;
   min-width: 0;
+}
+
+.imoveis-notes__scroll--link {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
 }
 
 .imoveis-notes__scrub {
@@ -1481,7 +1488,7 @@ html.keyboard-open .new-property--new-lead {
 .imoveis-notes li {
   min-width: 0;
   height: var(--tarefas-line);
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   line-height: var(--tarefas-line);
   scroll-snap-align: start;
   scroll-snap-stop: always;
