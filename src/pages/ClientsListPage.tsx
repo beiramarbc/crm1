@@ -1,0 +1,185 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { api } from "../api/client";
+import { useAuth } from "../auth/AuthContext";
+import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import {
+  KANBAN_COLUMNS,
+  type Lead,
+  type LeadTemperature,
+} from "../data/kanban";
+import { useLeads } from "../leads/LeadsContext";
+
+type ImpulsoRow = {
+  leadId?: number;
+  startsAt: string;
+  message: string;
+};
+
+const TEMP_LABEL: Record<LeadTemperature, string> = {
+  quente: "Quente",
+  morno: "Morno",
+  frio: "Frio",
+};
+
+function columnTitle(columnId: Lead["columnId"]): string {
+  return (
+    KANBAN_COLUMNS.find((column) => column.id === columnId)?.title ?? columnId
+  );
+}
+
+function formatImpulsoWhen(iso: string): string {
+  const value = new Date(iso);
+  if (Number.isNaN(value.getTime())) return "—";
+  const date = value.toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+  const time = value.toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${date} · ${time}`;
+}
+
+function nextImpulsoForLead(
+  leadId: number,
+  impulsos: ImpulsoRow[],
+): ImpulsoRow | null {
+  const rows = impulsos
+    .filter((row) => row.leadId === leadId)
+    .slice()
+    .sort(
+      (a, b) =>
+        new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
+    );
+  return rows[0] ?? null;
+}
+
+export function ClientsListPage() {
+  const { user, loading: authLoading } = useAuth();
+  const { leads, loading: leadsLoading } = useLeads();
+  const [impulsos, setImpulsos] = useState<ImpulsoRow[]>([]);
+  const [impulsosLoading, setImpulsosLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setImpulsosLoading(true);
+    void api
+      .listImpulsos()
+      .then((rows) => {
+        if (cancelled) return;
+        setImpulsos(
+          rows.map((row) => ({
+            leadId: row.leadId,
+            startsAt: row.startsAt,
+            message: row.message,
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setImpulsos([]);
+      })
+      .finally(() => {
+        if (!cancelled) setImpulsosLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [leads]);
+
+  const sortedLeads = useMemo(
+    () =>
+      [...leads].sort((a, b) =>
+        a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base" }),
+      ),
+    [leads],
+  );
+
+  if (authLoading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+
+  const loading = leadsLoading || impulsosLoading;
+
+  return (
+    <div className="imoveis-shell imoveis-shell--form">
+      <header className="imoveis-header">
+        <Link to="/inicio" className="imoveis-back" aria-label="Voltar">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              d="M15.5 5.5 9 12l6.5 6.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </Link>
+        <h1 className="imoveis-header__greeting imoveis-header__greeting--center">
+          Lista de clientes
+        </h1>
+        <span className="imoveis-header__spacer" />
+      </header>
+
+      <main className="clients-list">
+        {loading ? (
+          <p className="clients-list__empty">Carregando clientes…</p>
+        ) : sortedLeads.length === 0 ? (
+          <p className="clients-list__empty">Nenhum cliente cadastrado.</p>
+        ) : (
+          <ul className="clients-list__rows">
+            {sortedLeads.map((lead) => {
+              const next = nextImpulsoForLead(lead.id, impulsos);
+              return (
+                <li key={lead.id}>
+                  <Link
+                    to={`/inicio/lead/${lead.id}`}
+                    className="clients-list__row"
+                  >
+                    <div className="clients-list__row-main">
+                      <p className="clients-list__name">{lead.name}</p>
+                      <p className="clients-list__phone">
+                        {lead.phone?.trim() || "Sem telefone"}
+                      </p>
+                    </div>
+                    <div className="clients-list__meta">
+                      <span className="clients-list__chip">
+                        {columnTitle(lead.columnId)}
+                      </span>
+                      {lead.temperature ? (
+                        <span
+                          className={`clients-list__chip clients-list__chip--${lead.temperature}`}
+                        >
+                          {TEMP_LABEL[lead.temperature]}
+                        </span>
+                      ) : null}
+                      {lead.source?.trim() ? (
+                        <span className="clients-list__chip clients-list__chip--muted">
+                          {lead.source}
+                        </span>
+                      ) : null}
+                    </div>
+                    {next ? (
+                      <p className="clients-list__impulso">
+                        <span className="clients-list__impulso-when">
+                          {formatImpulsoWhen(next.startsAt)}
+                        </span>
+                        <span className="clients-list__impulso-msg">
+                          {next.message}
+                        </span>
+                      </p>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </main>
+
+      <BrokerBottomNav active="leads" />
+    </div>
+  );
+}

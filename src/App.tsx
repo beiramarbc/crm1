@@ -6,6 +6,7 @@ import { PresentationsProvider } from "./crm/PresentationsContext";
 import { LeadsProvider } from "./leads/LeadsContext";
 import { AgendaPage } from "./pages/AgendaPage";
 import { ClientPresentationPage } from "./pages/ClientPresentationPage";
+import { ClientsListPage } from "./pages/ClientsListPage";
 import { HomePage } from "./pages/HomePage";
 import { LeadHistoryPage } from "./pages/LeadHistoryPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -42,6 +43,7 @@ export default function App() {
                   />
                   <Route path="/inicio" element={<HomePage />} />
                   <Route path="/inicio/novo" element={<NewClientPage />} />
+                  <Route path="/inicio/lista" element={<ClientsListPage />} />
                   <Route path="/inicio/lead/:leadId" element={<LeadHistoryPage />} />
                   <Route path="/agenda" element={<AgendaPage />} />
                   <Route path="/p/:token" element={<ClientPresentationPage />} />

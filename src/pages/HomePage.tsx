@@ -110,6 +110,11 @@ export function HomePage() {
             <Link to="/inicio/novo" className="leads-main__new">
               Novo cliente
             </Link>
+            <Link to="/inicio/lista" className="leads-main__list">
+              Lista de
+              <br />
+              clientes
+            </Link>
           </div>
           <BrokerScopeFilter />
         </div>

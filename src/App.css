@@ -2173,6 +2173,125 @@ html.keyboard-open .new-property--new-lead {
   line-height: 1.35;
 }
 
+.clients-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.75rem 0.85rem 5.5rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.clients-list__empty {
+  margin: 0;
+  padding: 1rem;
+  border-radius: 0.9rem;
+  background: #fff;
+  color: #667085;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.clients-list__rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.clients-list__row {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.75rem 0.8rem;
+  border-radius: 0.95rem;
+  background: #fff;
+  border: 1px solid #e8ecf1;
+  text-decoration: none;
+  color: inherit;
+}
+
+.clients-list__row:active {
+  background: #f8fafc;
+}
+
+.clients-list__row-main {
+  min-width: 0;
+}
+
+.clients-list__name {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #101828;
+}
+
+.clients-list__phone {
+  margin: 0.15rem 0 0;
+  font-size: 0.82rem;
+  color: #667085;
+}
+
+.clients-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.clients-list__chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.22rem 0.5rem;
+  background: #eef2f7;
+  color: #344054;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.clients-list__chip--muted {
+  background: #f2f4f7;
+  color: #667085;
+  font-weight: 600;
+}
+
+.clients-list__chip--quente {
+  background: #fee4e2;
+  color: #b42318;
+}
+
+.clients-list__chip--morno {
+  background: #ffefc6;
+  color: #b54708;
+}
+
+.clients-list__chip--frio {
+  background: #e0f2fe;
+  color: #026aa2;
+}
+
+.clients-list__impulso {
+  margin: 0;
+  display: grid;
+  gap: 0.12rem;
+  padding-top: 0.15rem;
+  border-top: 1px solid #eef2f6;
+}
+
+.clients-list__impulso-when {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #475467;
+}
+
+.clients-list__impulso-msg {
+  font-size: 0.78rem;
+  color: #1d2939;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .impulso-card__schedule {
   display: grid;
   gap: 0.35rem;
@@ -2597,6 +2716,27 @@ html.keyboard-open .new-property--new-lead {
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
+}
+
+.leads-shell .leads-main__list {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 5.4rem;
+  margin-left: auto;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f4fbfd;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  text-decoration: none;
+  border-radius: 0.85rem;
+  padding: 0.28rem 0.42rem;
+  font-size: 0.58rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  hyphens: none;
 }
 
 .leads-shell .broker-scope {
