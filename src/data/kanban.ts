@@ -14,6 +14,8 @@ export type LeadHistoryEntry = {
   seconds?: number;
 };
 
+export type LeadTemperature = "quente" | "morno" | "frio";
+
 export type Lead = {
   id: number;
   brokerEmail?: string;
@@ -25,6 +27,7 @@ export type Lead = {
   interest?: string;
   value?: string;
   note?: string;
+  temperature?: LeadTemperature;
   columnId: ColumnId;
   history: LeadHistoryEntry[];
 };

@@ -29,6 +29,7 @@ type LeadRow = {
   interest: string | null;
   value_label: string | null;
   note: string | null;
+  temperature: string | null;
   column_id: string;
 };
 
@@ -122,6 +123,12 @@ function newId(prefix: string): string {
 }
 
 function mapLead(row: LeadRow, history: HistoryRow[] = []) {
+  const temperature =
+    row.temperature === "quente" ||
+    row.temperature === "morno" ||
+    row.temperature === "frio"
+      ? row.temperature
+      : undefined;
   return {
     id: row.id,
     brokerEmail: row.broker_email,
@@ -133,6 +140,7 @@ function mapLead(row: LeadRow, history: HistoryRow[] = []) {
     interest: row.interest ?? undefined,
     value: row.value_label ?? undefined,
     note: row.note ?? undefined,
+    temperature,
     columnId: row.column_id,
     history: history.map((h) => ({
       id: h.id,
@@ -197,7 +205,7 @@ function isGerente(user: SessionUser): boolean {
 }
 
 async function loadLeads(db: D1Database, user: SessionUser, brokerFilter?: string | null) {
-  let sql = `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, column_id
+  let sql = `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, temperature, column_id
              FROM leads`;
   const binds: string[] = [];
 
@@ -239,7 +247,7 @@ async function assertLeadAccess(
 ): Promise<LeadRow | Response> {
   const row = await db
     .prepare(
-      `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, column_id
+      `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, temperature, column_id
        FROM leads WHERE id = ?`,
     )
     .bind(leadId)
@@ -562,10 +570,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const lead = await assertLeadAccess(db, user, leadId);
         if (lead instanceof Response) return lead;
 
-        const body = await readJson<{ note?: string; columnId?: string }>(
-          request,
-        );
-        if (body?.note === undefined && body?.columnId === undefined) {
+        const body = await readJson<{
+          note?: string;
+          columnId?: string;
+          temperature?: string | null;
+        }>(request);
+        if (
+          body?.note === undefined &&
+          body?.columnId === undefined &&
+          body?.temperature === undefined
+        ) {
           return bad("Nada para atualizar");
         }
 
@@ -578,6 +592,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           "visita",
           "fechamento",
         ]);
+        const allowedTemperatures = new Set(["quente", "morno", "frio"]);
 
         if (body.note !== undefined) {
           await db
@@ -596,6 +611,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             .run();
         }
 
+        if (body.temperature !== undefined) {
+          if (
+            body.temperature !== null &&
+            !allowedTemperatures.has(body.temperature)
+          ) {
+            return bad("Etiqueta inválida");
+          }
+          await db
+            .prepare(`UPDATE leads SET temperature = ? WHERE id = ?`)
+            .bind(body.temperature, leadId)
+            .run();
+        }
+
         const history = await db
           .prepare(
             `SELECT id, at, kind, summary, property_id, property_name, tab_id, seconds
@@ -605,7 +633,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .all<HistoryRow>();
         const row = await db
           .prepare(
-            `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, column_id
+            `SELECT id, broker_email, name, phone, source, tags_json, location, interest, value_label, note, temperature, column_id
              FROM leads WHERE id = ?`,
           )
           .bind(leadId)

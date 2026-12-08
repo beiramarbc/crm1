@@ -1830,10 +1830,61 @@ html.keyboard-open .new-property--new-lead {
   gap: 0.45rem;
 }
 
+.lead-history__profile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .lead-history__profile-label {
   font-size: 0.82rem;
   font-weight: 700;
   color: #344054;
+}
+
+.lead-history__temps {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.lead-history__temp {
+  border: 1px solid #d0d5dd;
+  background: #fff;
+  color: #475467;
+  border-radius: 999px;
+  padding: 0.28rem 0.55rem;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lead-history__temp:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.lead-history__temp--quente.is-active {
+  border-color: #f04438;
+  background: #fef3f2;
+  color: #b42318;
+}
+
+.lead-history__temp--morno.is-active {
+  border-color: #f79009;
+  background: #fffaeb;
+  color: #b54708;
+}
+
+.lead-history__temp--frio.is-active {
+  border-color: #2e90fa;
+  background: #eff8ff;
+  color: #175cd3;
 }
 
 .lead-history__profile-input {

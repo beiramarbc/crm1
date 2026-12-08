@@ -13,6 +13,7 @@ import {
   type ColumnId,
   type Lead,
   type LeadHistoryEntry,
+  type LeadTemperature,
 } from "../data/kanban";
 
 type NewClientInput = {
@@ -31,6 +32,10 @@ type LeadsContextValue = {
   getLead: (id: number) => Lead | undefined;
   addClient: (input: NewClientInput) => Promise<Lead>;
   updateNote: (leadId: number, note: string) => Promise<Lead>;
+  updateTemperature: (
+    leadId: number,
+    temperature: LeadTemperature,
+  ) => Promise<Lead>;
   moveLead: (leadId: number, columnId: ColumnId) => Promise<Lead>;
   appendHistory: (
     leadId: number,
@@ -101,6 +106,28 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
           current.map((lead) => (lead.id === leadId ? next : lead)),
         );
         return next;
+      },
+      async updateTemperature(leadId, temperature) {
+        const previous = leads.find((lead) => lead.id === leadId);
+        setLeads((current) =>
+          current.map((lead) =>
+            lead.id === leadId ? { ...lead, temperature } : lead,
+          ),
+        );
+        try {
+          const next = await api.updateLeadTemperature(leadId, temperature);
+          setLeads((current) =>
+            current.map((lead) => (lead.id === leadId ? next : lead)),
+          );
+          return next;
+        } catch (error) {
+          if (previous) {
+            setLeads((current) =>
+              current.map((lead) => (lead.id === leadId ? previous : lead)),
+            );
+          }
+          throw error;
+        }
       },
       async moveLead(leadId, columnId) {
         const previous = leads.find((lead) => lead.id === leadId);

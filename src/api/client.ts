@@ -100,7 +100,11 @@ export const api = {
 
   updateLead(
     leadId: number,
-    input: { note?: string; columnId?: string },
+    input: {
+      note?: string;
+      columnId?: string;
+      temperature?: "quente" | "morno" | "frio" | null;
+    },
   ): Promise<Lead> {
     return request(`leads/${leadId}`, {
       method: "PATCH",
@@ -114,6 +118,13 @@ export const api = {
 
   updateLeadColumn(leadId: number, columnId: string): Promise<Lead> {
     return this.updateLead(leadId, { columnId });
+  },
+
+  updateLeadTemperature(
+    leadId: number,
+    temperature: "quente" | "morno" | "frio",
+  ): Promise<Lead> {
+    return this.updateLead(leadId, { temperature });
   },
 
   appendLeadHistory(

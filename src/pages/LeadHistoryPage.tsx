@@ -6,6 +6,7 @@ import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { PrimaryButton } from "../components/PrimaryButton";
 import {
   type LeadHistoryEntry,
+  type LeadTemperature,
   whatsappUrl,
 } from "../data/kanban";
 import { PROPERTY_TAB_DEFS } from "../data/properties";
@@ -18,6 +19,12 @@ type LeadImpulso = {
   presentationLink?: string;
   mediaUrl?: string;
 };
+
+const TEMPERATURE_OPTIONS: { id: LeadTemperature; label: string }[] = [
+  { id: "quente", label: "Quente" },
+  { id: "morno", label: "Morno" },
+  { id: "frio", label: "Frio" },
+];
 
 type AccessSession = {
   id: string;
@@ -137,13 +144,19 @@ function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
 export function LeadHistoryPage() {
   const { leadId = "" } = useParams();
   const { user } = useAuth();
-  const { getLead, updateNote, loading: leadsLoading } = useLeads();
+  const {
+    getLead,
+    updateNote,
+    updateTemperature,
+    loading: leadsLoading,
+  } = useLeads();
   const id = Number(leadId);
   const lead = Number.isFinite(id) ? getLead(id) : undefined;
   const [profile, setProfile] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [tempSaving, setTempSaving] = useState(false);
   const [impulsos, setImpulsos] = useState<LeadImpulso[]>([]);
   const [impulsosLoading, setImpulsosLoading] = useState(false);
 
@@ -212,6 +225,23 @@ export function LeadHistoryPage() {
     }
   }
 
+  async function handleTemperature(next: LeadTemperature) {
+    if (!lead || tempSaving || lead.temperature === next) return;
+    setTempSaving(true);
+    setError("");
+    try {
+      await updateTemperature(lead.id, next);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível salvar a etiqueta.",
+      );
+    } finally {
+      setTempSaving(false);
+    }
+  }
+
   return (
     <div className="imoveis-shell imoveis-shell--form">
       <header className="imoveis-header">
@@ -261,9 +291,34 @@ export function LeadHistoryPage() {
           </div>
 
           <form className="lead-history__profile" onSubmit={handleSaveProfile}>
-            <label className="lead-history__profile-label" htmlFor="lead-profile">
-              Perfil do cliente
-            </label>
+            <div className="lead-history__profile-head">
+              <label
+                className="lead-history__profile-label"
+                htmlFor="lead-profile"
+              >
+                Perfil do cliente
+              </label>
+              <div
+                className="lead-history__temps"
+                role="group"
+                aria-label="Etiqueta do cliente"
+              >
+                {TEMPERATURE_OPTIONS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    className={`lead-history__temp lead-history__temp--${option.id}${
+                      lead.temperature === option.id ? " is-active" : ""
+                    }`}
+                    aria-pressed={lead.temperature === option.id}
+                    disabled={tempSaving}
+                    onClick={() => void handleTemperature(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <textarea
               id="lead-profile"
               className="lead-history__profile-input"
