@@ -75,6 +75,8 @@ export function PresentationSendPage() {
   const [columnId, setColumnId] = useState<ColumnId>("novos-leads");
   const [error, setError] = useState("");
   const [createdLink, setCreatedLink] = useState("");
+  const [createdLeadPhone, setCreatedLeadPhone] = useState("");
+  const [createdLeadName, setCreatedLeadName] = useState("");
 
   const sortedLeads = useMemo(
     () => [...leads].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
@@ -170,6 +172,8 @@ export function PresentationSendPage() {
         return;
       }
 
+      setCreatedLeadPhone(lead.phone.trim());
+      setCreatedLeadName(lead.name.trim());
       setCreatedLink(url);
     } catch (err) {
       setError(
@@ -227,11 +231,18 @@ export function PresentationSendPage() {
               </PrimaryButton>
               <a
                 className="presentation-result__open"
-                href={createdLink}
+                href={
+                  createdLeadPhone
+                    ? `${whatsappUrl(createdLeadPhone)}?text=${encodeURIComponent(
+                        `Olá${createdLeadName ? ` ${createdLeadName}` : ""}! Segue a apresentação: ${createdLink}`,
+                      )}`
+                    : createdLink
+                }
                 target="_blank"
                 rel="noreferrer"
               >
-                Abrir como cliente
+                <HistoryWhatsAppIcon />
+                Enviar para o cliente
               </a>
               <button
                 type="button"
