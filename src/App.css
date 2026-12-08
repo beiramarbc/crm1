@@ -982,7 +982,8 @@ body.kanban-dragging .kanban-board,
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding-bottom: 5.1rem;
+  /* Espaço para a barra inferior + nomes da última linha */
+  padding-bottom: 5.6rem;
   color: #f4fbfd;
   background:
     radial-gradient(circle at top right, rgba(56, 178, 172, 0.18), transparent 35%),
@@ -1083,27 +1084,35 @@ html.keyboard-open .new-property--new-lead {
 .imoveis-main {
   flex: 1;
   min-height: 0;
-  padding: 0.05rem 0.45rem 0.05rem;
+  padding: 0.05rem 0.45rem 0.55rem;
   display: grid;
-  /* vão amarelo (entre linhas) → entre seções Frente Mar / Quadra Mar / 2ª Quadra */
-  gap: 3.1rem;
+  /* Espaço entre Frente Mar / Quadra Mar / 2ª Quadra — enxuto para a última linha não cortar */
+  gap: 0.7rem;
   align-content: start;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 .imoveis-section {
   min-height: 0;
+  overflow: visible;
+}
+
+.imoveis-section:last-child {
+  padding-bottom: 0.15rem;
 }
 
 .imoveis-section__title {
-  margin: 0 0 0.18rem;
+  margin: 0 0 0.14rem;
   /* ~30% maior (0.62 → 0.806), ainda em uma linha */
   font-size: 0.806rem;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   white-space: nowrap;
-  padding-bottom: 0.12rem;
+  padding-bottom: 0.1rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.18);
 }
 
@@ -1140,7 +1149,7 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-tile__photo {
-  width: 77.9625%;
+  width: 72%;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 0.45rem;
@@ -1174,7 +1183,7 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-tile__name {
-  margin: 0;
+  margin: 0.08rem 0 0;
   width: 100%;
   font-size: 0.56rem;
   font-weight: 600;
@@ -1187,6 +1196,7 @@ html.keyboard-open .new-property--new-lead {
   word-break: normal;
   hyphens: none;
   color: rgba(244, 251, 253, 0.92);
+  overflow: visible;
 }
 
 .imoveis-tile__name--spacer {
