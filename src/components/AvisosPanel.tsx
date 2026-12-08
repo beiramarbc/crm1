@@ -1,8 +1,6 @@
 import { Link } from "react-router-dom";
 import type { AgendaEvent } from "../agenda/AgendaContext";
 
-const MAX_AVISOS = 3;
-
 function startOfDay(date: Date): Date {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -38,25 +36,26 @@ function formatDayLabel(iso: string): string {
 
 function taskLabel(event: AgendaEvent): string {
   const campaign = event.campaign?.trim();
-  if (campaign && !/^meta(\s+ads)?$/i.test(campaign) && !/^instagram$/i.test(campaign) && !/^site$/i.test(campaign)) {
+  if (
+    campaign &&
+    !/^meta(\s+ads)?$/i.test(campaign) &&
+    !/^instagram$/i.test(campaign) &&
+    !/^site$/i.test(campaign)
+  ) {
     return campaign;
   }
   return "Próximo contato";
 }
 
-/** Compromissos futuros, do mais perto ao mais longe. */
-export function upcomingAgendaAvisos(
-  events: AgendaEvent[],
-  limit = MAX_AVISOS,
-): AgendaEvent[] {
+/** Todas as tarefas futuras, da mais próxima à mais distante. */
+export function upcomingAgendaAvisos(events: AgendaEvent[]): AgendaEvent[] {
   const now = Date.now() - 60_000;
   return [...events]
     .filter((event) => new Date(event.startsAt).getTime() >= now)
     .sort(
       (a, b) =>
         new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
-    )
-    .slice(0, limit);
+    );
 }
 
 export function formatAvisoLine(event: AgendaEvent): string {
@@ -82,18 +81,20 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
       {upcoming.length === 0 ? (
         <p>Nenhuma tarefa ainda.</p>
       ) : (
-        <ul className="imoveis-notes__list">
-          {upcoming.map((event) => (
-            <li key={event.id}>
-              <Link
-                to={`/agenda?destaque=${encodeURIComponent(event.id)}`}
-                className="imoveis-notes__item imoveis-notes__item--row"
-              >
-                {formatAvisoLine(event)}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="imoveis-notes__scroll" tabIndex={0}>
+          <ul className="imoveis-notes__list">
+            {upcoming.map((event) => (
+              <li key={event.id}>
+                <Link
+                  to={`/agenda?destaque=${encodeURIComponent(event.id)}`}
+                  className="imoveis-notes__item imoveis-notes__item--row"
+                >
+                  {formatAvisoLine(event)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
