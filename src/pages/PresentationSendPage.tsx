@@ -162,14 +162,12 @@ export function PresentationSendPage() {
       void navigator.clipboard?.writeText(url).catch(() => undefined);
 
       if (createdNewLead) {
-        const agendaEvent = await scheduleNextContact({
+        void scheduleNextContact({
           leadId: lead.id,
           name: lead.name,
           phone: lead.phone,
           campaign: lead.source,
-        });
-        navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
-        return;
+        }).catch(() => undefined);
       }
 
       setCreatedLeadPhone(lead.phone.trim());
