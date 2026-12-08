@@ -767,6 +767,14 @@
   flex-shrink: 0;
 }
 
+.lead-card__main {
+  display: grid;
+  gap: inherit;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+}
+
 .lead-card__whatsapp {
   display: inline-flex;
   align-items: center;
@@ -1585,6 +1593,121 @@ html.keyboard-open .new-property--new-lead {
 .new-property__textarea {
   resize: vertical;
   min-height: 4.5rem;
+}
+
+.lead-history {
+  width: min(100%, 28rem);
+  margin: 0 auto;
+  padding: 0 1rem 1.25rem;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.lead-history__card {
+  background: #fff;
+  color: #111;
+  border-radius: 1.1rem;
+  padding: 1rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.lead-history__identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.lead-history__name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.lead-history__phone {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: #667085;
+}
+
+.lead-history__whatsapp {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #25d366;
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.55rem 0.85rem;
+}
+
+.lead-history__title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #475467;
+}
+
+.lead-history__empty {
+  margin: 0;
+  padding: 0.7rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #f4f6f8;
+  color: #667085;
+  font-size: 0.88rem;
+}
+
+.lead-history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.lead-history__item {
+  padding: 0.7rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #f4f6f8;
+  border: 1px solid #e8ecf1;
+}
+
+.lead-history__item-head {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.lead-history__property {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.lead-history__when {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #667085;
+}
+
+.lead-history__meta {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #344054;
+}
+
+.lead-history__tabs {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #667085;
 }
 
 .presentation-history {

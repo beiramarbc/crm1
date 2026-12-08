@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { Lead } from "../../data/kanban";
 import { whatsappUrl } from "../../data/kanban";
 
@@ -29,85 +30,43 @@ function PhoneIcon() {
 
 export function LeadCard({ lead }: LeadCardProps) {
   const initial = lead.name.trim().charAt(0).toUpperCase() || "?";
-  const detailTags = [lead.location, lead.interest].filter(Boolean) as string[];
 
   return (
     <article className="lead-card">
-      <header className="lead-card__header">
-        <div className="lead-card__identity">
-          <span className="lead-card__avatar" aria-hidden="true">
-            {initial}
-          </span>
-          <div className="lead-card__name-block">
-            <h3 className="lead-card__name">{lead.name}</h3>
-            <p className="lead-card__source">{lead.source}</p>
+      <Link
+        to={`/inicio/lead/${lead.id}`}
+        className="lead-card__main"
+        aria-label={`Histórico de ${lead.name}`}
+      >
+        <header className="lead-card__header">
+          <div className="lead-card__identity">
+            <span className="lead-card__avatar" aria-hidden="true">
+              {initial}
+            </span>
+            <div className="lead-card__name-block">
+              <h3 className="lead-card__name">{lead.name}</h3>
+              {lead.source ? (
+                <p className="lead-card__source">{lead.source}</p>
+              ) : null}
+            </div>
           </div>
-        </div>
-        <span className="lead-card__id">#{lead.id}</span>
-      </header>
+          <span className="lead-card__id">#{lead.id}</span>
+        </header>
 
-      {lead.tags.length > 0 ? (
-        <div className="lead-card__tags">
-          {lead.tags.map((tag) => (
-            <span
-              key={`${lead.id}-${tag.label}`}
-              className={`lead-tag lead-tag--${tag.tone}`}
-            >
-              {tag.label}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
-      <p className="lead-card__phone">
-        <span className="lead-card__phone-icon">
-          <PhoneIcon />
-        </span>
-        {lead.phone}
-      </p>
-
-      {detailTags.length > 0 ? (
-        <div className="lead-card__tags">
-          {detailTags.map((tag) => (
-            <span key={`${lead.id}-${tag}`} className="lead-tag lead-tag--muted">
-              {tag}
-            </span>
-          ))}
-        </div>
-      ) : null}
-
-      {lead.value ? <p className="lead-card__value">{lead.value}</p> : null}
-
-      {lead.note ? (
-        <p className="lead-card__note">
-          <span className="lead-card__note-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="13" height="13">
-              <path
-                fill="currentColor"
-                d="M16.5 6.5v8.8a4.5 4.5 0 1 1-9 0V6.2a2.7 2.7 0 1 1 5.4 0v8.6a.9.9 0 1 1-1.8 0V6.5h-1.5v8.3a2.4 2.4 0 1 0 4.8 0V6.2a4.2 4.2 0 1 0-8.4 0v9.1a6 6 0 1 0 12 0V6.5h-1.5z"
-              />
-            </svg>
+        <p className="lead-card__phone">
+          <span className="lead-card__phone-icon">
+            <PhoneIcon />
           </span>
-          {lead.note}
+          {lead.phone}
         </p>
-      ) : null}
-
-      {lead.history?.length ? (
-        <div className="lead-card__history">
-          <p className="lead-card__history-title">Histórico</p>
-          <ul>
-            {lead.history.slice(0, 4).map((item) => (
-              <li key={item.id}>{item.summary}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      </Link>
 
       <a
         className="lead-card__whatsapp"
         href={whatsappUrl(lead.phone)}
         target="_blank"
         rel="noreferrer"
+        onClick={(event) => event.stopPropagation()}
       >
         <WhatsAppIcon />
         WhatsApp

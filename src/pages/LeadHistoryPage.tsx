@@ -1,0 +1,212 @@
+import { useMemo } from "react";
+import { Link, Navigate, useParams } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import {
+  type LeadHistoryEntry,
+  whatsappUrl,
+} from "../data/kanban";
+import { PROPERTY_TAB_DEFS } from "../data/properties";
+import { useLeads } from "../leads/LeadsContext";
+
+type AccessSession = {
+  id: string;
+  at: string;
+  propertyName: string;
+  opened: boolean;
+  totalSeconds: number;
+  tabs: { tabId: string; seconds: number }[];
+};
+
+function formatDuration(totalSeconds: number): string {
+  if (totalSeconds < 1) return "0s";
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds > 0 ? `${minutes}min ${seconds}s` : `${minutes}min`;
+}
+
+function formatDateTime(iso: string): { date: string; time: string } {
+  const value = new Date(iso);
+  if (Number.isNaN(value.getTime())) {
+    return { date: "—", time: "—" };
+  }
+  return {
+    date: value.toLocaleDateString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }),
+    time: value.toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
+  };
+}
+
+function tabLabel(tabId: string): string {
+  return PROPERTY_TAB_DEFS.find((tab) => tab.id === tabId)?.title ?? tabId;
+}
+
+function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
+  const chronological = [...history].sort(
+    (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
+  );
+  const sessions: AccessSession[] = [];
+
+  for (const entry of chronological) {
+    if (entry.kind === "presentation_sent" || entry.kind === "presentation_opened") {
+      sessions.push({
+        id: entry.id,
+        at: entry.at,
+        propertyName: entry.propertyName ?? "Apresentação",
+        opened: entry.kind === "presentation_opened",
+        totalSeconds: 0,
+        tabs: [],
+      });
+      continue;
+    }
+
+    if (entry.kind !== "tab_view") continue;
+
+    let session = [...sessions]
+      .reverse()
+      .find(
+        (item) =>
+          !entry.propertyName ||
+          item.propertyName === entry.propertyName ||
+          item.propertyName === "Apresentação",
+      );
+
+    if (!session) {
+      session = {
+        id: entry.id,
+        at: entry.at,
+        propertyName: entry.propertyName ?? "Apresentação",
+        opened: true,
+        totalSeconds: 0,
+        tabs: [],
+      };
+      sessions.push(session);
+    }
+
+    session.opened = true;
+    const seconds = entry.seconds ?? 0;
+    session.totalSeconds += seconds;
+    if (entry.tabId) {
+      const existing = session.tabs.find((tab) => tab.tabId === entry.tabId);
+      if (existing) {
+        existing.seconds += seconds;
+      } else {
+        session.tabs.push({ tabId: entry.tabId, seconds });
+      }
+    }
+  }
+
+  return sessions.sort(
+    (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
+  );
+}
+
+export function LeadHistoryPage() {
+  const { leadId = "" } = useParams();
+  const { user } = useAuth();
+  const { getLead } = useLeads();
+  const id = Number(leadId);
+  const lead = Number.isFinite(id) ? getLead(id) : undefined;
+
+  const accesses = useMemo(
+    () => (lead ? buildAccessSessions(lead.history ?? []) : []),
+    [lead],
+  );
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!lead) {
+    return <Navigate to="/inicio" replace />;
+  }
+
+  return (
+    <div className="imoveis-shell imoveis-shell--form">
+      <header className="imoveis-header">
+        <Link to="/inicio" className="imoveis-back" aria-label="Voltar">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              d="M15.5 5.5 9 12l6.5 6.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </Link>
+        <h1 className="imoveis-header__greeting imoveis-header__greeting--center">
+          Histórico
+        </h1>
+        <span className="imoveis-header__spacer" />
+      </header>
+
+      <main className="lead-history">
+        <section className="lead-history__card">
+          <div className="lead-history__identity">
+            <div>
+              <p className="lead-history__name">{lead.name}</p>
+              <p className="lead-history__phone">{lead.phone}</p>
+            </div>
+            <a
+              className="lead-history__whatsapp"
+              href={whatsappUrl(lead.phone)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`WhatsApp de ${lead.name}`}
+            >
+              WhatsApp
+            </a>
+          </div>
+
+          <h2 className="lead-history__title">Acessos à apresentação</h2>
+
+          {accesses.length === 0 ? (
+            <p className="lead-history__empty">Nenhum acesso registrado ainda.</p>
+          ) : (
+            <ul className="lead-history__list">
+              {accesses.map((access) => {
+                const { date, time } = formatDateTime(access.at);
+                return (
+                  <li key={access.id} className="lead-history__item">
+                    <div className="lead-history__item-head">
+                      <p className="lead-history__property">{access.propertyName}</p>
+                      <p className="lead-history__when">
+                        {date} · {time}
+                      </p>
+                    </div>
+                    <p className="lead-history__meta">
+                      {access.opened
+                        ? `Ficou ${formatDuration(access.totalSeconds)}`
+                        : "Link ainda não aberto"}
+                    </p>
+                    <p className="lead-history__tabs">
+                      {access.tabs.length === 0
+                        ? "Nenhuma aba registrada"
+                        : access.tabs
+                            .map(
+                              (tab) =>
+                                `${tabLabel(tab.tabId)} (${formatDuration(tab.seconds)})`,
+                            )
+                            .join(" · ")}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </main>
+
+      <BrokerBottomNav active="leads" />
+    </div>
+  );
+}
