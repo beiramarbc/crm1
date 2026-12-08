@@ -1096,10 +1096,11 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-section {
-  min-height: 0;
+  /* Não encolher: evita o título da próxima galeria cobrir nomes/quadros */
+  min-height: min-content;
   overflow: visible;
   display: grid;
-  gap: 0.45rem;
+  gap: 0.5rem;
 }
 
 .imoveis-section:last-child {
