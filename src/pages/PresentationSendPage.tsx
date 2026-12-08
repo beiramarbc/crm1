@@ -6,6 +6,7 @@ import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 import { usePresentations } from "../crm/PresentationsContext";
+import { KANBAN_COLUMNS, type ColumnId } from "../data/kanban";
 import { useLeads } from "../leads/LeadsContext";
 import { useProperties } from "../properties/PropertiesContext";
 
@@ -24,6 +25,7 @@ export function PresentationSendPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [campaign, setCampaign] = useState("");
+  const [columnId, setColumnId] = useState<ColumnId>("novos-leads");
   const [error, setError] = useState("");
   const [createdLink, setCreatedLink] = useState("");
 
@@ -56,7 +58,7 @@ export function PresentationSendPage() {
           setError("Preencha nome, telefone e campanha.");
           return;
         }
-        lead = await addClient({ name, phone, campaign });
+        lead = await addClient({ name, phone, campaign, columnId });
         createdNewLead = true;
       }
 
@@ -236,6 +238,38 @@ export function PresentationSendPage() {
                   onChange={(e) => setCampaign(e.target.value)}
                   placeholder="Ex.: Meta Ads"
                 />
+                <fieldset className="new-client__stage">
+                  <legend className="new-client__stage-label">Etapa do CRM</legend>
+                  <div
+                    className="new-client__stage-grid"
+                    role="radiogroup"
+                    aria-label="Etapa do CRM"
+                  >
+                    {KANBAN_COLUMNS.map((column) => {
+                      const selected = columnId === column.id;
+                      return (
+                        <button
+                          key={column.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          className={`new-client__stage-btn ${selected ? "is-selected" : ""}`}
+                          style={
+                            selected
+                              ? {
+                                  borderColor: column.color,
+                                  backgroundColor: column.color,
+                                }
+                              : undefined
+                          }
+                          onClick={() => setColumnId(column.id)}
+                        >
+                          {column.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
               </>
             )}
 
