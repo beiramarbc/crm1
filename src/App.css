@@ -982,8 +982,8 @@ body.kanban-dragging .kanban-board,
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  /* Espaço para a barra inferior + nomes da última linha */
-  padding-bottom: 5.6rem;
+  /* Folga real: barra do app (logo sobe) + safe-area do iPhone/Safari */
+  padding-bottom: calc(7.6rem + env(safe-area-inset-bottom, 0px));
   color: #f4fbfd;
   background:
     radial-gradient(circle at top right, rgba(56, 178, 172, 0.18), transparent 35%),
@@ -1084,10 +1084,10 @@ html.keyboard-open .new-property--new-lead {
 .imoveis-main {
   flex: 1;
   min-height: 0;
-  padding: 0.05rem 0.45rem 0.55rem;
+  padding: 0.05rem 0.45rem 1.35rem;
   display: grid;
   /* Espaço entre Frente Mar / Quadra Mar / 2ª Quadra — enxuto para a última linha não cortar */
-  gap: 0.7rem;
+  gap: 0.55rem;
   align-content: start;
   overflow-x: hidden;
   overflow-y: auto;
@@ -1101,7 +1101,8 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-section:last-child {
-  padding-bottom: 0.15rem;
+  /* Folga extra sob os nomes da última linha, acima da barra Imóveis/Leads */
+  padding-bottom: 1.1rem;
 }
 
 .imoveis-section__title {
@@ -1149,7 +1150,7 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-tile__photo {
-  width: 72%;
+  width: 68%;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 0.45rem;
