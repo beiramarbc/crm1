@@ -420,7 +420,7 @@ export function LeadHistoryPage() {
                 className="lead-history__impulsos"
                 aria-label="Impulsos — agendar na agenda"
               >
-                IMPULSOS
+                + IMPULSOS
               </Link>
             </div>
             {impulsosLoading ? (
