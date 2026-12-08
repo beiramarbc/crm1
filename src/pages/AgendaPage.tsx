@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAgenda, type AgendaEvent } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
@@ -70,6 +70,7 @@ export function AgendaPage() {
   const { user, loading: authLoading } = useAuth();
   const { events, eventsOnDay, refresh } = useAgenda();
   const { unreadCount, notifications, markAllRead } = useNotifications();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const highlightId = params.get("destaque");
   const viewParam = params.get("view");
@@ -401,20 +402,12 @@ export function AgendaPage() {
           hour={composer.hour}
           leadId={composerLeadId}
           onClose={() => setComposer(null)}
-          onSaved={async () => {
-            const savedDay = startOfDay(composer.day);
+          onSaved={async ({ leadId }) => {
             setComposer(null);
-            await refresh();
-            setCursor(savedDay);
-            if (sameDay(savedDay, today)) {
-              setDayFocus(null);
-              setView("diario");
-            } else if (sameDay(savedDay, addDays(today, 1))) {
-              setDayFocus(null);
-              setView("3dias");
-            } else {
-              setDayFocus(savedDay);
-              setView("mensal");
+            await refresh().catch(() => undefined);
+            const targetLeadId = leadId ?? composerLeadId;
+            if (typeof targetLeadId === "number") {
+              navigate(`/inicio/lead/${targetLeadId}`, { replace: true });
             }
           }}
         />
