@@ -248,6 +248,8 @@ export function LeadHistoryPage() {
 
   async function handleSendImpulso(impulso: LeadImpulso) {
     if (!lead || sendingImpulsoId) return;
+    // Precisa restar pelo menos um impulso agendado após o envio.
+    if (impulsos.length < 2) return;
     // Não usar window.open: no celular ele deixa about:blank ao voltar.
     // O <a target="_blank"> abre o WhatsApp e mantém o histórico nesta aba.
     setSendingImpulsoId(impulso.id);
@@ -424,60 +426,80 @@ export function LeadHistoryPage() {
             ) : impulsos.length === 0 ? (
               <p className="lead-history__empty">Nenhum impulso agendado.</p>
             ) : (
-              <ul className="lead-history__impulsos-list">
-                {impulsos.map((impulso) => {
-                  const { date, time } = formatDateTime(impulso.startsAt);
-                  return (
-                    <li key={impulso.id} className="lead-history__impulso-row">
-                      <div className="lead-history__impulso-body">
-                        <p className="lead-history__impulso-when">
-                          {date} · {time}
-                        </p>
-                        <p className="lead-history__impulso-message">
-                          {impulso.message}
-                        </p>
-                      </div>
-                      <div className="lead-history__impulso-actions">
-                        <button
-                          type="button"
-                          className="lead-history__impulso-edit"
-                          onClick={() => setEditingImpulso(impulso)}
-                        >
-                          Editar
-                        </button>
-                        <button
-                          type="button"
-                          className="lead-history__impulso-delete"
-                          disabled={deletingImpulsoId === impulso.id}
-                          onClick={() => {
-                            void handleDeleteImpulso(impulso);
-                          }}
-                        >
-                          Apagar
-                        </button>
-                        <a
-                          className={`lead-history__impulso-send${
-                            sendingImpulsoId === impulso.id ? " is-sending" : ""
-                          }`}
-                          href={impulsoWhatsAppHref(lead.phone, impulso)}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-disabled={sendingImpulsoId === impulso.id}
-                          onClick={(event) => {
-                            if (sendingImpulsoId) {
-                              event.preventDefault();
-                              return;
-                            }
-                            void handleSendImpulso(impulso);
-                          }}
-                        >
-                          Enviar
-                        </a>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                {impulsos.length < 2 ? (
+                  <p className="lead-history__impulso-hint" role="status">
+                    Para enviar, agende pelo menos mais um impulso.
+                  </p>
+                ) : null}
+                <ul className="lead-history__impulsos-list">
+                  {impulsos.map((impulso) => {
+                    const { date, time } = formatDateTime(impulso.startsAt);
+                    const sendBlocked = impulsos.length < 2;
+                    return (
+                      <li key={impulso.id} className="lead-history__impulso-row">
+                        <div className="lead-history__impulso-body">
+                          <p className="lead-history__impulso-when">
+                            {date} · {time}
+                          </p>
+                          <p className="lead-history__impulso-message">
+                            {impulso.message}
+                          </p>
+                        </div>
+                        <div className="lead-history__impulso-actions">
+                          <button
+                            type="button"
+                            className="lead-history__impulso-edit"
+                            onClick={() => setEditingImpulso(impulso)}
+                          >
+                            Editar
+                          </button>
+                          <button
+                            type="button"
+                            className="lead-history__impulso-delete"
+                            disabled={deletingImpulsoId === impulso.id}
+                            onClick={() => {
+                              void handleDeleteImpulso(impulso);
+                            }}
+                          >
+                            Apagar
+                          </button>
+                          {sendBlocked ? (
+                            <span
+                              className="lead-history__impulso-send is-blocked"
+                              aria-disabled="true"
+                              title="Para enviar, agende pelo menos mais um impulso."
+                            >
+                              Enviar
+                            </span>
+                          ) : (
+                            <a
+                              className={`lead-history__impulso-send${
+                                sendingImpulsoId === impulso.id
+                                  ? " is-sending"
+                                  : ""
+                              }`}
+                              href={impulsoWhatsAppHref(lead.phone, impulso)}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-disabled={sendingImpulsoId === impulso.id}
+                              onClick={(event) => {
+                                if (sendingImpulsoId) {
+                                  event.preventDefault();
+                                  return;
+                                }
+                                void handleSendImpulso(impulso);
+                              }}
+                            >
+                              Enviar
+                            </a>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
             )}
           </section>
 

@@ -2140,6 +2140,24 @@ html.keyboard-open .new-property--new-lead {
   pointer-events: none;
 }
 
+.lead-history__impulso-send.is-blocked {
+  background: #d0d5dd;
+  color: #667085;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.lead-history__impulso-hint {
+  margin: 0 0 0.55rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.55rem;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
 .impulso-card__schedule {
   display: grid;
   gap: 0.35rem;
