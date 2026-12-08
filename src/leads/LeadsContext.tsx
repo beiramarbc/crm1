@@ -50,6 +50,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
   const { user, isGerente } = useAuth();
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadedEmail, setLoadedEmail] = useState<string | null>(null);
   const [brokerFilter, setBrokerFilter] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -66,14 +67,19 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     (async () => {
       if (!user) {
         setLeads([]);
+        setLoadedEmail(null);
         setLoading(false);
         return;
       }
       setLoading(true);
       try {
         await refresh();
+        if (!cancelled) setLoadedEmail(user.email);
       } catch {
-        if (!cancelled) setLeads([]);
+        if (!cancelled) {
+          setLeads([]);
+          setLoadedEmail(user.email);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -83,10 +89,13 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
     };
   }, [user, refresh]);
 
+  // Evita redirect falso em /inicio/lead/:id antes do primeiro fetch do corretor.
+  const leadsReady = !user || loadedEmail === user.email;
+
   const value = useMemo<LeadsContextValue>(
     () => ({
       leads,
-      loading,
+      loading: loading || !leadsReady,
       brokerFilter,
       setBrokerFilter,
       leadsByColumn(columnId) {
@@ -162,7 +171,7 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
       },
       refresh,
     }),
-    [leads, loading, brokerFilter, refresh],
+    [leads, loading, leadsReady, brokerFilter, refresh],
   );
 
   return <LeadsContext.Provider value={value}>{children}</LeadsContext.Provider>;

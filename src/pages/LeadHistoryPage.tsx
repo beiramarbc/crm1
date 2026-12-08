@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { useAgenda } from "../agenda/AgendaContext";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
@@ -143,13 +144,14 @@ function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
 
 export function LeadHistoryPage() {
   const { leadId = "" } = useParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const {
     getLead,
     updateNote,
     updateTemperature,
     loading: leadsLoading,
   } = useLeads();
+  const { refresh: refreshAgenda } = useAgenda();
   const id = Number(leadId);
   const lead = Number.isFinite(id) ? getLead(id) : undefined;
   const [profile, setProfile] = useState("");
@@ -159,6 +161,7 @@ export function LeadHistoryPage() {
   const [tempSaving, setTempSaving] = useState(false);
   const [impulsos, setImpulsos] = useState<LeadImpulso[]>([]);
   const [impulsosLoading, setImpulsosLoading] = useState(false);
+  const [sendingImpulsoId, setSendingImpulsoId] = useState<string | null>(null);
 
   useEffect(() => {
     setProfile(lead?.note ?? "");
@@ -194,12 +197,12 @@ export function LeadHistoryPage() {
     [lead],
   );
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
+  if (authLoading || leadsLoading) {
+    return null;
   }
 
-  if (leadsLoading) {
-    return null;
+  if (!user) {
+    return <Navigate to="/login" replace />;
   }
 
   if (!lead) {
@@ -222,6 +225,28 @@ export function LeadHistoryPage() {
       );
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSendImpulso(impulso: LeadImpulso) {
+    if (!lead || sendingImpulsoId) return;
+    const href = impulsoWhatsAppHref(lead.phone, impulso);
+    // Abre o WhatsApp no gesto do toque; remove o impulso em seguida.
+    window.open(href, "_blank", "noopener,noreferrer");
+    setSendingImpulsoId(impulso.id);
+    setImpulsos((current) => current.filter((row) => row.id !== impulso.id));
+    try {
+      await api.deleteImpulso(impulso.id);
+      void refreshAgenda().catch(() => undefined);
+    } catch {
+      setImpulsos((current) =>
+        [...current, impulso].sort(
+          (a, b) =>
+            new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
+        ),
+      );
+    } finally {
+      setSendingImpulsoId(null);
     }
   }
 
@@ -370,14 +395,16 @@ export function LeadHistoryPage() {
                           {impulso.message}
                         </p>
                       </div>
-                      <a
+                      <button
+                        type="button"
                         className="lead-history__impulso-send"
-                        href={impulsoWhatsAppHref(lead.phone, impulso)}
-                        target="_blank"
-                        rel="noreferrer"
+                        disabled={sendingImpulsoId === impulso.id}
+                        onClick={() => {
+                          void handleSendImpulso(impulso);
+                        }}
                       >
                         Enviar
-                      </a>
+                      </button>
                     </li>
                   );
                 })}

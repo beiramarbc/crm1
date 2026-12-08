@@ -202,6 +202,12 @@ export const api = {
     });
   },
 
+  deleteImpulso(impulsoId: string): Promise<{ ok: boolean }> {
+    return request(`impulsos/${encodeURIComponent(impulsoId)}`, {
+      method: "DELETE",
+    });
+  },
+
   listPresentations(): Promise<
     Array<PresentationSession & { visits?: TabVisit[] }>
   > {

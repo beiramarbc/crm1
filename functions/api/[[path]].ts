@@ -1282,6 +1282,34 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           201,
         );
       }
+
+      if (request.method === "DELETE" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const row = await db
+          .prepare(
+            `SELECT id, broker_email, agenda_event_id
+             FROM impulsos WHERE id = ?`,
+          )
+          .bind(id)
+          .first<{
+            id: string;
+            broker_email: string;
+            agenda_event_id: string | null;
+          }>();
+        if (!row) return bad("Impulso não encontrado", 404);
+        if (!isGerente(user) && row.broker_email !== user.email) {
+          return bad("Sem permissão", 403);
+        }
+        if (row.agenda_event_id) {
+          await db
+            .prepare(`DELETE FROM agenda_events WHERE id = ?`)
+            .bind(row.agenda_event_id)
+            .run();
+        }
+        await db.prepare(`DELETE FROM impulsos WHERE id = ?`).bind(id).run();
+        return json({ ok: true });
+      }
     }
 
     return bad(`Rota não encontrada: ${url.pathname}`, 404);
