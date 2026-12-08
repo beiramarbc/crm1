@@ -214,7 +214,7 @@ export function PresentationSendPage() {
 
         {createdLink ? (
           <div className="presentation-result">
-            <h2>Link pronto</h2>
+            <h2>Apresentação rastreável pronta</h2>
             <p>
               Envie este link ao lead. Quando ele abrir, você recebe aviso no
               sino e o histórico do cartão é atualizado.
