@@ -233,10 +233,10 @@ export function AgendaPage() {
         <div className="agenda-views" role="tablist" aria-label="Visualização">
           {(
             [
-              ["diario", "Diário"],
-              ["3dias", "3 dias"],
-              ["semanal", "Semanal"],
-              ["mensal", "Mensal"],
+              ["diario", "Hoje"],
+              ["3dias", "Amanhã"],
+              ["semanal", "7 dias"],
+              ["mensal", "30 dias"],
             ] as const
           ).map(([id, label]) => (
             <button
