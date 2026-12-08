@@ -235,7 +235,6 @@ export function AgendaPage() {
             [
               ["diario", "Hoje"],
               ["3dias", "Amanhã"],
-              ["semanal", "7 dias"],
               ["mensal", "30 dias"],
             ] as const
           ).map(([id, label]) => (
