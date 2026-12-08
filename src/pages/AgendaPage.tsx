@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { useAgenda, type AgendaEvent } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
@@ -67,7 +67,6 @@ function buildMonthCells(cursor: Date): Date[] {
 }
 
 export function AgendaPage() {
-  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { events, eventsOnDay, refresh } = useAgenda();
   const { unreadCount, notifications, markAllRead } = useNotifications();
@@ -89,6 +88,7 @@ export function AgendaPage() {
 
   const [view, setView] = useState<CalendarView>(initialView);
   const [cursor, setCursor] = useState(() => new Date());
+  const [dayFocus, setDayFocus] = useState<Date | null>(null);
   const [showNotes, setShowNotes] = useState(false);
   const [composer, setComposer] = useState<{ day: Date; hour: number } | null>(
     null,
@@ -102,11 +102,19 @@ export function AgendaPage() {
       viewParam === "mensal"
     ) {
       setView(viewParam);
+      setDayFocus(null);
     }
   }, [viewParam]);
 
   const today = startOfDay(new Date());
   const monthCells = useMemo(() => buildMonthCells(cursor), [cursor]);
+
+  const focusedDayGrid = useMemo(() => {
+    if (dayFocus) return startOfDay(dayFocus);
+    if (view === "diario") return today;
+    if (view === "3dias") return addDays(today, 1);
+    return null;
+  }, [dayFocus, view, today]);
 
   const focusEvent = useMemo(
     () => events.find((item) => item.id === highlightId),
@@ -254,16 +262,69 @@ export function AgendaPage() {
               key={id}
               type="button"
               role="tab"
-              aria-selected={view === id}
-              className={view === id ? "is-active" : ""}
-              onClick={() => setView(id)}
+              aria-selected={view === id && !dayFocus}
+              className={view === id && !dayFocus ? "is-active" : ""}
+              onClick={() => {
+                setDayFocus(null);
+                setView(id);
+              }}
             >
               {label}
             </button>
           ))}
         </div>
 
-        {view === "mensal" ? (
+        {focusedDayGrid ? (
+          <div className="agenda-dayview">
+            {dayFocus ? (
+              <div className="agenda-dayview__bar">
+                <button
+                  type="button"
+                  className="agenda-dayview__back"
+                  onClick={() => {
+                    setDayFocus(null);
+                    setView("mensal");
+                  }}
+                >
+                  ‹ 30 dias
+                </button>
+                <p className="agenda-dayview__label">
+                  {WEEKDAYS[focusedDayGrid.getDay()]} ·{" "}
+                  {focusedDayGrid.getDate()}{" "}
+                  {MONTHS[focusedDayGrid.getMonth()].slice(0, 3)}
+                </p>
+              </div>
+            ) : null}
+            <div className="agenda-daygrid" aria-label="Horários do dia">
+              {DAY_HOURS.map((hour) => {
+                const label = `${String(hour).padStart(2, "0")}:00`;
+                const dayEvents = eventsOnDay(focusedDayGrid);
+                const slotEvents = dayEvents.filter(
+                  (event) => new Date(event.startsAt).getHours() === hour,
+                );
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    className="agenda-daygrid__row"
+                    onClick={() =>
+                      setComposer({ day: focusedDayGrid, hour })
+                    }
+                  >
+                    <span className="agenda-daygrid__hour">{label}</span>
+                    <span className="agenda-daygrid__slot">
+                      {slotEvents.map((event) => (
+                        <span key={event.id} className="agenda-daygrid__event">
+                          {event.title}
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : view === "mensal" ? (
           <div className="agenda-month">
             <div className="agenda-weekdays">
               {WEEKDAYS.map((day) => (
@@ -280,9 +341,14 @@ export function AgendaPage() {
                     ? `${day.getDate()} ${MONTHS[day.getMonth()].slice(0, 3).toLowerCase()}`
                     : String(day.getDate());
                 return (
-                  <div
+                  <button
                     key={day.toISOString()}
+                    type="button"
                     className={`agenda-cell ${inMonth ? "" : "is-outside"} ${isToday ? "is-today" : ""}`}
+                    onClick={() => {
+                      setCursor(day);
+                      setDayFocus(startOfDay(day));
+                    }}
                   >
                     <span className={`agenda-cell__day ${isToday ? "is-today" : ""}`}>
                       {label}
@@ -293,44 +359,11 @@ export function AgendaPage() {
                         <span className="agenda-more">+{dayEvents.length - 2}</span>
                       ) : null}
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
-        ) : view === "diario" || view === "3dias" ? (
-          (() => {
-            const day =
-              view === "diario" ? today : addDays(today, 1);
-            const dayEvents = eventsOnDay(day);
-            return (
-              <div className="agenda-daygrid" aria-label="Horários do dia">
-                {DAY_HOURS.map((hour) => {
-                  const label = `${String(hour).padStart(2, "0")}:00`;
-                  const slotEvents = dayEvents.filter(
-                    (event) => new Date(event.startsAt).getHours() === hour,
-                  );
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      className="agenda-daygrid__row"
-                      onClick={() => setComposer({ day, hour })}
-                    >
-                      <span className="agenda-daygrid__hour">{label}</span>
-                      <span className="agenda-daygrid__slot">
-                        {slotEvents.map((event) => (
-                          <span key={event.id} className="agenda-daygrid__event">
-                            {event.title}
-                          </span>
-                        ))}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            );
-          })()
         ) : (
           <div className="agenda-list">
             {Array.from({ length: 7 }, (_, index) => {
@@ -360,12 +393,20 @@ export function AgendaPage() {
           hour={composer.hour}
           leadId={composerLeadId}
           onClose={() => setComposer(null)}
-          onSaved={async (result) => {
+          onSaved={async () => {
+            const savedDay = startOfDay(composer.day);
             setComposer(null);
             await refresh();
-            const targetLeadId = result.leadId ?? composerLeadId;
-            if (targetLeadId) {
-              navigate(`/inicio/lead/${targetLeadId}`);
+            setCursor(savedDay);
+            if (sameDay(savedDay, today)) {
+              setDayFocus(null);
+              setView("diario");
+            } else if (sameDay(savedDay, addDays(today, 1))) {
+              setDayFocus(null);
+              setView("3dias");
+            } else {
+              setDayFocus(savedDay);
+              setView("mensal");
             }
           }}
         />

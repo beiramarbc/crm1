@@ -2721,12 +2721,54 @@ html.keyboard-open .new-property--new-lead {
   gap: 0.2rem;
 }
 
+.agenda-dayview {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.agenda-dayview__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.agenda-dayview__back {
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8edf5;
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.agenda-dayview__label {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #e8edf5;
+}
+
 .agenda-cell {
+  display: block;
+  width: 100%;
   min-height: 4.6rem;
+  margin: 0;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 0.45rem;
   padding: 0.25rem;
   background: rgba(255, 255, 255, 0.02);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+
+.agenda-cell:active {
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .agenda-cell.is-outside {
