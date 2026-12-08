@@ -1302,20 +1302,27 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-notes {
+  --tarefas-line: 0.92rem;
+  --tarefas-gap: 0.12rem;
+  --tarefas-visible: 2;
   margin: 0 1rem 0.45rem;
-  padding: 0.4rem 0.7rem 0.4rem;
+  padding: 0.35rem 0.7rem;
   border-radius: 0.75rem;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  max-height: 3.55rem;
   overflow: hidden;
 }
 
 .imoveis-notes--compact {
-  max-height: 3.55rem;
+  /* título + exatamente N linhas inteiras */
+  max-height: calc(
+    0.35rem + 0.35rem + 0.9rem + 0.15rem +
+      (var(--tarefas-visible) * var(--tarefas-line)) +
+      ((var(--tarefas-visible) - 1) * var(--tarefas-gap))
+  );
 }
 
 .imoveis-notes h2 {
@@ -1334,13 +1341,21 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-notes__scroll {
-  flex: 1;
-  min-height: 0;
+  flex: none;
+  height: calc(
+    (var(--tarefas-visible) * var(--tarefas-line)) +
+      ((var(--tarefas-visible) - 1) * var(--tarefas-gap))
+  );
+  max-height: calc(
+    (var(--tarefas-visible) * var(--tarefas-line)) +
+      ((var(--tarefas-visible) - 1) * var(--tarefas-gap))
+  );
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
+  scroll-snap-type: y mandatory;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
   padding-right: 0.15rem;
@@ -1361,13 +1376,17 @@ html.keyboard-open .new-property--new-lead {
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 0.12rem;
+  gap: var(--tarefas-gap);
 }
 
 .imoveis-notes li {
   min-width: 0;
+  height: var(--tarefas-line);
   font-size: 0.72rem;
-  line-height: 1.25;
+  line-height: var(--tarefas-line);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow: hidden;
 }
 
 .imoveis-notes li span {
@@ -1379,6 +1398,8 @@ html.keyboard-open .new-property--new-lead {
   text-decoration: none;
   color: rgba(244, 251, 253, 0.92);
   min-width: 0;
+  height: var(--tarefas-line);
+  line-height: var(--tarefas-line);
 }
 
 .imoveis-notes__item--row {
