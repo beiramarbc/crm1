@@ -2654,10 +2654,10 @@ html.keyboard-open .new-property--new-lead {
 .leads-shell .leads-main__chips-row {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  flex-wrap: nowrap;
+  gap: 0.28rem;
   margin-bottom: 0.45rem;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow: visible;
 }
 
 .period-filter {
@@ -2699,8 +2699,16 @@ html.keyboard-open .new-property--new-lead {
 
 .leads-shell .leads-main__chips-row .crm-chips {
   margin-bottom: 0;
-  padding: 0.15rem 0;
+  padding: 0;
   overflow: visible;
+  gap: 0.28rem;
+  flex-shrink: 0;
+}
+
+.leads-shell .leads-main__chips-row .crm-chip,
+.leads-shell .leads-main__chips-row .crm-chip--muted {
+  padding: 0.36rem 0.52rem;
+  font-size: 0.66rem;
 }
 
 .leads-shell .leads-main__new {
@@ -2712,17 +2720,11 @@ html.keyboard-open .new-property--new-lead {
   color: #06171c;
   text-decoration: none;
   border-radius: 999px;
-  padding: 0.45rem 0.8rem;
-  font-size: 0.78rem;
+  padding: 0.36rem 0.55rem;
+  font-size: 0.66rem;
   font-weight: 700;
   white-space: nowrap;
-}
-
-.leads-shell .leads-main__list-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin: -0.15rem 0 0.45rem;
+  line-height: 1;
 }
 
 .leads-shell .leads-main__list {
@@ -2735,10 +2737,10 @@ html.keyboard-open .new-property--new-lead {
   border: 1px solid rgba(255, 255, 255, 0.22);
   text-decoration: none;
   border-radius: 999px;
-  padding: 0.42rem 0.95rem;
-  font-size: 0.72rem;
+  padding: 0.36rem 0.5rem;
+  font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   line-height: 1;
   text-align: center;
   white-space: nowrap;

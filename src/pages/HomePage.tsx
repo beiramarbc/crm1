@@ -110,8 +110,6 @@ export function HomePage() {
             <Link to="/inicio/novo" className="leads-main__new">
               Novo cliente
             </Link>
-          </div>
-          <div className="leads-main__list-row">
             <Link to="/inicio/lista" className="leads-main__list">
               LISTA CLIENTES
             </Link>
