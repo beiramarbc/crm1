@@ -5,8 +5,16 @@ import { telUrl, whatsappUrl } from "../../data/kanban";
 
 type LeadCardProps = {
   lead: Lead;
+  boardPeriod?: string;
   onMove: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
+
+function boardReturnPath(columnId: ColumnId, period?: string): string {
+  const params = new URLSearchParams();
+  params.set("coluna", columnId);
+  if (period) params.set("periodo", period);
+  return `/inicio?${params.toString()}`;
+}
 
 const LONG_PRESS_MS = 280;
 const MOVE_CANCEL_PX = 8;
@@ -52,8 +60,16 @@ function blockBoardTouchScroll(event: TouchEvent) {
   }
 }
 
-export function LeadCard({ lead, onMove }: LeadCardProps) {
+export function LeadCard({ lead, boardPeriod, onMove }: LeadCardProps) {
   const navigate = useNavigate();
+
+  function openHistory() {
+    navigate(`/inicio/lead/${lead.id}`, {
+      state: {
+        returnTo: boardReturnPath(lead.columnId, boardPeriod),
+      },
+    });
+  }
   const articleRef = useRef<HTMLElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const placeholderRef = useRef<HTMLDivElement | null>(null);
@@ -279,7 +295,7 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
     endDrag(event.clientX, event.clientY);
     // Um toque no corpo do card abre o histórico; arraste / deslize não.
     if (wasDragging || movedTooFar) return;
-    navigate(`/inicio/lead/${lead.id}`);
+    openHistory();
   }
 
   function onMainPointerCancel(event: ReactPointerEvent<HTMLElement>) {
@@ -306,7 +322,7 @@ export function LeadCard({ lead, onMove }: LeadCardProps) {
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
-            navigate(`/inicio/lead/${lead.id}`);
+            openHistory();
           }
         }}
       >

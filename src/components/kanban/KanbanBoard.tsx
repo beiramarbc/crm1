@@ -110,8 +110,9 @@ export function KanbanBoard() {
       `[data-column-id="${focusColumn}"]`,
     );
     if (!target) return;
+    // Sem smooth: ao voltar do histórico a coluna do cliente já aparece.
     target.scrollIntoView({
-      behavior: "smooth",
+      behavior: "auto",
       inline: "start",
       block: "nearest",
     });
@@ -152,6 +153,7 @@ export function KanbanBoard() {
             column={column}
             leads={visibleLeadsByColumn.get(column.id) ?? []}
             impulsoCount={impulsoCountByColumn.get(column.id) ?? 0}
+            boardPeriod={period}
             onMoveLead={onMoveLead}
           />
         ))}

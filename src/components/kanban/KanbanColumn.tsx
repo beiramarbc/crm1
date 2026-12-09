@@ -10,6 +10,7 @@ type KanbanColumnProps = {
   column: Column;
   leads: Lead[];
   impulsoCount: number;
+  boardPeriod?: string;
   onMoveLead: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
 
@@ -17,6 +18,7 @@ export function KanbanColumn({
   column,
   leads,
   impulsoCount,
+  boardPeriod,
   onMoveLead,
 }: KanbanColumnProps) {
   const count = leads.length;
@@ -46,7 +48,12 @@ export function KanbanColumn({
           <p className="kanban-column__empty">Nenhum contato nesta etapa.</p>
         ) : (
           leads.map((lead) => (
-            <LeadCard key={lead.id} lead={lead} onMove={onMoveLead} />
+            <LeadCard
+              key={lead.id}
+              lead={lead}
+              boardPeriod={boardPeriod}
+              onMove={onMoveLead}
+            />
           ))
         )}
       </div>

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router-dom";
 import { useAgenda } from "../agenda/AgendaContext";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -7,6 +13,8 @@ import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { ImpulsoComposer } from "../components/ImpulsoComposer";
 import { PrimaryButton } from "../components/PrimaryButton";
 import {
+  KANBAN_COLUMNS,
+  type ColumnId,
   type LeadHistoryEntry,
   type LeadTemperature,
   telUrl,
@@ -94,6 +102,28 @@ function tabLabel(tabId: string): string {
   return PROPERTY_TAB_DEFS.find((tab) => tab.id === tabId)?.title ?? tabId;
 }
 
+const COLUMN_IDS = new Set<string>(KANBAN_COLUMNS.map((column) => column.id));
+
+function boardPathForColumn(columnId: ColumnId, period?: string): string {
+  const params = new URLSearchParams();
+  params.set("coluna", columnId);
+  if (period) params.set("periodo", period);
+  return `/inicio?${params.toString()}`;
+}
+
+function resolveBoardReturn(
+  leadColumnId: ColumnId,
+  state: unknown,
+): string {
+  if (state && typeof state === "object" && "returnTo" in state) {
+    const returnTo = (state as { returnTo?: unknown }).returnTo;
+    if (typeof returnTo === "string" && returnTo.startsWith("/inicio")) {
+      return returnTo;
+    }
+  }
+  return boardPathForColumn(leadColumnId);
+}
+
 function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
   const chronological = [...history].sort(
     (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
@@ -157,6 +187,7 @@ function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
 export function LeadHistoryPage() {
   const { leadId = "" } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, loading: authLoading } = useAuth();
   const {
     getLead,
@@ -168,6 +199,12 @@ export function LeadHistoryPage() {
   const { refresh: refreshAgenda } = useAgenda();
   const id = Number(leadId);
   const lead = Number.isFinite(id) ? getLead(id) : undefined;
+  const boardReturn = lead
+    ? resolveBoardReturn(
+        COLUMN_IDS.has(lead.columnId) ? lead.columnId : "novos-leads",
+        location.state,
+      )
+    : "/inicio";
   const [profile, setProfile] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -316,7 +353,7 @@ export function LeadHistoryPage() {
     try {
       await deleteClient(lead.id);
       void refreshAgenda().catch(() => undefined);
-      navigate("/inicio", { replace: true });
+      navigate(boardReturn, { replace: true });
     } catch (err) {
       setConfirmDelete(false);
       setError(
@@ -331,7 +368,7 @@ export function LeadHistoryPage() {
   return (
     <div className="imoveis-shell imoveis-shell--form">
       <header className="imoveis-header">
-        <Link to="/inicio" className="imoveis-back" aria-label="Voltar">
+        <Link to={boardReturn} className="imoveis-back" aria-label="Voltar">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path
               d="M15.5 5.5 9 12l6.5 6.5"
@@ -605,7 +642,7 @@ export function LeadHistoryPage() {
         </section>
       </main>
 
-      <BrokerBottomNav active="leads" />
+      <BrokerBottomNav active="leads" leadsTo={boardReturn} />
 
       {editingImpulso ? (
         <ImpulsoComposer

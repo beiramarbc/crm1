@@ -2,16 +2,18 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 type BrokerBottomNavProps =
-  | { active: "imoveis" | "leads"; mode?: "home" }
+  | { active: "imoveis" | "leads"; mode?: "home"; leadsTo?: string }
   | {
       active: "imoveis" | "apresentacao" | "leads";
       mode: "property";
       propertyId: string;
+      leadsTo?: string;
     };
 
 export function BrokerBottomNav(props: BrokerBottomNavProps) {
   const mode = props.mode ?? "home";
   const active = props.active;
+  const leadsTo = props.leadsTo ?? "/inicio";
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -127,7 +129,7 @@ export function BrokerBottomNav(props: BrokerBottomNavProps) {
       )}
 
       <Link
-        to="/inicio"
+        to={leadsTo}
         className={`broker-nav__item ${active === "leads" ? "is-active" : ""}`}
         aria-current={active === "leads" ? "page" : undefined}
       >
