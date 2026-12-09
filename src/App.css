@@ -1916,9 +1916,29 @@ html.keyboard-open .new-property {
 
 .lead-history__phone {
   margin: 0.2rem 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 0.85rem;
+  font-weight: 500;
   color: #667085;
   text-decoration: none;
+  -webkit-touch-callout: default;
+  touch-action: manipulation;
+}
+
+a.lead-history__phone:active {
+  color: #344054;
+}
+
+.lead-history__phone--empty {
+  opacity: 0.72;
+}
+
+.lead-history__phone-icon {
+  color: #e11d48;
+  display: inline-flex;
+  flex-shrink: 0;
 }
 
 .lead-history__actions {
