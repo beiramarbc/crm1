@@ -16,7 +16,6 @@ import {
   KANBAN_COLUMNS,
   type ColumnId,
   type LeadHistoryEntry,
-  type LeadTemperature,
   telUrl,
   whatsappUrl,
 } from "../data/kanban";
@@ -40,12 +39,6 @@ function reloadImpulsos(
     .then((rows) => setImpulsos(rows))
     .catch(() => setImpulsos([]));
 }
-
-const TEMPERATURE_OPTIONS: { id: LeadTemperature; label: string }[] = [
-  { id: "quente", label: "Quente" },
-  { id: "morno", label: "Morno" },
-  { id: "frio", label: "Frio" },
-];
 
 type AccessSession = {
   id: string;
@@ -126,13 +119,22 @@ function resolveBoardReturn(
   leadColumnId: ColumnId,
   state: unknown,
 ): string {
+  let period: string | undefined;
   if (state && typeof state === "object" && "returnTo" in state) {
     const returnTo = (state as { returnTo?: unknown }).returnTo;
     if (typeof returnTo === "string" && returnTo.startsWith("/inicio")) {
-      return returnTo;
+      try {
+        period =
+          new URL(returnTo, "https://local.invalid").searchParams.get(
+            "periodo",
+          ) ?? undefined;
+      } catch {
+        period = undefined;
+      }
     }
   }
-  return boardPathForColumn(leadColumnId);
+  // Sempre a coluna atual do cliente (etapa escolhida no histórico).
+  return boardPathForColumn(leadColumnId, period);
 }
 
 function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
@@ -203,7 +205,7 @@ export function LeadHistoryPage() {
   const {
     getLead,
     updateNote,
-    updateTemperature,
+    moveLead,
     deleteClient,
     loading: leadsLoading,
   } = useLeads();
@@ -220,7 +222,7 @@ export function LeadHistoryPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
-  const [tempSaving, setTempSaving] = useState(false);
+  const [stageSaving, setStageSaving] = useState(false);
   const [impulsos, setImpulsos] = useState<LeadImpulso[]>([]);
   const [impulsosLoading, setImpulsosLoading] = useState(false);
   const [sendingImpulsoId, setSendingImpulsoId] = useState<string | null>(null);
@@ -340,20 +342,20 @@ export function LeadHistoryPage() {
     }
   }
 
-  async function handleTemperature(next: LeadTemperature) {
-    if (!lead || tempSaving || lead.temperature === next) return;
-    setTempSaving(true);
+  async function handleStage(next: ColumnId) {
+    if (!lead || stageSaving || lead.columnId === next) return;
+    setStageSaving(true);
     setError("");
     try {
-      await updateTemperature(lead.id, next);
+      await moveLead(lead.id, next);
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Não foi possível salvar a etiqueta.",
+          : "Não foi possível mudar a etapa.",
       );
     } finally {
-      setTempSaving(false);
+      setStageSaving(false);
     }
   }
 
@@ -438,24 +440,34 @@ export function LeadHistoryPage() {
           <form className="lead-history__profile" onSubmit={handleSaveProfile}>
             <div className="lead-history__profile-head">
               <div
-                className="lead-history__temps"
+                className="lead-history__stages"
                 role="group"
-                aria-label="Etiqueta do cliente"
+                aria-label="Etapa do cliente no CRM"
               >
-                {TEMPERATURE_OPTIONS.map((option) => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    className={`lead-history__temp lead-history__temp--${option.id}${
-                      lead.temperature === option.id ? " is-active" : ""
-                    }`}
-                    aria-pressed={lead.temperature === option.id}
-                    disabled={tempSaving}
-                    onClick={() => void handleTemperature(option.id)}
-                  >
-                    {option.label}
-                  </button>
-                ))}
+                {KANBAN_COLUMNS.map((column) => {
+                  const active = lead.columnId === column.id;
+                  return (
+                    <button
+                      key={column.id}
+                      type="button"
+                      className={`lead-history__stage${active ? " is-active" : ""}`}
+                      aria-pressed={active}
+                      disabled={stageSaving}
+                      style={
+                        active
+                          ? {
+                              borderColor: column.color,
+                              background: `${column.color}22`,
+                              color: column.color,
+                            }
+                          : undefined
+                      }
+                      onClick={() => void handleStage(column.id)}
+                    >
+                      {column.title}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <div className="lead-history__profile-editor">

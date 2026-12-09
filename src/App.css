@@ -2011,47 +2011,35 @@ a.lead-history__phone:active {
   flex-shrink: 0;
 }
 
-.lead-history__temps {
-  display: inline-flex;
+.lead-history__stages {
+  display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.3rem;
   flex-wrap: wrap;
+  width: 100%;
 }
 
-.lead-history__temp {
+.lead-history__stage {
   border: 1px solid #d0d5dd;
   background: #fff;
   color: #475467;
   border-radius: 999px;
   padding: 0.28rem 0.55rem;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
 }
 
-.lead-history__temp:disabled {
+.lead-history__stage:disabled {
   opacity: 0.7;
   cursor: default;
 }
 
-.lead-history__temp--quente.is-active {
-  border-color: #f04438;
-  background: #fef3f2;
-  color: #b42318;
-}
-
-.lead-history__temp--morno.is-active {
-  border-color: #f79009;
-  background: #fffaeb;
-  color: #b54708;
-}
-
-.lead-history__temp--frio.is-active {
-  border-color: #2e90fa;
-  background: #eff8ff;
-  color: #175cd3;
+.lead-history__stage.is-active {
+  font-weight: 800;
 }
 
 .lead-history__profile-editor {
