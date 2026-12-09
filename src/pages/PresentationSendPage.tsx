@@ -1,6 +1,7 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAgenda } from "../agenda/AgendaContext";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -62,7 +63,7 @@ export function PresentationSendPage() {
   const { user } = useAuth();
   const { getProperty } = useProperties();
   const { leads, addClient, appendHistory } = useLeads();
-  const { scheduleNextContact } = useAgenda();
+  const { refresh: refreshAgenda } = useAgenda();
   const { createSession, sessions, getVisits } = usePresentations();
   const navigate = useNavigate();
   const property = getProperty(propertyId);
@@ -75,8 +76,11 @@ export function PresentationSendPage() {
   const [columnId, setColumnId] = useState<ColumnId>("novos-leads");
   const [error, setError] = useState("");
   const [createdLink, setCreatedLink] = useState("");
+  const [createdLeadId, setCreatedLeadId] = useState<number | null>(null);
   const [createdLeadPhone, setCreatedLeadPhone] = useState("");
   const [createdLeadName, setCreatedLeadName] = useState("");
+  const [finishing, setFinishing] = useState(false);
+  const finishingRef = useRef(false);
 
   const sortedLeads = useMemo(
     () => [...leads].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
@@ -119,7 +123,6 @@ export function PresentationSendPage() {
         mode === "pick" && selectedLeadId !== ""
           ? leads.find((item) => item.id === selectedLeadId)
           : undefined;
-      let createdNewLead = false;
 
       if (mode === "new") {
         if (!name.trim() || !phone.trim() || !campaign.trim()) {
@@ -127,7 +130,6 @@ export function PresentationSendPage() {
           return;
         }
         lead = await addClient({ name, phone, campaign, columnId });
-        createdNewLead = true;
       }
 
       if (!lead) {
@@ -159,25 +161,50 @@ export function PresentationSendPage() {
       });
 
       const url = `${window.location.origin}/p/${session.token}`;
-      void navigator.clipboard?.writeText(url).catch(() => undefined);
-
-      if (createdNewLead) {
-        void scheduleNextContact({
-          leadId: lead.id,
-          name: lead.name,
-          phone: lead.phone,
-          campaign: lead.source,
-        }).catch(() => undefined);
-      }
-
+      setCreatedLeadId(lead.id);
       setCreatedLeadPhone(lead.phone.trim());
       setCreatedLeadName(lead.name.trim());
       setCreatedLink(url);
+      finishingRef.current = false;
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "Não foi possível criar a apresentação.",
+      );
+    }
+  }
+
+  async function finishSharing(options?: { openWhatsApp?: boolean }) {
+    if (!createdLeadId || !createdLink || !property) return;
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+    setFinishing(true);
+    setError("");
+    try {
+      await api.createImpulso({
+        leadId: createdLeadId,
+        startsAt: new Date().toISOString(),
+        message: `Apresentação compartilhada: ${property.name}`,
+        presentationLink: createdLink,
+      });
+      void refreshAgenda().catch(() => undefined);
+
+      if (options?.openWhatsApp && createdLeadPhone) {
+        const wa = `${whatsappUrl(createdLeadPhone)}?text=${encodeURIComponent(
+          `Olá${createdLeadName ? ` ${createdLeadName}` : ""}! Segue a apresentação: ${createdLink}`,
+        )}`;
+        window.open(wa, "_blank", "noopener,noreferrer");
+      }
+
+      navigate(`/inicio/lead/${createdLeadId}`, { replace: true });
+    } catch (err) {
+      finishingRef.current = false;
+      setFinishing(false);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível registrar o impulso da apresentação.",
       );
     }
   }
@@ -220,34 +247,34 @@ export function PresentationSendPage() {
               sino e o histórico do cartão é atualizado.
             </p>
             <code className="presentation-result__link">{createdLink}</code>
+            {error ? (
+              <p className="auth-error" role="alert">
+                {error}
+              </p>
+            ) : null}
             <div className="presentation-result__actions">
               <PrimaryButton
                 type="button"
-                onClick={() => void navigator.clipboard?.writeText(createdLink)}
+                disabled={finishing}
+                onClick={() => {
+                  void navigator.clipboard?.writeText(createdLink).catch(
+                    () => undefined,
+                  );
+                  void finishSharing();
+                }}
               >
-                Copiar link
+                {finishing ? "Abrindo histórico…" : "Copiar link"}
               </PrimaryButton>
-              <a
+              <button
+                type="button"
                 className="presentation-result__open"
-                href={
-                  createdLeadPhone
-                    ? `${whatsappUrl(createdLeadPhone)}?text=${encodeURIComponent(
-                        `Olá${createdLeadName ? ` ${createdLeadName}` : ""}! Segue a apresentação: ${createdLink}`,
-                      )}`
-                    : createdLink
-                }
-                target="_blank"
-                rel="noreferrer"
+                disabled={finishing}
+                onClick={() => {
+                  void finishSharing({ openWhatsApp: true });
+                }}
               >
                 <HistoryWhatsAppIcon />
                 Enviar para o cliente
-              </a>
-              <button
-                type="button"
-                className="presentation-result__back"
-                onClick={() => navigate(`/imoveis/${property.id}`)}
-              >
-                Voltar à ficha
               </button>
             </div>
           </div>
