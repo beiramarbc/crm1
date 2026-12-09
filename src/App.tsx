@@ -17,43 +17,49 @@ import { PropertiesHomePage } from "./pages/PropertiesHomePage";
 import { PropertyDetailPage } from "./pages/PropertyDetailPage";
 import { SignupPage } from "./pages/SignupPage";
 import { PropertiesProvider } from "./properties/PropertiesContext";
+import { ThemeProvider } from "./theme/ThemeContext";
 import "./App.css";
 
 export default function App() {
   return (
-    <AuthProvider>
-      <NotificationsProvider>
-        <LeadsProvider>
-          <AgendaProvider>
-            <PropertiesProvider>
-              <PresentationsProvider>
-                <Routes>
-                  <Route path="/" element={<Navigate to="/login" replace />} />
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/cadastro" element={<SignupPage />} />
-                  <Route path="/imoveis" element={<PropertiesHomePage />} />
-                  <Route path="/imoveis/novo" element={<NewPropertyPage />} />
-                  <Route
-                    path="/imoveis/:propertyId"
-                    element={<PropertyDetailPage />}
-                  />
-                  <Route
-                    path="/imoveis/:propertyId/apresentacao"
-                    element={<PresentationSendPage />}
-                  />
-                  <Route path="/inicio" element={<HomePage />} />
-                  <Route path="/inicio/novo" element={<NewClientPage />} />
-                  <Route path="/inicio/lista" element={<ClientsListPage />} />
-                  <Route path="/inicio/lead/:leadId" element={<LeadHistoryPage />} />
-                  <Route path="/agenda" element={<AgendaPage />} />
-                  <Route path="/p/:token" element={<ClientPresentationPage />} />
-                  <Route path="*" element={<Navigate to="/login" replace />} />
-                </Routes>
-              </PresentationsProvider>
-            </PropertiesProvider>
-          </AgendaProvider>
-        </LeadsProvider>
-      </NotificationsProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <NotificationsProvider>
+          <LeadsProvider>
+            <AgendaProvider>
+              <PropertiesProvider>
+                <PresentationsProvider>
+                  <Routes>
+                    <Route path="/" element={<Navigate to="/login" replace />} />
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/cadastro" element={<SignupPage />} />
+                    <Route path="/imoveis" element={<PropertiesHomePage />} />
+                    <Route path="/imoveis/novo" element={<NewPropertyPage />} />
+                    <Route
+                      path="/imoveis/:propertyId"
+                      element={<PropertyDetailPage />}
+                    />
+                    <Route
+                      path="/imoveis/:propertyId/apresentacao"
+                      element={<PresentationSendPage />}
+                    />
+                    <Route path="/inicio" element={<HomePage />} />
+                    <Route path="/inicio/novo" element={<NewClientPage />} />
+                    <Route path="/inicio/lista" element={<ClientsListPage />} />
+                    <Route
+                      path="/inicio/lead/:leadId"
+                      element={<LeadHistoryPage />}
+                    />
+                    <Route path="/agenda" element={<AgendaPage />} />
+                    <Route path="/p/:token" element={<ClientPresentationPage />} />
+                    <Route path="*" element={<Navigate to="/login" replace />} />
+                  </Routes>
+                </PresentationsProvider>
+              </PropertiesProvider>
+            </AgendaProvider>
+          </LeadsProvider>
+        </NotificationsProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

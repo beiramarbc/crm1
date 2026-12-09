@@ -3562,3 +3562,199 @@ html.keyboard-open .new-property {
   font-size: 0.8rem;
   font-weight: 600;
 }
+
+/* ——— Tema claro (data-theme=light) ——— */
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background: #e8eef2;
+  color: #0b1c22;
+}
+
+html[data-theme="light"] .imoveis-shell,
+html[data-theme="light"] .imoveis-shell--form {
+  color: #0b1c22;
+  background:
+    radial-gradient(circle at top right, rgba(56, 178, 172, 0.14), transparent 35%),
+    linear-gradient(180deg, #eef5f7 0%, #e2ebef 48%, #d9e4e9 100%);
+}
+
+html[data-theme="light"] .imoveis-back,
+html[data-theme="light"] .imoveis-icon-btn {
+  color: #0b2f36;
+  background: rgba(11, 47, 54, 0.08);
+}
+
+html[data-theme="light"] .imoveis-icon-btn.is-notify-on {
+  background: rgba(15, 118, 110, 0.18);
+  color: #0f766e;
+  box-shadow: inset 0 0 0 1px rgba(15, 118, 110, 0.28);
+}
+
+html[data-theme="light"] .imoveis-section__title {
+  color: #0b2f36;
+  border-color: rgba(11, 47, 54, 0.18);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+html[data-theme="light"] .imoveis-tile__name {
+  color: rgba(11, 28, 34, 0.9);
+}
+
+html[data-theme="light"] .imoveis-tile__photo--novo {
+  color: #0b2f36;
+  background: linear-gradient(160deg, #d7ebee, #c5dce2 70%);
+  border-color: rgba(11, 47, 54, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+html[data-theme="light"] .imoveis-notes,
+html[data-theme="light"] .agenda-banner {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(11, 47, 54, 0.1);
+  color: #0b1c22;
+  box-shadow: 0 8px 24px rgba(11, 47, 54, 0.06);
+}
+
+html[data-theme="light"] .imoveis-notes h2,
+html[data-theme="light"] .imoveis-notes__client,
+html[data-theme="light"] .imoveis-notes li span {
+  color: #0b1c22 !important;
+}
+
+html[data-theme="light"] .imoveis-notes p,
+html[data-theme="light"] .imoveis-notes__task,
+html[data-theme="light"] .imoveis-notes li {
+  color: rgba(11, 28, 34, 0.62) !important;
+}
+
+html[data-theme="light"] .new-property__zone {
+  color: rgba(11, 28, 34, 0.65);
+}
+
+html[data-theme="light"] .broker-nav {
+  background: #f4f8fa;
+  border-top-color: rgba(11, 47, 54, 0.1);
+  color: #35545c;
+}
+
+html[data-theme="light"] .broker-nav__item,
+html[data-theme="light"] .broker-nav__center,
+html[data-theme="light"] .broker-nav__logo {
+  color: rgba(11, 47, 54, 0.62);
+}
+
+html[data-theme="light"] .broker-nav__item.is-active,
+html[data-theme="light"] .broker-nav__center.is-active {
+  color: #0b2f36;
+}
+
+html[data-theme="light"] .broker-nav__logo {
+  color: #0b2f36;
+}
+
+html[data-theme="light"] .crm-chip {
+  background: rgba(11, 47, 54, 0.06);
+  color: #0b2f36;
+  border-color: rgba(11, 47, 54, 0.12);
+}
+
+html[data-theme="light"] .crm-chip.is-active {
+  background: #0b2f36;
+  color: #fff;
+  border-color: #0b2f36;
+}
+
+html[data-theme="light"] .crm-chip--muted {
+  background: rgba(11, 47, 54, 0.03);
+  color: rgba(11, 47, 54, 0.4);
+}
+
+html[data-theme="light"] .leads-shell .leads-main__heading,
+html[data-theme="light"] .leads-shell .leads-main__hint,
+html[data-theme="light"] .leads-shell .broker-scope__label {
+  color: #0b1c22;
+}
+
+html[data-theme="light"] .leads-shell .leads-main__hint {
+  color: rgba(11, 28, 34, 0.62);
+}
+
+html[data-theme="light"] .leads-shell .broker-scope__select {
+  background: #fff;
+  color: #0b1c22;
+  border-color: rgba(11, 47, 54, 0.15);
+}
+
+html[data-theme="light"] .leads-shell .leads-main__new {
+  background: #0b2f36;
+  color: #fff;
+}
+
+html[data-theme="light"] .leads-shell .leads-main__list,
+html[data-theme="light"] .leads-shell .kanban-column {
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(11, 47, 54, 0.1);
+}
+
+html[data-theme="light"] .leads-shell .kanban-column__title,
+html[data-theme="light"] .leads-shell .kanban-column__count {
+  color: #0b1c22;
+}
+
+html[data-theme="light"] .leads-shell .kanban-column__subtitle,
+html[data-theme="light"] .leads-shell .kanban-column__empty {
+  color: rgba(11, 28, 34, 0.55);
+}
+
+html[data-theme="light"] .agenda-shell {
+  color: #0b1c22;
+  background: linear-gradient(180deg, #eef3f8 0%, #e2e9f0 100%);
+}
+
+html[data-theme="light"] .agenda-header__edition,
+html[data-theme="light"] .agenda-list__empty {
+  color: rgba(11, 28, 34, 0.55);
+}
+
+html[data-theme="light"] .agenda-monthbar,
+html[data-theme="light"] .agenda-views button,
+html[data-theme="light"] .agenda-cell,
+html[data-theme="light"] .agenda-dayview__back {
+  background: rgba(255, 255, 255, 0.8);
+  color: #0b1c22;
+  border-color: rgba(11, 47, 54, 0.12);
+}
+
+html[data-theme="light"] .agenda-views button.is-active {
+  background: #0b2f36;
+  color: #fff;
+}
+
+html[data-theme="light"] .agenda-weekdays,
+html[data-theme="light"] .agenda-daygrid__hour {
+  color: rgba(11, 28, 34, 0.55);
+}
+
+html[data-theme="light"] .agenda-cell.is-outside {
+  opacity: 0.45;
+}
+
+html[data-theme="light"] .agenda-daygrid__row {
+  border-bottom-color: rgba(11, 47, 54, 0.1);
+}
+
+html[data-theme="light"] .agenda-daygrid__hour {
+  border-right-color: rgba(11, 47, 54, 0.12);
+}
+
+html[data-theme="light"] .ficha-shell:not(.ficha-shell--client):not(.ficha-shell--public) {
+  background: #eef5f7;
+  color: #0b1c22;
+}
+
+html[data-theme="light"] .crm-shell--form {
+  background: #eef1f5;
+}

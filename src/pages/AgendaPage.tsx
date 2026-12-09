@@ -6,6 +6,7 @@ import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
 import { CrmNavChips } from "../components/CrmNavChips";
 import { ImpulsoComposer } from "../components/ImpulsoComposer";
+import { ThemeToggleButton } from "../components/ThemeToggleButton";
 import { useNotifications } from "../crm/NotificationsContext";
 
 type CalendarView = "diario" | "3dias" | "semanal" | "mensal";
@@ -202,11 +203,7 @@ export function AgendaPage() {
             <button type="button" className="imoveis-icon-btn" aria-label="Novo">
               +
             </button>
-            <button type="button" className="imoveis-icon-btn" aria-label="Tema">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                <circle cx="12" cy="12" r="4" fill="currentColor" />
-              </svg>
-            </button>
+            <ThemeToggleButton />
           </div>
         </div>
 

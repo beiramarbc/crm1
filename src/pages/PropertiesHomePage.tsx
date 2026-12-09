@@ -3,6 +3,7 @@ import { useAgenda } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
 import { AvisosPanel } from "../components/AvisosPanel";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { ThemeToggleButton } from "../components/ThemeToggleButton";
 import { useNotifications } from "../crm/NotificationsContext";
 import type { Property } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
@@ -58,17 +59,7 @@ export function PropertiesHomePage() {
       <header className="imoveis-header">
         <h1 className="imoveis-header__greeting">Olá, {firstName}</h1>
         <div className="imoveis-header__actions">
-          <button type="button" className="imoveis-icon-btn" aria-label="Tema">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" fill="currentColor" />
-              <path
-                d="M12 2v2.2M12 19.8V22M4.2 12H2M22 12h-2.2M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
+          <ThemeToggleButton />
           <button
             type="button"
             className={`imoveis-icon-btn${pushEnabled ? " is-notify-on" : ""}`}
