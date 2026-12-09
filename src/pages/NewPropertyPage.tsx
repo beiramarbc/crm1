@@ -182,6 +182,15 @@ export function NewPropertyPage() {
                         [tab.id]: e.target.value,
                       }))
                     }
+                    onFocus={(e) => {
+                      const el = e.currentTarget;
+                      window.requestAnimationFrame(() => {
+                        el.scrollIntoView({
+                          block: "center",
+                          behavior: "smooth",
+                        });
+                      });
+                    }}
                   />
                 </label>
               </fieldset>

@@ -1013,6 +1013,7 @@ html.keyboard-open .new-property--new-lead {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding-bottom: 0.35rem;
+  scroll-padding-bottom: 0;
 }
 
 .imoveis-shell--form {
@@ -1735,7 +1736,20 @@ html.keyboard-open .new-property--new-lead {
 .new-property {
   width: min(100%, 28rem);
   margin: 0 auto;
-  padding: 0 1rem 1.5rem;
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  /* Folga extra: último bloco (Condição de pagamento) e Salvar ficam acima da barra */
+  padding: 0 1rem calc(2.25rem + 1.25rem);
+  scroll-padding-bottom: 6.5rem;
+}
+
+html.keyboard-open .new-property {
+  /* Com teclado aberto a barra some por trás; ainda precisa de folga para o campo focado */
+  padding-bottom: 10rem;
+  scroll-padding-bottom: 10rem;
 }
 
 .new-property--new-lead {
@@ -1744,7 +1758,10 @@ html.keyboard-open .new-property--new-lead {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 0.65rem;
+  scroll-padding-bottom: 0;
 }
 
 .new-property--new-lead .new-property__zone {
