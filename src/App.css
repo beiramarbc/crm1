@@ -3693,7 +3693,24 @@ html[data-theme="light"] .leads-shell .leads-main__new {
   color: #fff;
 }
 
-html[data-theme="light"] .leads-shell .leads-main__list,
+html[data-theme="light"] .leads-shell .leads-main__list {
+  background: #fff;
+  border-color: rgba(11, 47, 54, 0.14);
+  color: #667085;
+}
+
+html[data-theme="light"] .period-filter__btn {
+  background: rgba(11, 47, 54, 0.06);
+  border-color: rgba(11, 47, 54, 0.12);
+  color: #667085;
+}
+
+html[data-theme="light"] .period-filter__btn.is-selected {
+  background: #fff;
+  border-color: #fff;
+  color: #0b1220;
+}
+
 html[data-theme="light"] .leads-shell .kanban-column {
   background: rgba(255, 255, 255, 0.72);
   border-color: rgba(11, 47, 54, 0.1);
