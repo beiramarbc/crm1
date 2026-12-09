@@ -20,7 +20,11 @@ export async function ensureServiceWorker(): Promise<ServiceWorkerRegistration |
   if (!("serviceWorker" in navigator)) return null;
   try {
     const existing = await navigator.serviceWorker.getRegistration("/");
-    if (existing) return existing;
+    if (existing) {
+      // Garante SW novo (fila de 1 aviso) sem esperar o ciclo natural.
+      void existing.update();
+      return existing;
+    }
     return await navigator.serviceWorker.register("/sw.js", { scope: "/" });
   } catch {
     return null;
@@ -66,7 +70,15 @@ async function saveSubscription(sub: PushSubscription): Promise<boolean> {
   return res.ok;
 }
 
+async function postToWorker(message: unknown): Promise<void> {
+  const registration = await ensureServiceWorker();
+  const worker = registration?.active;
+  if (!worker) return;
+  worker.postMessage(message);
+}
+
 export async function showLocalNotification(input: {
+  id?: string;
   title: string;
   body: string;
   kind?: string;
@@ -74,25 +86,14 @@ export async function showLocalNotification(input: {
 }): Promise<void> {
   if (typeof Notification === "undefined") return;
   if (Notification.permission !== "granted") return;
-  const registration = await ensureServiceWorker();
-  if (registration?.active) {
-    registration.active.postMessage({
-      type: "SHOW_NOTIFICATION",
-      title: input.title,
-      body: input.body,
-      kind: input.kind,
-      data: { url: input.url || "/imoveis", tag: input.kind },
-    });
-    return;
-  }
-  if (registration?.showNotification) {
-    await registration.showNotification(input.title, {
-      body: input.body,
-      icon: "/favicon.svg",
-      tag: input.kind || "beiramar",
-      data: { url: input.url || "/imoveis" },
-    });
-  }
+  await postToWorker({
+    type: "ENQUEUE_NOTIFICATION",
+    id: input.id,
+    title: input.title,
+    body: input.body,
+    kind: input.kind,
+    data: { url: input.url || "/imoveis", outboxId: input.id },
+  });
 }
 
 export type EnablePushResult =
@@ -154,11 +155,26 @@ export async function enablePushFromBell(): Promise<EnablePushResult> {
   return { ok: true, permission: "granted" };
 }
 
-export async function syncPendingNotifications(
-  onNotify: (item: { title: string; body: string; kind: string }) => void,
-): Promise<void> {
+async function ackOutbox(ids: string[]) {
+  if (!ids.length) return;
+  await fetch("/api/push/ack", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+}
+
+/**
+ * Busca avisos pendentes e coloca na fila do SW (só 1 aparece na tela).
+ * O ack no servidor acontece quando o aviso é exibido (NOTIFY_SHOWN).
+ */
+export async function syncPendingNotifications(): Promise<void> {
   if (!isPushPreferenceOn()) return;
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") {
+  if (
+    typeof Notification === "undefined" ||
+    Notification.permission !== "granted"
+  ) {
     return;
   }
 
@@ -185,28 +201,59 @@ export async function syncPendingNotifications(
     }>;
     if (!items.length) return;
 
-    const ids: string[] = [];
-    for (const item of items) {
-      ids.push(item.id);
-      onNotify({ title: item.title, body: item.body, kind: item.kind });
-      await showLocalNotification({
+    await postToWorker({
+      type: "ENQUEUE_MANY",
+      items: items.map((item) => ({
+        id: item.id,
         title: item.title,
         body: item.body,
         kind: item.kind,
-        url:
-          item.kind === "presentation_opened" || item.kind === "impulso_due"
-            ? undefined
-            : "/imoveis",
-      });
-    }
-
-    await fetch("/api/push/ack", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ids }),
+        data: {
+          url:
+            item.kind === "presentation_opened" || item.kind === "impulso_due"
+              ? "/inicio"
+              : "/imoveis",
+          outboxId: item.id,
+        },
+      })),
     });
   } catch {
     /* ignore */
   }
+}
+
+export function listenServiceWorkerNotifications(handlers: {
+  onShown: (item: {
+    id: string;
+    title: string;
+    body: string;
+    kind: string;
+  }) => void;
+  onCleared: (id: string | null) => void;
+}): () => void {
+  if (!("serviceWorker" in navigator)) return () => undefined;
+
+  const onMessage = (event: MessageEvent) => {
+    const data = event.data;
+    if (!data || typeof data !== "object") return;
+    if (data.type === "NOTIFY_SHOWN") {
+      handlers.onShown({
+        id: String(data.id || ""),
+        title: String(data.title || ""),
+        body: String(data.body || ""),
+        kind: String(data.kind || ""),
+      });
+      if (data.id) {
+        void ackOutbox([String(data.id)]);
+      }
+    }
+    if (data.type === "NOTIFY_CLEARED") {
+      handlers.onCleared(data.id ? String(data.id) : null);
+    }
+  };
+
+  navigator.serviceWorker.addEventListener("message", onMessage);
+  return () => {
+    navigator.serviceWorker.removeEventListener("message", onMessage);
+  };
 }

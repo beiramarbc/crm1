@@ -194,7 +194,7 @@ export function AgendaPage() {
                 />
               </svg>
               {unreadCount > 0 ? (
-                <span className="imoveis-icon-btn__badge">{unreadCount}</span>
+                <span className="imoveis-icon-btn__badge">1</span>
               ) : (
                 <span className="imoveis-icon-btn__dot" aria-hidden="true" />
               )}

@@ -62,7 +62,13 @@ export async function sendWebPushToBroker(
   db: D1Database,
   env: PushEnv,
   brokerEmail: string,
-  message: { title: string; body: string; kind: string; url?: string },
+  message: {
+    title: string;
+    body: string;
+    kind: string;
+    url?: string;
+    outboxId?: string;
+  },
 ): Promise<number> {
   const vapid = getVapidKeys(env);
   if (!vapid) return 0;
@@ -75,10 +81,15 @@ export async function sendWebPushToBroker(
     .all<StoredSubscription>();
 
   const payloadJson = JSON.stringify({
+    id: message.outboxId,
     title: message.title,
     body: message.body,
     kind: message.kind,
-    data: { url: message.url || "/imoveis", tag: message.kind },
+    data: {
+      url: message.url || "/imoveis",
+      tag: "beiramar-single",
+      outboxId: message.outboxId,
+    },
   });
 
   let sent = 0;
@@ -122,12 +133,13 @@ export async function notifyBroker(
     url?: string;
   },
 ): Promise<void> {
-  await enqueueBrokerNotification(db, input);
+  const outboxId = await enqueueBrokerNotification(db, input);
   await sendWebPushToBroker(db, env, input.brokerEmail, {
     title: input.title,
     body: input.body,
     kind: input.kind,
     url: input.url,
+    outboxId,
   });
 }
 

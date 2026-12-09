@@ -20,7 +20,7 @@ export function HomePage() {
 
   const rawName = user.firstName?.trim() || "corretor";
   const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
-  const badgeCount = unreadCount > 0 ? unreadCount : 0;
+  const badgeCount = unreadCount > 0 ? 1 : 0;
 
   return (
     <div className="imoveis-shell leads-shell">

@@ -12,6 +12,7 @@ import {
   enablePushFromBell,
   ensureServiceWorker,
   isPushPreferenceOn,
+  listenServiceWorkerNotifications,
   syncPendingNotifications,
 } from "./pushNotifications";
 
@@ -71,6 +72,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     () => isPushPreferenceOn() && permissionGranted(),
   );
   const [pushBusy, setPushBusy] = useState(false);
+  /** Há no máximo 1 aviso “ativo” no sino. */
+  const [bellActive, setBellActive] = useState(false);
 
   const addNotification = useCallback(
     ({ title, body }: Omit<BrokerNotification, "id" | "at" | "read">) => {
@@ -82,10 +85,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           body,
           read: false,
         };
-        const updated = [next, ...current].slice(0, 40);
+        // Só o aviso atual fica não lido — o número do sino nunca passa de 1.
+        const updated = [
+          next,
+          ...current.map((item) => ({ ...item, read: true })),
+        ].slice(0, 40);
         persist(updated);
         return updated;
       });
+      setBellActive(true);
     },
     [],
   );
@@ -96,6 +104,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       persist(updated);
       return updated;
     });
+    setBellActive(false);
   }, []);
 
   const enableDeviceNotifications = useCallback(async () => {
@@ -120,13 +129,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user || !pushEnabled) return;
 
+    const stop = listenServiceWorkerNotifications({
+      onShown(item) {
+        addNotification({ title: item.title, body: item.body });
+      },
+      onCleared() {
+        markAllRead();
+      },
+    });
+
     let cancelled = false;
     const pull = () => {
       if (cancelled) return;
-      void syncPendingNotifications((item) => {
-        if (cancelled) return;
-        addNotification({ title: item.title, body: item.body });
-      });
+      void syncPendingNotifications();
     };
 
     pull();
@@ -137,16 +152,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
+      stop();
       window.clearInterval(timer);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [user, pushEnabled, addNotification]);
+  }, [user, pushEnabled, addNotification, markAllRead]);
+
+  const unreadCount = bellActive || notifications.some((item) => !item.read) ? 1 : 0;
 
   const value = useMemo<NotificationsContextValue>(
     () => ({
       notifications,
-      unreadCount: notifications.filter((item) => !item.read).length,
+      unreadCount,
       pushEnabled,
       pushBusy,
       addNotification,
@@ -155,6 +173,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }),
     [
       notifications,
+      unreadCount,
       pushEnabled,
       pushBusy,
       addNotification,
