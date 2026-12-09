@@ -799,7 +799,8 @@ a.lead-card__phone:active {
   text-decoration: none;
   color: #101828;
   min-width: 0;
-  touch-action: manipulation;
+  /* Evita o toque no card arrastar a página / o quadro horizontal. */
+  touch-action: none;
   cursor: grab;
   -webkit-user-select: none;
   user-select: none;
