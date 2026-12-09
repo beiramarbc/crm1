@@ -441,26 +441,28 @@ export function LeadHistoryPage() {
                 ))}
               </div>
             </div>
-            <textarea
-              id="lead-profile"
-              className="lead-history__profile-input"
-              rows={4}
-              value={profile}
-              onChange={(event) => {
-                setProfile(event.target.value);
-                setSaved(false);
-              }}
-              placeholder="Detalhes pessoais e perfil do cliente"
-            />
-            <div className="lead-history__profile-actions">
-              <PrimaryButton type="submit" disabled={saving}>
-                {saving ? "Salvando..." : "Salvar perfil"}
-              </PrimaryButton>
-              {saved ? (
-                <p className="lead-history__profile-saved" role="status">
-                  Salvo
-                </p>
-              ) : null}
+            <div className="lead-history__profile-editor">
+              <textarea
+                id="lead-profile"
+                className="lead-history__profile-input"
+                rows={4}
+                value={profile}
+                onChange={(event) => {
+                  setProfile(event.target.value);
+                  setSaved(false);
+                }}
+                placeholder="Detalhes pessoais e perfil do cliente"
+              />
+              <div className="lead-history__profile-actions">
+                <PrimaryButton type="submit" fullWidth={false} disabled={saving}>
+                  {saving ? "Salvando..." : "Salvar perfil"}
+                </PrimaryButton>
+                {saved ? (
+                  <p className="lead-history__profile-saved" role="status">
+                    Salvo
+                  </p>
+                ) : null}
+              </div>
             </div>
             {error ? (
               <p className="auth-error" role="alert">
