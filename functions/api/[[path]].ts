@@ -334,7 +334,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
         const row = await db
           .prepare(
-            `SELECT email, first_name, last_name, phone, password_hash, role
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality
              FROM brokers WHERE email = ?`,
           )
           .bind(email)
@@ -416,11 +417,118 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               lastName,
               phone,
               role: "corretor" as const,
+              personality: "",
             },
           },
           201,
           { "set-cookie": sessionCookie(token, expires, secureCookie) },
         );
+      }
+    }
+
+    // ——— Perfil do corretor logado ———
+    if (resource === "profile") {
+      if (id === "photo" && request.method === "GET") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const row = await db
+          .prepare(
+            `SELECT photo_data, photo_mime FROM brokers WHERE email = ?`,
+          )
+          .bind(user.email)
+          .first<{ photo_data: string | null; photo_mime: string | null }>();
+        if (!row?.photo_data || !row.photo_mime) {
+          return bad("Foto não encontrada", 404);
+        }
+        const binary = Uint8Array.from(atob(row.photo_data), (c) =>
+          c.charCodeAt(0),
+        );
+        return new Response(binary, {
+          status: 200,
+          headers: {
+            "content-type": row.photo_mime,
+            "cache-control": "private, max-age=60",
+          },
+        });
+      }
+
+      if (request.method === "PATCH" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          firstName?: string;
+          phone?: string;
+          personality?: string;
+          photoData?: string | null;
+          photoMime?: string | null;
+        }>(request);
+
+        const firstName = body?.firstName?.trim() ?? "";
+        const phone = body?.phone?.trim() ?? "";
+        const personality = body?.personality?.trim() ?? "";
+        if (!firstName) return bad("Informe o nome.");
+        if (!phone) return bad("Informe o telefone.");
+
+        const updatedAt = new Date().toISOString();
+        const clearPhoto = body?.photoData === null;
+        const nextPhoto =
+          typeof body?.photoData === "string" && body.photoData.trim()
+            ? body.photoData.trim()
+            : null;
+        const nextMime =
+          typeof body?.photoMime === "string" && body.photoMime.trim()
+            ? body.photoMime.trim()
+            : null;
+
+        if (clearPhoto) {
+          await db
+            .prepare(
+              `UPDATE brokers
+               SET first_name = ?, last_name = '', phone = ?, personality = ?,
+                   photo_data = NULL, photo_mime = NULL, updated_at = ?
+               WHERE email = ?`,
+            )
+            .bind(firstName, phone, personality, updatedAt, user.email)
+            .run();
+        } else if (nextPhoto && nextMime) {
+          await db
+            .prepare(
+              `UPDATE brokers
+               SET first_name = ?, last_name = '', phone = ?, personality = ?,
+                   photo_data = ?, photo_mime = ?, updated_at = ?
+               WHERE email = ?`,
+            )
+            .bind(
+              firstName,
+              phone,
+              personality,
+              nextPhoto,
+              nextMime,
+              updatedAt,
+              user.email,
+            )
+            .run();
+        } else {
+          await db
+            .prepare(
+              `UPDATE brokers
+               SET first_name = ?, last_name = '', phone = ?, personality = ?, updated_at = ?
+               WHERE email = ?`,
+            )
+            .bind(firstName, phone, personality, updatedAt, user.email)
+            .run();
+        }
+
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(user.email)
+          .first<BrokerRow>();
+        if (!row) return bad("Corretor não encontrado", 404);
+        return json({ user: mapBroker(row) });
       }
     }
 
@@ -431,7 +539,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (!isGerente(user)) return bad("Só o gerente pode listar corretores.", 403);
       const rows = await db
         .prepare(
-          `SELECT email, first_name, last_name, phone, password_hash, role
+          `SELECT email, first_name, last_name, phone, password_hash, role,
+                  photo_data, photo_mime, personality
            FROM brokers ORDER BY role DESC, first_name ASC`,
         )
         .all<BrokerRow>();

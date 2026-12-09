@@ -59,6 +59,19 @@ export const api = {
     return request("auth/logout", { method: "POST", body: "{}" });
   },
 
+  updateProfile(input: {
+    firstName: string;
+    phone: string;
+    personality: string;
+    photoData?: string | null;
+    photoMime?: string | null;
+  }): Promise<{ user: AuthUser }> {
+    return request("profile", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
   listBrokers(): Promise<AuthUser[]> {
     return request("brokers");
   },

@@ -16,6 +16,8 @@ export type AuthUser = {
   email: string;
   phone: string;
   role: UserRole;
+  personality: string;
+  photoUrl?: string;
 };
 
 type AuthContextValue = {
@@ -31,6 +33,13 @@ type AuthContextValue = {
     password: string;
   }) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (input: {
+    firstName: string;
+    phone: string;
+    personality: string;
+    photoData?: string | null;
+    photoMime?: string | null;
+  }) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -42,6 +51,8 @@ function normalizeUser(raw: Partial<AuthUser> & { email: string }): AuthUser {
     email: raw.email,
     phone: raw.phone ?? "",
     role: raw.role === "gerente" ? "gerente" : "corretor",
+    personality: raw.personality ?? "",
+    photoUrl: raw.photoUrl || undefined,
   };
 }
 
@@ -86,6 +97,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // limpa sessão local mesmo se a API falhar
         }
         setUser(null);
+      },
+      async updateProfile(input) {
+        const { user: next } = await api.updateProfile(input);
+        setUser(normalizeUser(next));
       },
     }),
     [user, loading],

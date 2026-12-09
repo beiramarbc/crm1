@@ -5,6 +5,7 @@ import { NotificationsProvider } from "./crm/NotificationsContext";
 import { PresentationsProvider } from "./crm/PresentationsContext";
 import { LeadsProvider } from "./leads/LeadsContext";
 import { AgendaPage } from "./pages/AgendaPage";
+import { BrokerProfilePage } from "./pages/BrokerProfilePage";
 import { ClientPresentationPage } from "./pages/ClientPresentationPage";
 import { ClientsListPage } from "./pages/ClientsListPage";
 import { HomePage } from "./pages/HomePage";
@@ -43,6 +44,7 @@ export default function App() {
                       path="/imoveis/:propertyId/apresentacao"
                       element={<PresentationSendPage />}
                     />
+                    <Route path="/perfil" element={<BrokerProfilePage />} />
                     <Route path="/inicio" element={<HomePage />} />
                     <Route path="/inicio/novo" element={<NewClientPage />} />
                     <Route path="/inicio/lista" element={<ClientsListPage />} />

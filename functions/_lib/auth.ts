@@ -7,6 +7,9 @@ export type BrokerRow = {
   phone: string;
   password_hash: string;
   role: BrokerRole;
+  photo_data?: string | null;
+  photo_mime?: string | null;
+  personality?: string | null;
 };
 
 export type SessionUser = {
@@ -15,6 +18,8 @@ export type SessionUser = {
   lastName: string;
   phone: string;
   role: BrokerRole;
+  personality: string;
+  photoUrl?: string;
 };
 
 const SESSION_COOKIE = "beiramar_session";
@@ -86,12 +91,15 @@ export async function verifyPassword(
 }
 
 export function mapBroker(row: BrokerRow): SessionUser {
+  const hasPhoto = Boolean(row.photo_data && row.photo_mime);
   return {
     email: row.email,
     firstName: row.first_name,
     lastName: row.last_name,
     phone: row.phone,
     role: row.role === "gerente" ? "gerente" : "corretor",
+    personality: row.personality ?? "",
+    photoUrl: hasPhoto ? `/api/profile/photo?v=${encodeURIComponent(row.email)}` : undefined,
   };
 }
 
@@ -150,7 +158,8 @@ export async function getSessionUser(
   if (!token) return null;
   const row = await db
     .prepare(
-      `SELECT b.email, b.first_name, b.last_name, b.phone, b.password_hash, b.role
+      `SELECT b.email, b.first_name, b.last_name, b.phone, b.password_hash, b.role,
+              b.photo_data, b.photo_mime, b.personality
        FROM sessions s
        JOIN brokers b ON b.email = s.broker_email
        WHERE s.token = ? AND s.expires_at > ?`,

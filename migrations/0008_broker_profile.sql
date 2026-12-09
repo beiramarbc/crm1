@@ -1,0 +1,3 @@
+ALTER TABLE brokers ADD COLUMN photo_data TEXT;
+ALTER TABLE brokers ADD COLUMN photo_mime TEXT;
+ALTER TABLE brokers ADD COLUMN personality TEXT NOT NULL DEFAULT '';
