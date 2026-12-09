@@ -94,7 +94,7 @@ function normalizePayload(payload) {
     title,
     body,
     kind,
-    url: data.url || "/imoveis",
+    url: data.url || "/inicio",
     at: Date.now(),
   };
 }
@@ -188,7 +188,7 @@ async function pump() {
       tag: SINGLE_TAG,
       renotify: true,
       data: {
-        url: next.url || "/imoveis",
+        url: next.url || "/inicio",
         kind: next.kind,
         outboxId: next.id,
         tag: SINGLE_TAG,
@@ -287,6 +287,23 @@ self.addEventListener("message", (event) => {
         }
       })(),
     );
+    return;
+  }
+
+  // Página pede o mesmo deep link do toque no aviso (clientes em foreground).
+  if (data.type === "RELAY_NAVIGATE" && typeof data.url === "string") {
+    const path = data.url;
+    event.waitUntil(
+      (async () => {
+        const all = await self.clients.matchAll({
+          type: "window",
+          includeUncontrolled: true,
+        });
+        for (const client of all) {
+          client.postMessage({ type: "NAVIGATE", url: path });
+        }
+      })(),
+    );
   }
 });
 
@@ -306,8 +323,9 @@ async function afterNotificationGone(event) {
 }
 
 self.addEventListener("notificationclick", (event) => {
-  const target =
-    (event.notification.data && event.notification.data.url) || "/imoveis";
+  const path =
+    (event.notification.data && event.notification.data.url) || "/inicio";
+  const absolute = new URL(path, self.location.origin).href;
   event.waitUntil(
     (async () => {
       await afterNotificationGone(event);
@@ -318,17 +336,19 @@ self.addEventListener("notificationclick", (event) => {
       for (const client of all) {
         if ("focus" in client) {
           await client.focus();
+          client.postMessage({ type: "NAVIGATE", url: path });
           if ("navigate" in client) {
             try {
-              await client.navigate(target);
+              await client.navigate(absolute);
             } catch {
-              /* ignore */
+              /* SPA: o postMessage acima cobre quando navigate falha */
             }
           }
           return;
         }
       }
-      await self.clients.openWindow(target);
+      // App fechado: abre direto no histórico, sessão por cookie.
+      await self.clients.openWindow(absolute);
     })(),
   );
 });

@@ -198,6 +198,7 @@ export async function syncPendingNotifications(): Promise<void> {
       body: string;
       kind: string;
       refId?: string;
+      url?: string;
     }>;
     if (!items.length) return;
 
@@ -209,10 +210,7 @@ export async function syncPendingNotifications(): Promise<void> {
         body: item.body,
         kind: item.kind,
         data: {
-          url:
-            item.kind === "presentation_opened" || item.kind === "impulso_due"
-              ? "/inicio"
-              : "/imoveis",
+          url: item.url || "/inicio",
           outboxId: item.id,
         },
       })),
@@ -230,6 +228,7 @@ export function listenServiceWorkerNotifications(handlers: {
     kind: string;
   }) => void;
   onCleared: (id: string | null) => void;
+  onNavigate?: (url: string) => void;
 }): () => void {
   if (!("serviceWorker" in navigator)) return () => undefined;
 
@@ -249,6 +248,9 @@ export function listenServiceWorkerNotifications(handlers: {
     }
     if (data.type === "NOTIFY_CLEARED") {
       handlers.onCleared(data.id ? String(data.id) : null);
+    }
+    if (data.type === "NAVIGATE" && typeof data.url === "string") {
+      handlers.onNavigate?.(data.url);
     }
   };
 

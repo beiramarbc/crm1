@@ -35,6 +35,7 @@ export async function enqueueBrokerNotification(
     body: string;
     kind: string;
     refId?: string | null;
+    url?: string | null;
   },
 ): Promise<string> {
   const id = `nout-${crypto.randomUUID().replace(/-/g, "")}`;
@@ -42,8 +43,8 @@ export async function enqueueBrokerNotification(
   await db
     .prepare(
       `INSERT INTO notification_outbox
-       (id, broker_email, title, body, kind, ref_id, created_at, delivered_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+       (id, broker_email, title, body, kind, ref_id, url, created_at, delivered_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
     )
     .bind(
       id,
@@ -52,6 +53,7 @@ export async function enqueueBrokerNotification(
       input.body,
       input.kind,
       input.refId ?? null,
+      input.url ?? null,
       createdAt,
     )
     .run();
@@ -86,7 +88,7 @@ export async function sendWebPushToBroker(
     body: message.body,
     kind: message.kind,
     data: {
-      url: message.url || "/imoveis",
+      url: message.url || "/inicio",
       tag: "beiramar-single",
       outboxId: message.outboxId,
     },
@@ -141,6 +143,36 @@ export async function notifyBroker(
     url: input.url,
     outboxId,
   });
+}
+
+/** Resolve o deep link do histórico quando a outbox antiga não tem url. */
+export async function resolveNotificationUrl(
+  db: D1Database,
+  row: { kind: string; ref_id: string | null; url?: string | null },
+): Promise<string> {
+  if (row.url?.trim()) return row.url.trim();
+
+  if (row.kind === "presentation_opened" && row.ref_id) {
+    const presentation = await db
+      .prepare(`SELECT lead_id FROM presentations WHERE token = ?`)
+      .bind(row.ref_id)
+      .first<{ lead_id: number }>();
+    if (presentation?.lead_id) {
+      return `/inicio/lead/${presentation.lead_id}`;
+    }
+  }
+
+  if (row.kind === "impulso_due" && row.ref_id) {
+    const impulso = await db
+      .prepare(`SELECT lead_id FROM impulsos WHERE id = ?`)
+      .bind(row.ref_id)
+      .first<{ lead_id: number | null }>();
+    if (impulso?.lead_id) {
+      return `/inicio/lead/${impulso.lead_id}`;
+    }
+  }
+
+  return "/inicio";
 }
 
 /** Dispara avisos de impulsos já vencidos e ainda não notificados. */

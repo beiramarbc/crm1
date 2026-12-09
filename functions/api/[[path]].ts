@@ -14,6 +14,7 @@ import {
 import {
   getVapidKeys,
   notifyBroker,
+  resolveNotificationUrl,
   tickDueImpulsos,
 } from "../_lib/push";
 
@@ -1654,7 +1655,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         await tickDueImpulsos(db, env, user.email);
         const rows = await db
           .prepare(
-            `SELECT id, title, body, kind, ref_id, created_at
+            `SELECT id, title, body, kind, ref_id, url, created_at
              FROM notification_outbox
              WHERE broker_email = ? AND delivered_at IS NULL
              ORDER BY created_at ASC
@@ -1667,18 +1668,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             body: string;
             kind: string;
             ref_id: string | null;
+            url: string | null;
             created_at: string;
           }>();
-        return json(
-          (rows.results ?? []).map((row) => ({
+        const items = [];
+        for (const row of rows.results ?? []) {
+          const url = await resolveNotificationUrl(db, row);
+          items.push({
             id: row.id,
             title: row.title,
             body: row.body,
             kind: row.kind,
             refId: row.ref_id ?? undefined,
+            url,
             createdAt: row.created_at,
-          })),
-        );
+          });
+        }
+        return json(items);
       }
 
       if (id === "ack" && request.method === "POST") {
