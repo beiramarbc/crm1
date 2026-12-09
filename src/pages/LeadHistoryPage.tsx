@@ -437,12 +437,6 @@ export function LeadHistoryPage() {
 
           <form className="lead-history__profile" onSubmit={handleSaveProfile}>
             <div className="lead-history__profile-head">
-              <label
-                className="lead-history__profile-label"
-                htmlFor="lead-profile"
-              >
-                Perfil do cliente
-              </label>
               <div
                 className="lead-history__temps"
                 role="group"
@@ -465,6 +459,12 @@ export function LeadHistoryPage() {
               </div>
             </div>
             <div className="lead-history__profile-editor">
+              <label
+                className="lead-history__profile-label"
+                htmlFor="lead-profile"
+              >
+                Perfil do cliente
+              </label>
               <textarea
                 id="lead-profile"
                 className="lead-history__profile-input"

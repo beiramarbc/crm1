@@ -1996,15 +1996,19 @@ a.lead-history__phone:active {
 .lead-history__profile-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 0.5rem;
   flex-wrap: wrap;
 }
 
 .lead-history__profile-label {
+  display: block;
   font-size: 0.82rem;
   font-weight: 700;
   color: #344054;
+  line-height: 1.2;
+  /* Título no topo interno; o texto digitado fica abaixo, sem sobreposição. */
+  flex-shrink: 0;
 }
 
 .lead-history__temps {
