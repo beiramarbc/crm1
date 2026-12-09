@@ -175,7 +175,14 @@ export function PresentationSendPage() {
     }
   }
 
-  async function finishSharing(options?: { openWhatsApp?: boolean }) {
+  const whatsAppShareHref =
+    createdLink && createdLeadPhone
+      ? `${whatsappUrl(createdLeadPhone)}?text=${encodeURIComponent(
+          `Olá${createdLeadName ? ` ${createdLeadName}` : ""}! Segue a apresentação: ${createdLink}`,
+        )}`
+      : "";
+
+  async function finishSharing() {
     if (!createdLeadId || !createdLink || !property) return;
     if (finishingRef.current) return;
     finishingRef.current = true;
@@ -189,14 +196,7 @@ export function PresentationSendPage() {
         presentationLink: createdLink,
       });
       void refreshAgenda().catch(() => undefined);
-
-      if (options?.openWhatsApp && createdLeadPhone) {
-        const wa = `${whatsappUrl(createdLeadPhone)}?text=${encodeURIComponent(
-          `Olá${createdLeadName ? ` ${createdLeadName}` : ""}! Segue a apresentação: ${createdLink}`,
-        )}`;
-        window.open(wa, "_blank", "noopener,noreferrer");
-      }
-
+      // Sempre na mesma aba do CRM — nunca window.open (no celular vira about:blank).
       navigate(`/inicio/lead/${createdLeadId}`, { replace: true });
     } catch (err) {
       finishingRef.current = false;
@@ -265,17 +265,39 @@ export function PresentationSendPage() {
               >
                 {finishing ? "Abrindo histórico…" : "Copiar link"}
               </PrimaryButton>
-              <button
-                type="button"
-                className="presentation-result__open"
-                disabled={finishing}
-                onClick={() => {
-                  void finishSharing({ openWhatsApp: true });
-                }}
-              >
-                <HistoryWhatsAppIcon />
-                Enviar para o cliente
-              </button>
+              {whatsAppShareHref ? (
+                <a
+                  className={`presentation-result__open${finishing ? " is-disabled" : ""}`}
+                  href={whatsAppShareHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={finishing || undefined}
+                  onClick={(event) => {
+                    if (finishing) {
+                      event.preventDefault();
+                      return;
+                    }
+                    // O <a target="_blank"> abre o WhatsApp em outra aba (gesto do usuário).
+                    // Nesta aba só registramos o impulso e vamos ao histórico.
+                    void finishSharing();
+                  }}
+                >
+                  <HistoryWhatsAppIcon />
+                  Enviar para o cliente
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="presentation-result__open"
+                  disabled={finishing}
+                  onClick={() => {
+                    void finishSharing();
+                  }}
+                >
+                  <HistoryWhatsAppIcon />
+                  Enviar para o cliente
+                </button>
+              )}
             </div>
           </div>
         ) : (

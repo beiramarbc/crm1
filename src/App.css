@@ -2663,9 +2663,11 @@ html.keyboard-open .new-property {
   cursor: pointer;
 }
 
-.presentation-result__open:disabled {
+.presentation-result__open:disabled,
+.presentation-result__open.is-disabled {
   opacity: 0.7;
   cursor: wait;
+  pointer-events: none;
 }
 
 .presentation-result__open svg {
