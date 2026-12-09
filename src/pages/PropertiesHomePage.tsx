@@ -35,7 +35,13 @@ export function PropertiesHomePage() {
   const { user, loading: authLoading } = useAuth();
   const { sections, propertiesByZone } = useProperties();
   const { events } = useAgenda();
-  const { unreadCount, markAllRead } = useNotifications();
+  const {
+    unreadCount,
+    markAllRead,
+    pushEnabled,
+    pushBusy,
+    enableDeviceNotifications,
+  } = useNotifications();
 
   if (authLoading) return null;
 
@@ -65,19 +71,27 @@ export function PropertiesHomePage() {
           </button>
           <button
             type="button"
-            className="imoveis-icon-btn"
-            aria-label="Próximos impulsos"
+            className={`imoveis-icon-btn${pushEnabled ? " is-notify-on" : ""}`}
+            aria-label={
+              pushEnabled
+                ? "Notificações ativas"
+                : "Ativar notificações do aplicativo"
+            }
+            aria-pressed={pushEnabled}
+            disabled={pushBusy}
             onClick={() => {
-              markAllRead();
-              document
-                .getElementById("imoveis-avisos")
-                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              void (async () => {
+                const result = await enableDeviceNotifications();
+                if (result.ok) {
+                  markAllRead();
+                }
+              })();
             }}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path
                 d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
-                fill="none"
+                fill={pushEnabled ? "currentColor" : "none"}
                 stroke="currentColor"
                 strokeWidth="1.8"
                 strokeLinejoin="round"

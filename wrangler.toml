@@ -16,5 +16,8 @@ migrations_dir = "migrations"
 # Variáveis (também dá para definir no Dashboard → Settings → Environment variables):
 # GERENTE_EMAIL = maicon@beiramarbc.com.br
 # GERENTE_PASSWORD = (senha secreta — marcar como Encrypt / Secret)
+# VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT — Web Push (sino)
+# Locais: arquivo .dev.vars (não commitado). Remoto: Secrets no Dashboard.
 # [vars]
 # GERENTE_EMAIL = "maicon@beiramarbc.com.br"
+# VAPID_PUBLIC_KEY = "..."

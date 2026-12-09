@@ -11,11 +11,19 @@ import {
   type BrokerRow,
   type SessionUser,
 } from "../_lib/auth";
+import {
+  getVapidKeys,
+  notifyBroker,
+  tickDueImpulsos,
+} from "../_lib/push";
 
 type Env = {
   DB: D1Database;
   GERENTE_EMAIL?: string;
   GERENTE_PASSWORD?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 };
 
 type LeadRow = {
@@ -1009,6 +1017,15 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               existing.property_name,
             )
             .run();
+
+          await notifyBroker(db, env, {
+            brokerEmail: existing.broker_email,
+            title: existing.lead_name,
+            body: `Abriu a apresentação de ${existing.property_name}`,
+            kind: "presentation_opened",
+            refId: existing.token,
+            url: `/inicio/lead/${existing.lead_id}`,
+          });
         }
 
         const row = await db
@@ -1278,12 +1295,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           )
           .run();
 
+        const presentationLink = body.presentationLink?.trim() || null;
+        // Impulso de "apresentação compartilhada" é registro, não lembrete — já nasce notificado.
+        const notifiedAt = presentationLink ? createdAt : null;
+
         await db
           .prepare(
             `INSERT INTO impulsos
              (id, broker_email, lead_id, starts_at, message, presentation_link,
-              media_kind, media_name, media_mime, media_data, agenda_event_id, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              media_kind, media_name, media_mime, media_data, agenda_event_id, created_at, notified_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             impulsoId,
@@ -1291,15 +1312,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             leadId,
             body.startsAt,
             message,
-            body.presentationLink?.trim() || null,
+            presentationLink,
             body.mediaKind ?? null,
             body.mediaName ?? null,
             body.mediaMime ?? null,
             body.mediaData ?? null,
             eventId,
             createdAt,
+            notifiedAt,
           )
           .run();
+
+        if (!presentationLink && new Date(body.startsAt).getTime() <= Date.now()) {
+          await tickDueImpulsos(db, env, user.email);
+        }
 
         return json(
           {
@@ -1440,6 +1466,137 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         }
         await db.prepare(`DELETE FROM impulsos WHERE id = ?`).bind(id).run();
         return json({ ok: true });
+      }
+    }
+
+    // ——— Push / notificações do celular ———
+    if (resource === "push") {
+      if (id === "vapid-public-key" && request.method === "GET") {
+        const vapid = getVapidKeys(env);
+        if (!vapid) {
+          return bad("VAPID não configurado no servidor", 503);
+        }
+        return json({ publicKey: vapid.publicKey });
+      }
+
+      if (id === "subscribe" && request.method === "POST") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          endpoint?: string;
+          keys?: { p256dh?: string; auth?: string };
+        }>(request);
+        if (
+          !body?.endpoint?.trim() ||
+          !body.keys?.p256dh?.trim() ||
+          !body.keys?.auth?.trim()
+        ) {
+          return bad("Inscrição de push inválida");
+        }
+        const endpoint = body.endpoint.trim();
+        const createdAt = new Date().toISOString();
+        const subId = newId("psub");
+        await db
+          .prepare(`DELETE FROM push_subscriptions WHERE endpoint = ?`)
+          .bind(endpoint)
+          .run();
+        await db
+          .prepare(
+            `INSERT INTO push_subscriptions
+             (id, broker_email, endpoint, p256dh, auth, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            subId,
+            user.email,
+            endpoint,
+            body.keys.p256dh.trim(),
+            body.keys.auth.trim(),
+            createdAt,
+          )
+          .run();
+        return json({ ok: true }, 201);
+      }
+
+      if (id === "subscribe" && request.method === "DELETE") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{ endpoint?: string }>(request);
+        if (body?.endpoint?.trim()) {
+          await db
+            .prepare(
+              `DELETE FROM push_subscriptions
+               WHERE broker_email = ? AND endpoint = ?`,
+            )
+            .bind(user.email, body.endpoint.trim())
+            .run();
+        } else {
+          await db
+            .prepare(`DELETE FROM push_subscriptions WHERE broker_email = ?`)
+            .bind(user.email)
+            .run();
+        }
+        return json({ ok: true });
+      }
+
+      if (id === "pending" && request.method === "GET") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        await tickDueImpulsos(db, env, user.email);
+        const rows = await db
+          .prepare(
+            `SELECT id, title, body, kind, ref_id, created_at
+             FROM notification_outbox
+             WHERE broker_email = ? AND delivered_at IS NULL
+             ORDER BY created_at ASC
+             LIMIT 30`,
+          )
+          .bind(user.email)
+          .all<{
+            id: string;
+            title: string;
+            body: string;
+            kind: string;
+            ref_id: string | null;
+            created_at: string;
+          }>();
+        return json(
+          (rows.results ?? []).map((row) => ({
+            id: row.id,
+            title: row.title,
+            body: row.body,
+            kind: row.kind,
+            refId: row.ref_id ?? undefined,
+            createdAt: row.created_at,
+          })),
+        );
+      }
+
+      if (id === "ack" && request.method === "POST") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{ ids?: string[] }>(request);
+        const ids = (body?.ids ?? []).filter(Boolean);
+        if (ids.length === 0) return json({ ok: true });
+        const deliveredAt = new Date().toISOString();
+        for (const nId of ids) {
+          await db
+            .prepare(
+              `UPDATE notification_outbox
+               SET delivered_at = ?
+               WHERE id = ? AND broker_email = ?`,
+            )
+            .bind(deliveredAt, nId, user.email)
+            .run();
+        }
+        return json({ ok: true });
+      }
+
+      if (id === "tick" && request.method === "POST") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const fired = await tickDueImpulsos(db, env, user.email);
+        return json({ ok: true, fired });
       }
     }
 
