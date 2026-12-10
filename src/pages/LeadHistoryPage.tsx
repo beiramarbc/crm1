@@ -617,6 +617,29 @@ export function LeadHistoryPage() {
           >
             <div className="lead-history__impulsos-head">
               <h2 className="lead-history__title">Apresentações rastreáveis</h2>
+              {presentations[0] ? (
+                <a
+                  className="lead-history__impulsos"
+                  href={presentationWhatsAppHref(
+                    lead.phone,
+                    lead.name,
+                    presentations[0],
+                  )}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label="Enviar link da apresentação no WhatsApp"
+                >
+                  Enviar link
+                </a>
+              ) : (
+                <span
+                  className="lead-history__impulsos is-blocked"
+                  aria-disabled="true"
+                  title="Nenhuma apresentação para enviar"
+                >
+                  Enviar link
+                </span>
+              )}
             </div>
             {presentationsLoading ? (
               <p className="lead-history__empty">Carregando apresentações…</p>

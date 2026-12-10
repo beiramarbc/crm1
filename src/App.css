@@ -1988,6 +1988,12 @@ a.lead-history__phone:active {
   filter: brightness(0.94);
 }
 
+.lead-history__impulsos.is-blocked {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
 .lead-history__profile {
   display: grid;
   gap: 0.45rem;
