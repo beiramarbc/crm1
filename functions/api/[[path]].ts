@@ -1207,6 +1207,83 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
         return json({ tabId: body.tabId, seconds: body.seconds, at }, 201);
       }
+
+      if (request.method === "PATCH" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const existing = await db
+          .prepare(
+            `SELECT token, property_id, property_name, lead_id, lead_name, broker_email, broker_phone, created_at, opened_at
+             FROM presentations WHERE token = ?`,
+          )
+          .bind(id)
+          .first<PresentationRow>();
+        if (!existing) return bad("Apresentação não encontrada", 404);
+        if (!isGerente(user) && existing.broker_email !== user.email) {
+          return bad("Sem permissão para esta apresentação.", 403);
+        }
+        const body = await readJson<{
+          propertyName?: string;
+          propertyId?: string;
+        }>(request);
+        const nextName = body?.propertyName?.trim();
+        if (!nextName) return bad("Nome do imóvel é obrigatório");
+        const nextPropertyId = body?.propertyId?.trim() || existing.property_id;
+        await db
+          .prepare(
+            `UPDATE presentations
+             SET property_name = ?, property_id = ?
+             WHERE token = ?`,
+          )
+          .bind(nextName, nextPropertyId, id)
+          .run();
+        const row = await db
+          .prepare(
+            `SELECT token, property_id, property_name, lead_id, lead_name, broker_email, broker_phone, created_at, opened_at
+             FROM presentations WHERE token = ?`,
+          )
+          .bind(id)
+          .first<PresentationRow>();
+        return json(mapPresentation(row!));
+      }
+
+      if (request.method === "DELETE" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const existing = await db
+          .prepare(
+            `SELECT token, property_id, lead_id, broker_email
+             FROM presentations WHERE token = ?`,
+          )
+          .bind(id)
+          .first<{
+            token: string;
+            property_id: string;
+            lead_id: number;
+            broker_email: string;
+          }>();
+        if (!existing) return bad("Apresentação não encontrada", 404);
+        if (!isGerente(user) && existing.broker_email !== user.email) {
+          return bad("Sem permissão para esta apresentação.", 403);
+        }
+        await db
+          .prepare(`DELETE FROM presentation_visits WHERE token = ?`)
+          .bind(id)
+          .run();
+        await db
+          .prepare(
+            `DELETE FROM lead_history
+             WHERE lead_id = ? AND property_id = ?
+               AND kind IN ('presentation_sent', 'presentation_opened', 'tab_view')`,
+          )
+          .bind(existing.lead_id, existing.property_id)
+          .run();
+        await db
+          .prepare(`DELETE FROM presentations WHERE token = ?`)
+          .bind(id)
+          .run();
+        return json({ ok: true });
+      }
     }
 
     // ——— Impulsos (comunicação agendada) ———

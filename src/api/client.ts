@@ -284,6 +284,22 @@ export const api = {
     });
   },
 
+  updatePresentation(
+    token: string,
+    input: { propertyName: string; propertyId?: string },
+  ): Promise<PresentationSession> {
+    return request(`presentations/${encodeURIComponent(token)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  deletePresentation(token: string): Promise<{ ok: boolean }> {
+    return request(`presentations/${encodeURIComponent(token)}`, {
+      method: "DELETE",
+    });
+  },
+
   recordPresentationVisit(
     token: string,
     tabId: string,

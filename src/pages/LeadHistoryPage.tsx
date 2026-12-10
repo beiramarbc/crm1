@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   Link,
   Navigate,
@@ -11,15 +11,14 @@ import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { ImpulsoComposer } from "../components/ImpulsoComposer";
+import { PresentationEditComposer } from "../components/PresentationEditComposer";
 import { PrimaryButton } from "../components/PrimaryButton";
 import {
   KANBAN_COLUMNS,
   type ColumnId,
-  type LeadHistoryEntry,
   telUrl,
   whatsappUrl,
 } from "../data/kanban";
-import { PROPERTY_TAB_DEFS } from "../data/properties";
 import { useLeads } from "../leads/LeadsContext";
 
 type LeadImpulso = {
@@ -28,6 +27,14 @@ type LeadImpulso = {
   message: string;
   presentationLink?: string;
   mediaUrl?: string;
+};
+
+type LeadPresentation = {
+  token: string;
+  propertyId: string;
+  propertyName: string;
+  createdAt: string;
+  openedAt?: string;
 };
 
 function reloadImpulsos(
@@ -40,21 +47,26 @@ function reloadImpulsos(
     .catch(() => setImpulsos([]));
 }
 
-type AccessSession = {
-  id: string;
-  at: string;
-  propertyName: string;
-  opened: boolean;
-  totalSeconds: number;
-  tabs: { tabId: string; seconds: number }[];
-};
-
-function formatDuration(totalSeconds: number): string {
-  if (totalSeconds < 1) return "0s";
-  if (totalSeconds < 60) return `${totalSeconds}s`;
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return seconds > 0 ? `${minutes}min ${seconds}s` : `${minutes}min`;
+function reloadPresentations(
+  leadId: number,
+  setPresentations: (rows: LeadPresentation[]) => void,
+) {
+  return api
+    .listPresentations()
+    .then((rows) =>
+      setPresentations(
+        rows
+          .filter((row) => row.leadId === leadId)
+          .map((row) => ({
+            token: row.token,
+            propertyId: row.propertyId,
+            propertyName: row.propertyName,
+            createdAt: row.createdAt,
+            openedAt: row.openedAt,
+          })),
+      ),
+    )
+    .catch(() => setPresentations([]));
 }
 
 function formatDateTime(iso: string): { date: string; time: string } {
@@ -91,8 +103,14 @@ function impulsoWhatsAppHref(
   return `${whatsappUrl(phone)}?text=${encodeURIComponent(parts.join("\n\n"))}`;
 }
 
-function tabLabel(tabId: string): string {
-  return PROPERTY_TAB_DEFS.find((tab) => tab.id === tabId)?.title ?? tabId;
+function presentationWhatsAppHref(
+  phone: string,
+  leadName: string,
+  presentation: LeadPresentation,
+): string {
+  const link = `${window.location.origin}/p/${presentation.token}`;
+  const text = `Olá${leadName ? ` ${leadName}` : ""}! Segue a apresentação: ${link}`;
+  return `${whatsappUrl(phone)}?text=${encodeURIComponent(text)}`;
 }
 
 function PhoneIcon() {
@@ -137,66 +155,6 @@ function resolveBoardReturn(
   return boardPathForColumn(leadColumnId, period);
 }
 
-function buildAccessSessions(history: LeadHistoryEntry[]): AccessSession[] {
-  const chronological = [...history].sort(
-    (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
-  );
-  const sessions: AccessSession[] = [];
-
-  for (const entry of chronological) {
-    if (entry.kind === "presentation_sent" || entry.kind === "presentation_opened") {
-      sessions.push({
-        id: entry.id,
-        at: entry.at,
-        propertyName: entry.propertyName ?? "Apresentação",
-        opened: entry.kind === "presentation_opened",
-        totalSeconds: 0,
-        tabs: [],
-      });
-      continue;
-    }
-
-    if (entry.kind !== "tab_view") continue;
-
-    let session = [...sessions]
-      .reverse()
-      .find(
-        (item) =>
-          !entry.propertyName ||
-          item.propertyName === entry.propertyName ||
-          item.propertyName === "Apresentação",
-      );
-
-    if (!session) {
-      session = {
-        id: entry.id,
-        at: entry.at,
-        propertyName: entry.propertyName ?? "Apresentação",
-        opened: true,
-        totalSeconds: 0,
-        tabs: [],
-      };
-      sessions.push(session);
-    }
-
-    session.opened = true;
-    const seconds = entry.seconds ?? 0;
-    session.totalSeconds += seconds;
-    if (entry.tabId) {
-      const existing = session.tabs.find((tab) => tab.tabId === entry.tabId);
-      if (existing) {
-        existing.seconds += seconds;
-      } else {
-        session.tabs.push({ tabId: entry.tabId, seconds });
-      }
-    }
-  }
-
-  return sessions.sort(
-    (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime(),
-  );
-}
-
 export function LeadHistoryPage() {
   const { leadId = "" } = useParams();
   const navigate = useNavigate();
@@ -232,6 +190,15 @@ export function LeadHistoryPage() {
   const [editingImpulso, setEditingImpulso] = useState<LeadImpulso | null>(
     null,
   );
+  const [presentations, setPresentations] = useState<LeadPresentation[]>([]);
+  const [presentationsLoading, setPresentationsLoading] = useState(false);
+  const [editingPresentation, setEditingPresentation] =
+    useState<LeadPresentation | null>(null);
+  const [confirmingPresentationToken, setConfirmingPresentationToken] =
+    useState<string | null>(null);
+  const [deletingPresentationToken, setDeletingPresentationToken] = useState<
+    string | null
+  >(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletingClient, setDeletingClient] = useState(false);
 
@@ -264,10 +231,22 @@ export function LeadHistoryPage() {
     };
   }, [lead?.id]);
 
-  const accesses = useMemo(
-    () => (lead ? buildAccessSessions(lead.history ?? []) : []),
-    [lead],
-  );
+  useEffect(() => {
+    if (!lead?.id) {
+      setPresentations([]);
+      return;
+    }
+    let cancelled = false;
+    setPresentationsLoading(true);
+    void reloadPresentations(lead.id, (rows) => {
+      if (!cancelled) setPresentations(rows);
+    }).finally(() => {
+      if (!cancelled) setPresentationsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [lead?.id]);
 
   if (authLoading || leadsLoading) {
     return null;
@@ -339,6 +318,36 @@ export function LeadHistoryPage() {
       );
     } finally {
       setDeletingImpulsoId(null);
+    }
+  }
+
+  async function handleDeletePresentation(presentation: LeadPresentation) {
+    if (!lead || deletingPresentationToken) return;
+    if (confirmingPresentationToken !== presentation.token) {
+      setConfirmingPresentationToken(presentation.token);
+      return;
+    }
+    setDeletingPresentationToken(presentation.token);
+    setPresentations((current) =>
+      current.filter((row) => row.token !== presentation.token),
+    );
+    setConfirmingPresentationToken(null);
+    try {
+      await api.deletePresentation(presentation.token);
+    } catch (err) {
+      setPresentations((current) =>
+        [...current, presentation].sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        ),
+      );
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível apagar a apresentação.",
+      );
+    } finally {
+      setDeletingPresentationToken(null);
     }
   }
 
@@ -602,42 +611,109 @@ export function LeadHistoryPage() {
             )}
           </section>
 
-          <h2 className="lead-history__title">Apresentações rastreáveis</h2>
-
-          {accesses.length === 0 ? (
-            <p className="lead-history__empty">Nenhum acesso registrado ainda.</p>
-          ) : (
-            <ul className="lead-history__list">
-              {accesses.map((access) => {
-                const { date, time } = formatDateTime(access.at);
-                return (
-                  <li key={access.id} className="lead-history__item">
-                    <div className="lead-history__item-head">
-                      <p className="lead-history__property">{access.propertyName}</p>
-                      <p className="lead-history__when">
-                        {date} · {time}
-                      </p>
-                    </div>
-                    <p className="lead-history__meta">
-                      {access.opened
-                        ? `Ficou ${formatDuration(access.totalSeconds)}`
-                        : "Link ainda não aberto"}
-                    </p>
-                    <p className="lead-history__tabs">
-                      {access.tabs.length === 0
-                        ? "Nenhuma aba registrada"
-                        : access.tabs
-                            .map(
-                              (tab) =>
-                                `${tabLabel(tab.tabId)} (${formatDuration(tab.seconds)})`,
-                            )
-                            .join(" · ")}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <section
+            className="lead-history__impulsos-box"
+            aria-label="Apresentações rastreáveis"
+          >
+            <div className="lead-history__impulsos-head">
+              <h2 className="lead-history__title">Apresentações rastreáveis</h2>
+            </div>
+            {presentationsLoading ? (
+              <p className="lead-history__empty">Carregando apresentações…</p>
+            ) : presentations.length === 0 ? (
+              <p className="lead-history__empty">
+                Nenhum acesso registrado ainda.
+              </p>
+            ) : (
+              <ul className="lead-history__impulsos-list">
+                {presentations.map((presentation) => {
+                  const { date, time } = formatDateTime(presentation.createdAt);
+                  const confirming =
+                    confirmingPresentationToken === presentation.token;
+                  return (
+                    <li
+                      key={presentation.token}
+                      className="lead-history__impulso-row"
+                    >
+                      <div className="lead-history__impulso-body">
+                        <p className="lead-history__impulso-when">
+                          {date} · {time}
+                        </p>
+                        <p className="lead-history__impulso-message">
+                          {presentation.propertyName}
+                        </p>
+                      </div>
+                      <div className="lead-history__impulso-actions">
+                        {confirming ? (
+                          <>
+                            <button
+                              type="button"
+                              className="lead-history__impulso-edit"
+                              onClick={() =>
+                                setConfirmingPresentationToken(null)
+                              }
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="button"
+                              className="lead-history__impulso-delete"
+                              disabled={
+                                deletingPresentationToken ===
+                                presentation.token
+                              }
+                              onClick={() => {
+                                void handleDeletePresentation(presentation);
+                              }}
+                            >
+                              Confirmar
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="lead-history__impulso-edit"
+                              onClick={() =>
+                                setEditingPresentation(presentation)
+                              }
+                            >
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              className="lead-history__impulso-delete"
+                              disabled={
+                                deletingPresentationToken ===
+                                presentation.token
+                              }
+                              onClick={() => {
+                                void handleDeletePresentation(presentation);
+                              }}
+                            >
+                              Apagar
+                            </button>
+                            <a
+                              className="lead-history__impulso-send"
+                              href={presentationWhatsAppHref(
+                                lead.phone,
+                                lead.name,
+                                presentation,
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              Enviar
+                            </a>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
 
           <div className="lead-history__delete">
             {confirmDelete ? (
@@ -692,6 +768,30 @@ export function LeadHistoryPage() {
             setEditingImpulso(null);
             void reloadImpulsos(lead.id, setImpulsos);
             void refreshAgenda().catch(() => undefined);
+          }}
+        />
+      ) : null}
+
+      {editingPresentation ? (
+        <PresentationEditComposer
+          token={editingPresentation.token}
+          propertyName={editingPresentation.propertyName}
+          propertyId={editingPresentation.propertyId}
+          link={`${window.location.origin}/p/${editingPresentation.token}`}
+          onClose={() => setEditingPresentation(null)}
+          onSaved={(next) => {
+            setPresentations((current) =>
+              current.map((row) =>
+                row.token === editingPresentation.token
+                  ? {
+                      ...row,
+                      propertyName: next.propertyName,
+                      propertyId: next.propertyId,
+                    }
+                  : row,
+              ),
+            );
+            setEditingPresentation(null);
           }}
         />
       ) : null}
