@@ -602,7 +602,7 @@ export function LeadHistoryPage() {
             )}
           </section>
 
-          <h2 className="lead-history__title">Acessos à apresentação</h2>
+          <h2 className="lead-history__title">Apresentações rastreáveis</h2>
 
           {accesses.length === 0 ? (
             <p className="lead-history__empty">Nenhum acesso registrado ainda.</p>
