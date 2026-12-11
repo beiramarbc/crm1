@@ -11,7 +11,6 @@ import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { ImpulsoComposer } from "../components/ImpulsoComposer";
-import { PresentationEditComposer } from "../components/PresentationEditComposer";
 import { PrimaryButton } from "../components/PrimaryButton";
 import {
   KANBAN_COLUMNS,
@@ -116,16 +115,6 @@ function impulsoWhatsAppHref(
   return `${whatsappUrl(phone)}?text=${encodeURIComponent(parts.join("\n\n"))}`;
 }
 
-function presentationWhatsAppHref(
-  phone: string,
-  leadName: string,
-  presentation: LeadPresentation,
-): string {
-  const link = `${window.location.origin}/p/${presentation.token}`;
-  const text = `Olá${leadName ? ` ${leadName}` : ""}! Segue a apresentação: ${link}`;
-  return `${whatsappUrl(phone)}?text=${encodeURIComponent(text)}`;
-}
-
 function PhoneIcon() {
   return (
     <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
@@ -205,8 +194,6 @@ export function LeadHistoryPage() {
   );
   const [presentations, setPresentations] = useState<LeadPresentation[]>([]);
   const [presentationsLoading, setPresentationsLoading] = useState(false);
-  const [editingPresentation, setEditingPresentation] =
-    useState<LeadPresentation | null>(null);
   const [confirmingPresentationToken, setConfirmingPresentationToken] =
     useState<string | null>(null);
   const [deletingPresentationToken, setDeletingPresentationToken] = useState<
@@ -692,42 +679,18 @@ export function LeadHistoryPage() {
                             </button>
                           </>
                         ) : (
-                          <>
-                            <button
-                              type="button"
-                              className="lead-history__impulso-edit"
-                              onClick={() =>
-                                setEditingPresentation(presentation)
-                              }
-                            >
-                              Editar
-                            </button>
-                            <button
-                              type="button"
-                              className="lead-history__impulso-delete"
-                              disabled={
-                                deletingPresentationToken ===
-                                presentation.token
-                              }
-                              onClick={() => {
-                                void handleDeletePresentation(presentation);
-                              }}
-                            >
-                              Apagar
-                            </button>
-                            <a
-                              className="lead-history__impulso-send"
-                              href={presentationWhatsAppHref(
-                                lead.phone,
-                                lead.name,
-                                presentation,
-                              )}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Enviar
-                            </a>
-                          </>
+                          <button
+                            type="button"
+                            className="lead-history__impulso-delete"
+                            disabled={
+                              deletingPresentationToken === presentation.token
+                            }
+                            onClick={() => {
+                              void handleDeletePresentation(presentation);
+                            }}
+                          >
+                            Apagar
+                          </button>
                         )}
                       </div>
                     </li>
@@ -794,29 +757,6 @@ export function LeadHistoryPage() {
         />
       ) : null}
 
-      {editingPresentation ? (
-        <PresentationEditComposer
-          token={editingPresentation.token}
-          propertyName={editingPresentation.propertyName}
-          propertyId={editingPresentation.propertyId}
-          link={`${window.location.origin}/p/${editingPresentation.token}`}
-          onClose={() => setEditingPresentation(null)}
-          onSaved={(next) => {
-            setPresentations((current) =>
-              current.map((row) =>
-                row.token === editingPresentation.token
-                  ? {
-                      ...row,
-                      propertyName: next.propertyName,
-                      propertyId: next.propertyId,
-                    }
-                  : row,
-              ),
-            );
-            setEditingPresentation(null);
-          }}
-        />
-      ) : null}
     </div>
   );
 }
