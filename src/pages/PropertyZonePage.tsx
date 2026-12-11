@@ -73,11 +73,8 @@ export function PropertyZonePage() {
         <span className="imoveis-header__spacer" />
       </header>
 
-      <main className="imoveis-main">
-        <section className="imoveis-section" aria-label={title}>
-          <h2 className="imoveis-section__heading">
-            <span className="imoveis-section__title">{title}</span>
-          </h2>
+      <main className="imoveis-main imoveis-main--gallery">
+        <section className="imoveis-section imoveis-section--gallery" aria-label={title}>
           <div className="imoveis-gallery">
             <Link
               to={`/imoveis/novo?zona=${zoneId}`}

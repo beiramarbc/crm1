@@ -1118,6 +1118,20 @@ html.keyboard-open .new-property--new-lead {
   overflow-y: hidden;
 }
 
+/* Galeria da categoria: lista começa no topo e rola se houver muitos imóveis. */
+.imoveis-main--gallery {
+  justify-content: flex-start;
+  align-items: stretch;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-top: 0.35rem;
+}
+
+.imoveis-section--gallery {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
 .imoveis-section {
   flex: 0 0 auto;
   min-height: min-content;
@@ -1179,8 +1193,11 @@ html.keyboard-open .new-property--new-lead {
 .imoveis-gallery {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  justify-content: start;
+  justify-items: center;
   column-gap: 0.55rem;
   row-gap: 0.55rem;
+  width: 100%;
 }
 
 .imoveis-gallery .imoveis-tile {
@@ -1188,6 +1205,8 @@ html.keyboard-open .new-property--new-lead {
   grid-template-rows: auto auto;
   grid-row: auto;
   min-width: 0;
+  width: 100%;
+  justify-items: center;
 }
 
 .imoveis-section__rows {
