@@ -5,7 +5,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import type { AgendaEvent } from "../agenda/AgendaContext";
 
 function startOfDay(date: Date): Date {
@@ -79,14 +79,22 @@ type AvisosPanelProps = {
   className?: string;
 };
 
-const HANDLE_HEIGHT_PX = 28;
+const HANDLE_HEIGHT_PX = 30;
+const DRAG_THRESHOLD_PX = 6;
 const CRM_HOJE_HREF = "/inicio?periodo=hoje";
 
 export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
+  const navigate = useNavigate();
   const upcoming = upcomingAgendaAvisos(events);
   const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
-  const draggingRef = useRef(false);
+  const listDragRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startScroll: number;
+    dragged: boolean;
+  } | null>(null);
+  const scrubDragRef = useRef(false);
   const [handleTop, setHandleTop] = useState(0);
   const [canScroll, setCanScroll] = useState(false);
 
@@ -119,6 +127,14 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
     };
   }, [syncFromScroll, upcoming.length]);
 
+  function clampScroll(next: number) {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    scroller.scrollTop = Math.min(maxScroll, Math.max(0, next));
+    syncFromScroll();
+  }
+
   function scrollFromClientY(clientY: number) {
     const scroller = scrollRef.current;
     const track = trackRef.current;
@@ -129,30 +145,68 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
       travel,
       Math.max(0, clientY - rect.top - HANDLE_HEIGHT_PX / 2),
     );
-    const ratio = top / travel;
-    const maxScroll = scroller.scrollHeight - scroller.clientHeight;
-    scroller.scrollTop = ratio * Math.max(0, maxScroll);
+    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    scroller.scrollTop = (top / travel) * maxScroll;
     setHandleTop(top);
+  }
+
+  function onListPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    listDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startScroll: scroller.scrollTop,
+      dragged: false,
+    };
+    scroller.setPointerCapture(event.pointerId);
+  }
+
+  function onListPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = listDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dy = event.clientY - drag.startY;
+    if (!drag.dragged && Math.abs(dy) < DRAG_THRESHOLD_PX) return;
+    drag.dragged = true;
+    event.preventDefault();
+    // Arrastar o dedo para cima revela os próximos da agenda.
+    clampScroll(drag.startScroll - dy);
+  }
+
+  function onListPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = listDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const wasDrag = drag.dragged;
+    listDragRef.current = null;
+    try {
+      scrollRef.current?.releasePointerCapture(event.pointerId);
+    } catch {
+      // ignore
+    }
+    if (!wasDrag) {
+      navigate(CRM_HOJE_HREF);
+    }
   }
 
   function onHandlePointerDown(event: ReactPointerEvent<HTMLButtonElement>) {
     if (!canScroll) return;
     event.preventDefault();
     event.stopPropagation();
-    draggingRef.current = true;
+    scrubDragRef.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
     scrollFromClientY(event.clientY);
   }
 
   function onHandlePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (!draggingRef.current) return;
+    if (!scrubDragRef.current) return;
     event.preventDefault();
     scrollFromClientY(event.clientY);
   }
 
   function onHandlePointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
+    if (!scrubDragRef.current) return;
+    scrubDragRef.current = false;
     try {
       event.currentTarget.releasePointerCapture(event.pointerId);
     } catch {
@@ -173,16 +227,17 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
             role="region"
             aria-label="Lista de próximos impulsos"
             tabIndex={0}
+            onPointerDown={onListPointerDown}
+            onPointerMove={onListPointerMove}
+            onPointerUp={onListPointerUp}
+            onPointerCancel={onListPointerUp}
           >
             <ul className="imoveis-notes__list">
               {upcoming.map((event) => (
                 <li key={event.id}>
-                  <Link
-                    to={CRM_HOJE_HREF}
-                    className="imoveis-notes__item imoveis-notes__item--row"
-                  >
+                  <span className="imoveis-notes__item imoveis-notes__item--row">
                     {formatAvisoLine(event)}
-                  </Link>
+                  </span>
                 </li>
               ))}
             </ul>
