@@ -83,6 +83,10 @@ export function NewPropertyPage() {
     return <Navigate to="/login" replace />;
   }
 
+  if (!user.canCreateProperty) {
+    return <Navigate to="/imoveis" replace />;
+  }
+
   function pickFile(
     event: ChangeEvent<HTMLInputElement>,
     options: {

@@ -18,7 +18,9 @@ export function LoginPage() {
   }
 
   if (user) {
-    return <Navigate to="/imoveis" replace />;
+    return (
+      <Navigate to={user.role === "gerente" ? "/admin" : "/imoveis"} replace />
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -52,6 +54,8 @@ export function LoginPage() {
       footer={
         <p className="auth-linkline">
           Corretor novo? <Link to="/cadastro">Cadastre-se</Link>
+          <br />
+          <Link to="/admin/login">Sou administrador</Link>
         </p>
       }
     >

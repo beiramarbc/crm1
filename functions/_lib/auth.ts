@@ -10,6 +10,9 @@ export type BrokerRow = {
   photo_data?: string | null;
   photo_mime?: string | null;
   personality?: string | null;
+  can_create_property?: number | null;
+  invite_token?: string | null;
+  invite_expires_at?: string | null;
 };
 
 export type SessionUser = {
@@ -20,6 +23,7 @@ export type SessionUser = {
   role: BrokerRole;
   personality: string;
   photoUrl?: string;
+  canCreateProperty: boolean;
 };
 
 const SESSION_COOKIE = "beiramar_session";
@@ -92,14 +96,17 @@ export async function verifyPassword(
 
 export function mapBroker(row: BrokerRow): SessionUser {
   const hasPhoto = Boolean(row.photo_data && row.photo_mime);
+  const role = row.role === "gerente" ? "gerente" : "corretor";
   return {
     email: row.email,
     firstName: row.first_name,
     lastName: row.last_name,
     phone: row.phone,
-    role: row.role === "gerente" ? "gerente" : "corretor",
+    role,
     personality: row.personality ?? "",
     photoUrl: hasPhoto ? `/api/profile/photo?v=${encodeURIComponent(row.email)}` : undefined,
+    canCreateProperty:
+      role === "gerente" || Number(row.can_create_property ?? 1) === 1,
   };
 }
 
@@ -159,7 +166,8 @@ export async function getSessionUser(
   const row = await db
     .prepare(
       `SELECT b.email, b.first_name, b.last_name, b.phone, b.password_hash, b.role,
-              b.photo_data, b.photo_mime, b.personality
+              b.photo_data, b.photo_mime, b.personality, b.can_create_property,
+              b.invite_token, b.invite_expires_at
        FROM sessions s
        JOIN brokers b ON b.email = s.broker_email
        WHERE s.token = ? AND s.expires_at > ?`,
@@ -190,8 +198,8 @@ export async function ensureGerenteBootstrap(
   if (!existing) {
     await db
       .prepare(
-        `INSERT INTO brokers (email, first_name, last_name, phone, password_hash, role, updated_at)
-         VALUES (?, 'Maicon', 'Fonseca', '', ?, 'gerente', ?)`,
+        `INSERT INTO brokers (email, first_name, last_name, phone, password_hash, role, can_create_property, updated_at)
+         VALUES (?, 'Maicon', 'Fonseca', '', ?, 'gerente', 1, ?)`,
       )
       .bind(email, hash, updatedAt)
       .run();

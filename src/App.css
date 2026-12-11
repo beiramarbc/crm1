@@ -4492,3 +4492,317 @@ html[data-theme="light"] .imoveis-section__vitrine {
   background: rgba(15, 23, 42, 0.06);
   color: #0f172a;
 }
+
+.auth-shell__badge {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.admin-shell {
+  min-height: 100dvh;
+  padding: 1.25rem 1.1rem 2.5rem;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(47, 124, 246, 0.12), transparent 42%),
+    radial-gradient(ellipse at 88% 8%, rgba(226, 59, 107, 0.1), transparent 40%),
+    linear-gradient(180deg, #0b0d12 0%, #12151d 48%, #0b0d12 100%);
+  color: #f4f7fb;
+}
+
+.admin-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+}
+
+.admin-header__eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(244, 247, 251, 0.55);
+}
+
+.admin-header__title {
+  margin: 0.2rem 0 0.35rem;
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  letter-spacing: -0.03em;
+}
+
+.admin-header__sub {
+  margin: 0;
+  max-width: 28rem;
+  color: rgba(244, 247, 251, 0.68);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.admin-header__actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.admin-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  text-decoration: none;
+  font-size: 0.88rem;
+}
+
+.admin-link-btn--ghost {
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+
+.admin-banner {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.9rem;
+  background: rgba(47, 124, 246, 0.16);
+  border: 1px solid rgba(47, 124, 246, 0.28);
+  color: #dceaff;
+  word-break: break-word;
+}
+
+.admin-banner--error {
+  background: rgba(226, 59, 107, 0.16);
+  border-color: rgba(226, 59, 107, 0.3);
+  color: #ffd7e3;
+}
+
+.admin-card {
+  margin-bottom: 1rem;
+  padding: 1.1rem 1.05rem 1.2rem;
+  border-radius: 1.25rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(10px);
+}
+
+.admin-card h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+}
+
+.admin-card__hint {
+  margin: 0 0 1rem;
+  color: rgba(244, 247, 251, 0.62);
+  font-size: 0.9rem;
+}
+
+.admin-form__grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  margin-bottom: 0.85rem;
+}
+
+.admin-form .field__label {
+  color: rgba(244, 247, 251, 0.78);
+}
+
+.admin-form .field__input {
+  background: rgba(8, 10, 14, 0.55);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.admin-check {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  margin: 0 0 1rem;
+  color: rgba(244, 247, 251, 0.84);
+  font-size: 0.92rem;
+}
+
+.admin-broker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin-broker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 0.85rem 0.9rem;
+  border-radius: 1rem;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.admin-broker strong,
+.admin-broker span {
+  display: block;
+}
+
+.admin-broker strong {
+  margin-bottom: 0.2rem;
+}
+
+.admin-broker span {
+  color: rgba(244, 247, 251, 0.62);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.admin-broker__status {
+  margin-top: 0.35rem !important;
+  color: rgba(244, 247, 251, 0.78) !important;
+}
+
+.admin-broker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.admin-mini-btn {
+  min-height: 2.15rem;
+  padding: 0 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.admin-mini-btn--accent {
+  background: rgba(47, 124, 246, 0.28);
+  border-color: rgba(47, 124, 246, 0.4);
+}
+
+.admin-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+}
+
+.admin-empty {
+  margin: 0.35rem 0 0;
+  color: rgba(244, 247, 251, 0.55);
+  font-size: 0.9rem;
+}
+
+.admin-bars {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.admin-bars__row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 7.5rem) 1fr auto;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.admin-bars__label,
+.admin-bars__value {
+  font-size: 0.82rem;
+  color: rgba(244, 247, 251, 0.78);
+}
+
+.admin-bars__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-bars__track {
+  height: 0.55rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.admin-bars__fill {
+  height: 100%;
+  min-width: 0.2rem;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2f7cf6, #5aa2ff);
+}
+
+.admin-top-client {
+  margin-top: 0.75rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.admin-top-client strong {
+  font-size: 1.15rem;
+}
+
+.admin-top-client span {
+  color: rgba(244, 247, 251, 0.66);
+  font-size: 0.9rem;
+}
+
+.admin-top-client__score {
+  margin-top: 0.35rem;
+  color: #9ec3ff !important;
+  font-weight: 600;
+}
+
+html[data-theme="light"] .admin-shell {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(47, 124, 246, 0.14), transparent 40%),
+    linear-gradient(180deg, #eef3f9 0%, #f7f9fc 55%, #eef2f7 100%);
+  color: #111827;
+}
+
+html[data-theme="light"] .admin-header__eyebrow,
+html[data-theme="light"] .admin-header__sub,
+html[data-theme="light"] .admin-card__hint,
+html[data-theme="light"] .admin-empty,
+html[data-theme="light"] .admin-broker span,
+html[data-theme="light"] .admin-bars__label,
+html[data-theme="light"] .admin-bars__value,
+html[data-theme="light"] .admin-top-client span {
+  color: rgba(17, 24, 39, 0.62);
+}
+
+html[data-theme="light"] .admin-card {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+html[data-theme="light"] .admin-broker,
+html[data-theme="light"] .admin-bars__track {
+  background: rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="light"] .admin-link-btn,
+html[data-theme="light"] .admin-mini-btn {
+  color: #111827;
+  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.8);
+}
+
+html[data-theme="light"] .admin-form .field__input {
+  background: #fff;
+  color: #111;
+}

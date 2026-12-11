@@ -18,6 +18,7 @@ export type AuthUser = {
   role: UserRole;
   personality: string;
   photoUrl?: string;
+  canCreateProperty: boolean;
 };
 
 type AuthContextValue = {
@@ -25,7 +26,15 @@ type AuthContextValue = {
   loading: boolean;
   isGerente: boolean;
   login: (email: string, password: string) => Promise<void>;
+  adminLogin: (email: string, password: string) => Promise<void>;
   signup: (data: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }) => Promise<void>;
+  adminSignup: (data: {
     firstName: string;
     lastName: string;
     email: string;
@@ -45,14 +54,17 @@ type AuthContextValue = {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function normalizeUser(raw: Partial<AuthUser> & { email: string }): AuthUser {
+  const role = raw.role === "gerente" ? "gerente" : "corretor";
   return {
     firstName: raw.firstName ?? "",
     lastName: raw.lastName ?? "",
     email: raw.email,
     phone: raw.phone ?? "",
-    role: raw.role === "gerente" ? "gerente" : "corretor",
+    role,
     personality: raw.personality ?? "",
     photoUrl: raw.photoUrl || undefined,
+    canCreateProperty:
+      role === "gerente" || raw.canCreateProperty !== false,
   };
 }
 
@@ -86,8 +98,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { user: next } = await api.login(email, password);
         setUser(normalizeUser(next));
       },
+      async adminLogin(email, password) {
+        const { user: next } = await api.adminLogin(email, password);
+        setUser(normalizeUser(next));
+      },
       async signup(data) {
         const { user: next } = await api.signup(data);
+        setUser(normalizeUser(next));
+      },
+      async adminSignup(data) {
+        const { user: next } = await api.adminSignup(data);
         setUser(normalizeUser(next));
       },
       async logout() {

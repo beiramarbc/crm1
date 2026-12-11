@@ -34,7 +34,7 @@ function PropertyTile({ property }: { property: Property }) {
 }
 
 export function PropertiesHomePage() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isGerente } = useAuth();
   const { sections, propertiesByZone } = useProperties();
   const { events } = useAgenda();
   const {
@@ -54,12 +54,26 @@ export function PropertiesHomePage() {
   const rawName = user.firstName?.trim() || "corretor";
   const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
   const badgeCount = unreadCount > 0 ? 1 : 0;
+  const canCreateProperty = user.canCreateProperty !== false;
 
   return (
     <div className="imoveis-shell">
       <header className="imoveis-header">
         <h1 className="imoveis-header__greeting">Olá, {firstName}</h1>
         <div className="imoveis-header__actions">
+          {isGerente ? (
+            <Link to="/admin" className="imoveis-icon-btn" aria-label="Admin">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  d="M4 7.5h16M4 12h16M4 16.5h10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </Link>
+          ) : null}
           <ThemeToggleButton />
           <button
             type="button"
@@ -133,6 +147,7 @@ export function PropertiesHomePage() {
               </h2>
               <div className="imoveis-section__rows">
                 <div className="imoveis-grid">
+                  {canCreateProperty ? (
                   <Link
                     to={`/imoveis/novo?zona=${section.id}`}
                     className="imoveis-tile"
@@ -147,6 +162,7 @@ export function PropertiesHomePage() {
                       &nbsp;
                     </span>
                   </Link>
+                  ) : null}
                   {topRow.map((property) => (
                     <PropertyTile key={property.id} property={property} />
                   ))}

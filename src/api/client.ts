@@ -2,12 +2,31 @@ import type { AgendaEvent } from "../agenda/AgendaContext";
 import type { AuthUser } from "../auth/AuthContext";
 import type { PresentationSession, TabVisit } from "../crm/PresentationsContext";
 import type { VitrineSession, VitrineVisit } from "../crm/VitrinesContext";
-import type { Lead, LeadHistoryEntry } from "../data/kanban";
+import type { ColumnId, Lead, LeadHistoryEntry } from "../data/kanban";
 import type {
   Property,
   PropertyTabContent,
   PropertyZone,
 } from "../data/properties";
+
+export type AdminBroker = AuthUser & {
+  invitePending: boolean;
+  accessUrl?: string;
+};
+
+export type AdminStats = {
+  clientsPerBroker: Array<{ email: string; name: string; count: number }>;
+  impulsosPerBroker: Array<{ email: string; name: string; count: number }>;
+  clientsPerStage: Array<{ columnId: ColumnId; title: string; count: number }>;
+  topClient: {
+    leadId: number;
+    name: string;
+    phone: string;
+    brokerEmail: string;
+    brokerName: string;
+    impulsos: number;
+  } | null;
+};
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/${path}`, {
@@ -56,6 +75,26 @@ export const api = {
     });
   },
 
+  adminLogin(email: string, password: string): Promise<{ user: AuthUser }> {
+    return request("admin/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  },
+
+  adminSignup(input: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }): Promise<{ user: AuthUser }> {
+    return request("admin/signup", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
   logout(): Promise<{ ok: boolean }> {
     return request("auth/logout", { method: "POST", body: "{}" });
   },
@@ -73,8 +112,60 @@ export const api = {
     });
   },
 
-  listBrokers(): Promise<AuthUser[]> {
+  listBrokers(): Promise<AdminBroker[]> {
     return request("brokers");
+  },
+
+  createBroker(input: {
+    firstName: string;
+    lastName?: string;
+    email: string;
+    phone: string;
+    canCreateProperty?: boolean;
+  }): Promise<{ broker: AdminBroker; accessUrl: string }> {
+    return request("brokers", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateBroker(
+    email: string,
+    input: { canCreateProperty: boolean },
+  ): Promise<{ broker: AdminBroker }> {
+    return request(`brokers/${encodeURIComponent(email)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  inviteBroker(email: string): Promise<{ broker: AdminBroker; accessUrl: string }> {
+    return request(`brokers/${encodeURIComponent(email)}/invite`, {
+      method: "POST",
+      body: "{}",
+    });
+  },
+
+  getInvite(token: string): Promise<{
+    email: string;
+    firstName: string;
+    lastName: string;
+  }> {
+    return request(`invite/${encodeURIComponent(token)}`);
+  },
+
+  acceptInvite(
+    token: string,
+    password: string,
+  ): Promise<{ user: AuthUser }> {
+    return request(`invite/${encodeURIComponent(token)}`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+  },
+
+  adminStats(): Promise<AdminStats> {
+    return request("admin/stats");
   },
 
   listProperties(): Promise<Property[]> {

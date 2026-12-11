@@ -412,13 +412,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const row = await db
           .prepare(
             `SELECT email, first_name, last_name, phone, password_hash, role,
-                    photo_data, photo_mime, personality
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
              FROM brokers WHERE email = ?`,
           )
           .bind(email)
           .first<BrokerRow>();
         if (!row?.password_hash) {
           return bad("E-mail ou senha incorretos.", 401);
+        }
+        if (row.role === "gerente") {
+          return bad(
+            "Administradores entram pelo login admin em /admin/login.",
+            403,
+          );
         }
         const ok = await verifyPassword(password, row.password_hash);
         if (!ok) return bad("E-mail ou senha incorretos.", 401);
@@ -470,8 +477,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const updatedAt = new Date().toISOString();
         await db
           .prepare(
-            `INSERT INTO brokers (email, first_name, last_name, phone, password_hash, role, updated_at)
-             VALUES (?, ?, ?, ?, ?, 'corretor', ?)`,
+            `INSERT INTO brokers (email, first_name, last_name, phone, password_hash, role, can_create_property, updated_at)
+             VALUES (?, ?, ?, ?, ?, 'corretor', 1, ?)`,
           )
           .bind(email, firstName, lastName, phone, passwordHash, updatedAt)
           .run();
@@ -495,11 +502,288 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               phone,
               role: "corretor" as const,
               personality: "",
+              canCreateProperty: true,
             },
           },
           201,
           { "set-cookie": sessionCookie(token, expires, secureCookie) },
         );
+      }
+    }
+
+    // ——— Admin (cadastro/login separados do corretor) ———
+    if (resource === "admin") {
+      if (id === "signup" && request.method === "POST") {
+        const body = await readJson<{
+          firstName?: string;
+          lastName?: string;
+          email?: string;
+          phone?: string;
+          password?: string;
+        }>(request);
+        const email = body?.email?.trim().toLowerCase();
+        const password = body?.password ?? "";
+        const firstName = body?.firstName?.trim() ?? "";
+        const lastName = body?.lastName?.trim() ?? "";
+        const phone = body?.phone?.trim() ?? "";
+        if (!email || !password || !firstName) {
+          return bad("Preencha nome, e-mail e senha do administrador.");
+        }
+        if (password.length < 6) {
+          return bad("A senha precisa ter pelo menos 6 caracteres.");
+        }
+
+        const activeAdmin = await db
+          .prepare(
+            `SELECT email FROM brokers
+             WHERE role = 'gerente' AND password_hash != ''
+             LIMIT 1`,
+          )
+          .first<{ email: string }>();
+        if (activeAdmin && activeAdmin.email !== email) {
+          return bad(
+            "Já existe um administrador cadastrado. Use o login admin.",
+            409,
+          );
+        }
+
+        const existing = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<BrokerRow>();
+
+        if (existing && existing.role === "corretor") {
+          return bad(
+            "Este e-mail já está cadastrado como corretor. Use outro e-mail.",
+            409,
+          );
+        }
+        if (existing?.password_hash && existing.role === "gerente") {
+          return bad(
+            "Administrador já cadastrado. Use o login admin.",
+            409,
+          );
+        }
+
+        const passwordHash = await hashPassword(password);
+        const updatedAt = new Date().toISOString();
+        if (existing) {
+          await db
+            .prepare(
+              `UPDATE brokers
+               SET first_name = ?, last_name = ?, phone = ?, password_hash = ?,
+                   role = 'gerente', can_create_property = 1,
+                   invite_token = NULL, invite_expires_at = NULL, updated_at = ?
+               WHERE email = ?`,
+            )
+            .bind(firstName, lastName, phone, passwordHash, updatedAt, email)
+            .run();
+        } else {
+          await db
+            .prepare(
+              `INSERT INTO brokers (
+                 email, first_name, last_name, phone, password_hash, role,
+                 can_create_property, updated_at
+               ) VALUES (?, ?, ?, ?, ?, 'gerente', 1, ?)`,
+            )
+            .bind(email, firstName, lastName, phone, passwordHash, updatedAt)
+            .run();
+        }
+
+        const token = newToken();
+        const expires = sessionExpiry();
+        await db
+          .prepare(
+            `INSERT INTO sessions (token, broker_email, expires_at, created_at)
+             VALUES (?, ?, ?, ?)`,
+          )
+          .bind(token, email, expires.toISOString(), updatedAt)
+          .run();
+
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<BrokerRow>();
+        if (!row) return bad("Não foi possível criar o administrador.", 500);
+        return json(
+          { user: mapBroker(row) },
+          201,
+          { "set-cookie": sessionCookie(token, expires, secureCookie) },
+        );
+      }
+
+      if (id === "login" && request.method === "POST") {
+        const body = await readJson<{ email?: string; password?: string }>(
+          request,
+        );
+        const email = body?.email?.trim().toLowerCase();
+        const password = body?.password ?? "";
+        if (!email || !password) return bad("Informe e-mail e senha.");
+
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<BrokerRow>();
+        if (!row?.password_hash || row.role !== "gerente") {
+          return bad("E-mail ou senha incorretos.", 401);
+        }
+        const ok = await verifyPassword(password, row.password_hash);
+        if (!ok) return bad("E-mail ou senha incorretos.", 401);
+
+        const token = newToken();
+        const expires = sessionExpiry();
+        await db
+          .prepare(
+            `INSERT INTO sessions (token, broker_email, expires_at, created_at)
+             VALUES (?, ?, ?, ?)`,
+          )
+          .bind(token, email, expires.toISOString(), new Date().toISOString())
+          .run();
+
+        return json(
+          { user: mapBroker(row) },
+          200,
+          { "set-cookie": sessionCookie(token, expires, secureCookie) },
+        );
+      }
+
+      if (id === "stats" && request.method === "GET") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!isGerente(user)) return bad("Só o administrador pode ver estes dados.", 403);
+
+        const brokers = await db
+          .prepare(
+            `SELECT email, first_name, last_name FROM brokers
+             WHERE role = 'corretor'
+             ORDER BY first_name ASC`,
+          )
+          .all<{ email: string; first_name: string; last_name: string }>();
+
+        const leadCounts = await db
+          .prepare(
+            `SELECT broker_email AS email, COUNT(*) AS count
+             FROM leads GROUP BY broker_email`,
+          )
+          .all<{ email: string; count: number }>();
+        const impulsoCounts = await db
+          .prepare(
+            `SELECT broker_email AS email, COUNT(*) AS count
+             FROM impulsos GROUP BY broker_email`,
+          )
+          .all<{ email: string; count: number }>();
+        const stageCounts = await db
+          .prepare(
+            `SELECT column_id AS columnId, COUNT(*) AS count
+             FROM leads GROUP BY column_id`,
+          )
+          .all<{ columnId: string; count: number }>();
+        const top = await db
+          .prepare(
+            `SELECT l.id AS leadId, l.name, l.phone, l.broker_email AS brokerEmail,
+                    COUNT(i.id) AS impulsos
+             FROM leads l
+             JOIN impulsos i ON i.lead_id = l.id
+             GROUP BY l.id
+             ORDER BY impulsos DESC
+             LIMIT 1`,
+          )
+          .first<{
+            leadId: number;
+            name: string;
+            phone: string;
+            brokerEmail: string;
+            impulsos: number;
+          }>();
+
+        const brokerName = new Map(
+          (brokers.results ?? []).map((b) => [
+            b.email,
+            `${b.first_name} ${b.last_name}`.trim() || b.email,
+          ]),
+        );
+        // Include gerente names for top client attribution
+        const allNames = await db
+          .prepare(`SELECT email, first_name, last_name FROM brokers`)
+          .all<{ email: string; first_name: string; last_name: string }>();
+        for (const b of allNames.results ?? []) {
+          brokerName.set(
+            b.email,
+            `${b.first_name} ${b.last_name}`.trim() || b.email,
+          );
+        }
+
+        const leadMap = new Map(
+          (leadCounts.results ?? []).map((r) => [r.email, Number(r.count)]),
+        );
+        const impulsoMap = new Map(
+          (impulsoCounts.results ?? []).map((r) => [r.email, Number(r.count)]),
+        );
+
+        const stageTitles: Record<string, string> = {
+          "novos-leads": "Novos leads",
+          "em-atendimento": "Em atendimento",
+          "follow-up": "Follow up",
+          "buscar-opcoes": "Buscar opções",
+          call: "Call",
+          visita: "Visita",
+          fechamento: "Fechamento",
+        };
+        const stageOrder = [
+          "novos-leads",
+          "em-atendimento",
+          "follow-up",
+          "buscar-opcoes",
+          "call",
+          "visita",
+          "fechamento",
+        ];
+        const stageMap = new Map(
+          (stageCounts.results ?? []).map((r) => [r.columnId, Number(r.count)]),
+        );
+
+        return json({
+          clientsPerBroker: (brokers.results ?? []).map((b) => ({
+            email: b.email,
+            name: brokerName.get(b.email) || b.email,
+            count: leadMap.get(b.email) ?? 0,
+          })),
+          impulsosPerBroker: (brokers.results ?? []).map((b) => ({
+            email: b.email,
+            name: brokerName.get(b.email) || b.email,
+            count: impulsoMap.get(b.email) ?? 0,
+          })),
+          clientsPerStage: stageOrder.map((columnId) => ({
+            columnId,
+            title: stageTitles[columnId] || columnId,
+            count: stageMap.get(columnId) ?? 0,
+          })),
+          topClient: top
+            ? {
+                leadId: top.leadId,
+                name: top.name,
+                phone: top.phone,
+                brokerEmail: top.brokerEmail,
+                brokerName: brokerName.get(top.brokerEmail) || top.brokerEmail,
+                impulsos: Number(top.impulsos),
+              }
+            : null,
+        });
       }
     }
 
@@ -599,7 +883,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const row = await db
           .prepare(
             `SELECT email, first_name, last_name, phone, password_hash, role,
-                    photo_data, photo_mime, personality
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
              FROM brokers WHERE email = ?`,
           )
           .bind(user.email)
@@ -609,19 +894,286 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
     }
 
-    // ——— Brokers (gerente lista corretores) ———
-    if (resource === "brokers" && request.method === "GET" && !id) {
-      const user = await requireUser(db, request);
-      if (user instanceof Response) return user;
-      if (!isGerente(user)) return bad("Só o gerente pode listar corretores.", 403);
-      const rows = await db
-        .prepare(
-          `SELECT email, first_name, last_name, phone, password_hash, role,
-                  photo_data, photo_mime, personality
-           FROM brokers ORDER BY role DESC, first_name ASC`,
-        )
-        .all<BrokerRow>();
-      return json((rows.results ?? []).map(mapBroker));
+    // ——— Brokers (admin cadastra e controla corretores) ———
+    if (resource === "brokers") {
+      const mapAdminBroker = (row: BrokerRow, origin: string) => {
+        const mapped = mapBroker(row);
+        const now = new Date().toISOString();
+        const hasInvite =
+          Boolean(row.invite_token) &&
+          (!row.invite_expires_at || row.invite_expires_at > now);
+        return {
+          ...mapped,
+          invitePending: !row.password_hash,
+          accessUrl:
+            hasInvite && row.invite_token
+              ? `${origin}/acesso/${row.invite_token}`
+              : undefined,
+        };
+      };
+
+      if (request.method === "GET" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!isGerente(user)) {
+          return bad("Só o administrador pode listar corretores.", 403);
+        }
+        const rows = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers
+             WHERE role = 'corretor'
+             ORDER BY first_name ASC`,
+          )
+          .all<BrokerRow>();
+        return json(
+          (rows.results ?? []).map((row) => mapAdminBroker(row, url.origin)),
+        );
+      }
+
+      if (request.method === "POST" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!isGerente(user)) {
+          return bad("Só o administrador pode cadastrar corretores.", 403);
+        }
+        const body = await readJson<{
+          firstName?: string;
+          lastName?: string;
+          email?: string;
+          phone?: string;
+          canCreateProperty?: boolean;
+        }>(request);
+        const email = body?.email?.trim().toLowerCase();
+        const firstName = body?.firstName?.trim() ?? "";
+        const lastName = body?.lastName?.trim() ?? "";
+        const phone = body?.phone?.trim() ?? "";
+        const canCreate =
+          body?.canCreateProperty === undefined
+            ? true
+            : Boolean(body.canCreateProperty);
+        if (!email || !firstName || !phone) {
+          return bad("Preencha nome, telefone e e-mail do corretor.");
+        }
+        const existing = await db
+          .prepare(`SELECT email FROM brokers WHERE email = ?`)
+          .bind(email)
+          .first();
+        if (existing) return bad("Este e-mail já está cadastrado.", 409);
+
+        const inviteToken = newToken();
+        const inviteExpires = new Date();
+        inviteExpires.setDate(inviteExpires.getDate() + 14);
+        const updatedAt = new Date().toISOString();
+        await db
+          .prepare(
+            `INSERT INTO brokers (
+               email, first_name, last_name, phone, password_hash, role,
+               can_create_property, invite_token, invite_expires_at, updated_at
+             ) VALUES (?, ?, ?, ?, '', 'corretor', ?, ?, ?, ?)`,
+          )
+          .bind(
+            email,
+            firstName,
+            lastName,
+            phone,
+            canCreate ? 1 : 0,
+            inviteToken,
+            inviteExpires.toISOString(),
+            updatedAt,
+          )
+          .run();
+
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<BrokerRow>();
+        if (!row) return bad("Não foi possível cadastrar o corretor.", 500);
+        const broker = mapAdminBroker(row, url.origin);
+        return json({ broker, accessUrl: broker.accessUrl }, 201);
+      }
+
+      if (request.method === "PATCH" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!isGerente(user)) {
+          return bad("Só o administrador pode alterar corretores.", 403);
+        }
+        const email = decodeURIComponent(id).trim().toLowerCase();
+        const body = await readJson<{ canCreateProperty?: boolean }>(request);
+        if (typeof body?.canCreateProperty !== "boolean") {
+          return bad("Informe se o corretor pode cadastrar imóvel.");
+        }
+        const existing = await db
+          .prepare(
+            `SELECT email, role FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<{ email: string; role: string }>();
+        if (!existing || existing.role !== "corretor") {
+          return bad("Corretor não encontrado.", 404);
+        }
+        await db
+          .prepare(
+            `UPDATE brokers
+             SET can_create_property = ?, updated_at = ?
+             WHERE email = ?`,
+          )
+          .bind(body.canCreateProperty ? 1 : 0, new Date().toISOString(), email)
+          .run();
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<BrokerRow>();
+        if (!row) return bad("Corretor não encontrado.", 404);
+        return json({ broker: mapAdminBroker(row, url.origin) });
+      }
+
+      if (request.method === "POST" && id && action === "invite") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!isGerente(user)) {
+          return bad("Só o administrador pode enviar o link de acesso.", 403);
+        }
+        const email = decodeURIComponent(id).trim().toLowerCase();
+        const existing = await db
+          .prepare(
+            `SELECT email, role FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<{ email: string; role: string }>();
+        if (!existing || existing.role !== "corretor") {
+          return bad("Corretor não encontrado.", 404);
+        }
+        const inviteToken = newToken();
+        const inviteExpires = new Date();
+        inviteExpires.setDate(inviteExpires.getDate() + 14);
+        await db
+          .prepare(
+            `UPDATE brokers
+             SET invite_token = ?, invite_expires_at = ?, updated_at = ?
+             WHERE email = ?`,
+          )
+          .bind(
+            inviteToken,
+            inviteExpires.toISOString(),
+            new Date().toISOString(),
+            email,
+          )
+          .run();
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<BrokerRow>();
+        if (!row) return bad("Corretor não encontrado.", 404);
+        const broker = mapAdminBroker(row, url.origin);
+        return json({ broker, accessUrl: broker.accessUrl ?? `${url.origin}/acesso/${inviteToken}` });
+      }
+    }
+
+    // ——— Convite de acesso do corretor ———
+    if (resource === "invite" && id) {
+      if (request.method === "GET") {
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE invite_token = ?`,
+          )
+          .bind(id)
+          .first<BrokerRow>();
+        if (!row || row.role !== "corretor") {
+          return bad("Link de acesso inválido ou expirado.", 404);
+        }
+        if (
+          row.invite_expires_at &&
+          row.invite_expires_at < new Date().toISOString()
+        ) {
+          return bad("Este link de acesso expirou. Peça um novo ao administrador.", 410);
+        }
+        return json({
+          email: row.email,
+          firstName: row.first_name,
+          lastName: row.last_name,
+        });
+      }
+
+      if (request.method === "POST") {
+        const body = await readJson<{ password?: string }>(request);
+        const password = body?.password ?? "";
+        if (password.length < 6) {
+          return bad("A senha precisa ter pelo menos 6 caracteres.");
+        }
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE invite_token = ?`,
+          )
+          .bind(id)
+          .first<BrokerRow>();
+        if (!row || row.role !== "corretor") {
+          return bad("Link de acesso inválido ou expirado.", 404);
+        }
+        if (
+          row.invite_expires_at &&
+          row.invite_expires_at < new Date().toISOString()
+        ) {
+          return bad("Este link de acesso expirou. Peça um novo ao administrador.", 410);
+        }
+        const passwordHash = await hashPassword(password);
+        const updatedAt = new Date().toISOString();
+        await db
+          .prepare(
+            `UPDATE brokers
+             SET password_hash = ?, invite_token = NULL, invite_expires_at = NULL,
+                 updated_at = ?
+             WHERE email = ?`,
+          )
+          .bind(passwordHash, updatedAt, row.email)
+          .run();
+
+        const token = newToken();
+        const expires = sessionExpiry();
+        await db
+          .prepare(
+            `INSERT INTO sessions (token, broker_email, expires_at, created_at)
+             VALUES (?, ?, ?, ?)`,
+          )
+          .bind(token, row.email, expires.toISOString(), updatedAt)
+          .run();
+
+        return json(
+          {
+            user: mapBroker({
+              ...row,
+              password_hash: passwordHash,
+              invite_token: null,
+              invite_expires_at: null,
+            }),
+          },
+          200,
+          { "set-cookie": sessionCookie(token, expires, secureCookie) },
+        );
+      }
     }
 
     // ——— Property media (R2 / disco local do demo; só o endereço vai no D1) ———
@@ -764,6 +1316,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (request.method === "POST" && !id) {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
+        if (!user.canCreateProperty) {
+          return bad(
+            "Seu acesso não permite cadastrar imóveis. Fale com o administrador.",
+            403,
+          );
+        }
         const body = await readJson<{
           name?: string;
           zone?: string;
