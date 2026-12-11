@@ -4,6 +4,10 @@ import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import {
+  isAgendaScheduledImpulso,
+  nextAgendaImpulso,
+} from "../data/impulsos";
+import {
   KANBAN_COLUMNS,
   type Lead,
   type LeadTemperature,
@@ -47,14 +51,11 @@ function nextImpulsoForLead(
   leadId: number,
   impulsos: ImpulsoRow[],
 ): ImpulsoRow | null {
-  const rows = impulsos
-    .filter((row) => row.leadId === leadId)
-    .slice()
-    .sort(
-      (a, b) =>
-        new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime(),
-    );
-  return rows[0] ?? null;
+  return nextAgendaImpulso(
+    impulsos.filter(
+      (row) => row.leadId === leadId && isAgendaScheduledImpulso(row),
+    ),
+  );
 }
 
 function normalizeName(value: string): string {

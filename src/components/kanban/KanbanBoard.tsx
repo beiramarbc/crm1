@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
+import {
+  isAgendaScheduledImpulso,
+  nextAgendaImpulso,
+} from "../../data/impulsos";
 import { KANBAN_COLUMNS, type ColumnId } from "../../data/kanban";
 import { useLeads } from "../../leads/LeadsContext";
 import { KanbanColumn } from "./KanbanColumn";
 import {
-  isImpulsoInPeriod,
+  isNextImpulsoCoveredByPeriod,
   PERIOD_OPTIONS,
   type PeriodId,
 } from "./periodFilter";
@@ -15,6 +19,7 @@ const COLUMN_IDS = new Set(KANBAN_COLUMNS.map((column) => column.id));
 type ImpulsoRow = {
   leadId?: number;
   startsAt: string;
+  message: string;
 };
 
 const PERIOD_IDS = new Set<PeriodId>(PERIOD_OPTIONS.map((option) => option.id));
@@ -54,10 +59,13 @@ export function KanbanBoard() {
       .then((rows) => {
         if (cancelled) return;
         setImpulsos(
-          rows.map((row) => ({
-            leadId: row.leadId,
-            startsAt: row.startsAt,
-          })),
+          rows
+            .filter(isAgendaScheduledImpulso)
+            .map((row) => ({
+              leadId: row.leadId,
+              startsAt: row.startsAt,
+              message: row.message,
+            })),
         );
       })
       .catch(() => {
@@ -68,41 +76,53 @@ export function KanbanBoard() {
     };
   }, [leads]);
 
-  const impulsosInPeriodByLead = useMemo(() => {
-    const counts = new Map<number, number>();
+  const nextImpulsoByLead = useMemo(() => {
+    const byLead = new Map<number, ImpulsoRow[]>();
     for (const row of impulsos) {
       if (typeof row.leadId !== "number") continue;
-      if (!isImpulsoInPeriod(row.startsAt, period)) continue;
-      counts.set(row.leadId, (counts.get(row.leadId) ?? 0) + 1);
+      const list = byLead.get(row.leadId) ?? [];
+      list.push(row);
+      byLead.set(row.leadId, list);
     }
-    return counts;
-  }, [impulsos, period]);
+    const next = new Map<number, ImpulsoRow>();
+    for (const [leadId, rows] of byLead) {
+      const upcoming = nextAgendaImpulso(rows);
+      if (upcoming) next.set(leadId, upcoming);
+    }
+    return next;
+  }, [impulsos]);
+
+  const leadsVisibleInPeriod = useMemo(() => {
+    const visible = new Set<number>();
+    for (const [leadId, row] of nextImpulsoByLead) {
+      if (isNextImpulsoCoveredByPeriod(row.startsAt, period)) {
+        visible.add(leadId);
+      }
+    }
+    return visible;
+  }, [nextImpulsoByLead, period]);
 
   const visibleLeadsByColumn = useMemo(() => {
     const map = new Map<ColumnId, ReturnType<typeof leadsByColumn>>();
     for (const column of KANBAN_COLUMNS) {
       map.set(
         column.id,
-        leadsByColumn(column.id).filter(
-          (lead) => (impulsosInPeriodByLead.get(lead.id) ?? 0) > 0,
+        leadsByColumn(column.id).filter((lead) =>
+          leadsVisibleInPeriod.has(lead.id),
         ),
       );
     }
     return map;
-  }, [impulsosInPeriodByLead, leadsByColumn]);
+  }, [leadsVisibleInPeriod, leadsByColumn]);
 
   const impulsoCountByColumn = useMemo(() => {
     const totals = new Map<ColumnId, number>();
     for (const column of KANBAN_COLUMNS) {
       const columnLeads = visibleLeadsByColumn.get(column.id) ?? [];
-      const total = columnLeads.reduce(
-        (sum, lead) => sum + (impulsosInPeriodByLead.get(lead.id) ?? 0),
-        0,
-      );
-      totals.set(column.id, total);
+      totals.set(column.id, columnLeads.length);
     }
     return totals;
-  }, [impulsosInPeriodByLead, visibleLeadsByColumn]);
+  }, [visibleLeadsByColumn]);
 
   useEffect(() => {
     if (!focusColumn || !boardRef.current) return;

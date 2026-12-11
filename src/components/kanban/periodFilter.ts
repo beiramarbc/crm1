@@ -47,3 +47,13 @@ export function isImpulsoInPeriod(
   const { start, end } = periodWindow(period, now);
   return day.getTime() >= start.getTime() && day.getTime() <= end.getTime();
 }
+
+/** Card aparece se o próximo impulso da agenda cai no período selecionado. */
+export function isNextImpulsoCoveredByPeriod(
+  nextStartsAt: string | null | undefined,
+  period: PeriodId,
+  now = new Date(),
+): boolean {
+  if (!nextStartsAt) return false;
+  return isImpulsoInPeriod(nextStartsAt, period, now);
+}

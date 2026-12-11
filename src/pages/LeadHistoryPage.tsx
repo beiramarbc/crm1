@@ -14,6 +14,7 @@ import { ImpulsoComposer } from "../components/ImpulsoComposer";
 import { PrimaryButton } from "../components/PrimaryButton";
 import type { TabVisit } from "../crm/PresentationsContext";
 import type { VitrineVisit } from "../crm/VitrinesContext";
+import { isAgendaScheduledImpulso } from "../data/impulsos";
 import {
   KANBAN_COLUMNS,
   type ColumnId,
@@ -55,17 +56,6 @@ type TrackEvent = {
   detail: string;
   seconds?: number;
 };
-
-/** Só impulsos criados na agenda — exclui cadastro automático e registros de compartilhamento. */
-function isAgendaScheduledImpulso(row: {
-  message: string;
-}): boolean {
-  const message = row.message.trim();
-  if (message === "Próximo contato") return false;
-  if (message.startsWith("Apresentação compartilhada:")) return false;
-  if (message.startsWith("Vitrine compartilhada:")) return false;
-  return true;
-}
 
 function reloadImpulsos(
   leadId: number,
