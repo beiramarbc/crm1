@@ -1209,6 +1209,47 @@ html.keyboard-open .new-property--new-lead {
   justify-items: center;
 }
 
+.imoveis-gallery__slot {
+  display: contents;
+}
+
+.imoveis-gallery .imoveis-tile--sortable {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.imoveis-gallery .imoveis-tile--sortable.is-dragging {
+  position: fixed;
+  z-index: 40;
+  margin: 0;
+  cursor: grabbing;
+  pointer-events: none;
+  opacity: 0.96;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+}
+
+.imoveis-gallery .imoveis-tile-placeholder {
+  display: none;
+  pointer-events: none;
+}
+
+.imoveis-gallery .imoveis-tile-placeholder.is-active {
+  display: grid;
+  visibility: hidden;
+}
+
+.imoveis-gallery .imoveis-tile--novo {
+  z-index: 1;
+}
+
+body.imoveis-gallery-dragging {
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
 .imoveis-section__rows {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

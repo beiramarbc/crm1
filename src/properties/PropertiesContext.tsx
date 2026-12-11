@@ -31,8 +31,21 @@ type PropertiesContextValue = {
   getProperty: (id: string) => Property | undefined;
   propertiesByZone: (zone: PropertyZone) => Property[];
   addProperty: (input: NewPropertyInput) => Promise<Property>;
+  reorderZone: (
+    zone: PropertyZone,
+    orderedIds: string[],
+  ) => Promise<void>;
   refresh: () => Promise<void>;
 };
+
+function sortProperties(list: Property[]): Property[] {
+  return [...list].sort((a, b) => {
+    const orderA = a.sortOrder ?? 0;
+    const orderB = b.sortOrder ?? 0;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.id.localeCompare(b.id);
+  });
+}
 
 const PropertiesContext = createContext<PropertiesContextValue | null>(null);
 
@@ -81,15 +94,41 @@ export function PropertiesProvider({ children }: { children: ReactNode }) {
         return properties.find((item) => item.id === id);
       },
       propertiesByZone(zone) {
-        return properties.filter((item) => item.zone === zone);
+        return sortProperties(properties.filter((item) => item.zone === zone));
       },
       async addProperty(input) {
         const next = await api.createProperty(input);
-        setProperties((current) => [
-          next,
-          ...current.filter((p) => p.id !== next.id),
-        ]);
+        setProperties((current) =>
+          sortProperties([
+            ...current.filter((p) => p.id !== next.id),
+            next,
+          ]),
+        );
         return next;
+      },
+      async reorderZone(zone, orderedIds) {
+        const previous = properties;
+        setProperties((current) => {
+          const byId = new Map(current.map((item) => [item.id, item]));
+          const reordered: Property[] = [];
+          for (const [index, id] of orderedIds.entries()) {
+            const item = byId.get(id);
+            if (!item || item.zone !== zone) continue;
+            reordered.push({ ...item, sortOrder: index });
+          }
+          const others = current.filter((item) => item.zone !== zone);
+          return sortProperties([...others, ...reordered]);
+        });
+        try {
+          const rows = await api.reorderProperties(zone, orderedIds);
+          setProperties((current) => {
+            const others = current.filter((item) => item.zone !== zone);
+            return sortProperties([...others, ...rows]);
+          });
+        } catch (error) {
+          setProperties(previous);
+          throw error;
+        }
       },
       refresh,
     }),

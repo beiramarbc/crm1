@@ -24,6 +24,8 @@ export type Property = {
   zone: PropertyZone;
   image: string;
   tabs: PropertyTabContent[];
+  /** Ordem na galeria da zona (menor = mais à esquerda / cima). */
+  sortOrder?: number;
 };
 
 export type PropertySectionMeta = {

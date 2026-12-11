@@ -69,6 +69,7 @@ type PropertyRow = {
   zone: string;
   image: string;
   tabs_json: string;
+  sort_order?: number | null;
 };
 
 type AgendaRow = {
@@ -180,6 +181,7 @@ function mapProperty(row: PropertyRow) {
     zone: row.zone,
     image: row.image,
     tabs: safeJson(row.tabs_json, [] as unknown[]),
+    sortOrder: Number(row.sort_order ?? 0),
   };
 }
 
@@ -611,7 +613,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (user instanceof Response) return user;
         const rows = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json FROM properties ORDER BY created_at ASC, id ASC`,
+            `SELECT id, name, zone, image, tabs_json, sort_order
+             FROM properties
+             ORDER BY sort_order ASC, created_at ASC, id ASC`,
           )
           .all<PropertyRow>();
         return json((rows.results ?? []).map(mapProperty));
@@ -622,12 +626,74 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (user instanceof Response) return user;
         const row = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json FROM properties WHERE id = ?`,
+            `SELECT id, name, zone, image, tabs_json, sort_order
+             FROM properties WHERE id = ?`,
           )
           .bind(id)
           .first<PropertyRow>();
         if (!row) return bad("Imóvel não encontrado", 404);
         return json(mapProperty(row));
+      }
+
+      if (request.method === "PUT" && id === "reorder") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          zone?: string;
+          orderedIds?: string[];
+        }>(request);
+        const zone = body?.zone;
+        const orderedIds = body?.orderedIds;
+        if (
+          zone !== "frente-mar" &&
+          zone !== "quadra-mar" &&
+          zone !== "segunda-quadra"
+        ) {
+          return bad("Zona inválida.");
+        }
+        if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+          return bad("Informe a nova ordem dos imóveis.");
+        }
+        if (orderedIds.some((item) => typeof item !== "string" || !item.trim())) {
+          return bad("Ordem dos imóveis inválida.");
+        }
+        const unique = new Set(orderedIds);
+        if (unique.size !== orderedIds.length) {
+          return bad("Ordem dos imóveis inválida.");
+        }
+        const existing = await db
+          .prepare(`SELECT id FROM properties WHERE zone = ?`)
+          .bind(zone)
+          .all<{ id: string }>();
+        const existingIds = new Set((existing.results ?? []).map((row) => row.id));
+        if (
+          orderedIds.length !== existingIds.size ||
+          orderedIds.some((item) => !existingIds.has(item))
+        ) {
+          return bad("A lista de imóveis não confere com esta zona.");
+        }
+        try {
+          const statements = orderedIds.map((propertyId, index) =>
+            db
+              .prepare(
+                `UPDATE properties SET sort_order = ? WHERE id = ? AND zone = ?`,
+              )
+              .bind(index, propertyId, zone),
+          );
+          await db.batch(statements);
+        } catch (error) {
+          return bad(friendlyServerError(error), 500);
+        }
+        const rows = await db
+          .prepare(
+            `SELECT id, name, zone, image, tabs_json, sort_order
+             FROM properties
+             WHERE zone = ?
+             ORDER BY sort_order ASC, created_at ASC, id ASC`,
+          )
+          .bind(zone)
+          .all<PropertyRow>();
+        return json((rows.results ?? []).map(mapProperty));
       }
 
       if (request.method === "POST" && !id) {
@@ -678,11 +744,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const propertyId = `custom-${Date.now()}`;
         const createdAt = new Date().toISOString();
         const tabsJson = JSON.stringify(body.tabs);
+        const nextOrderRow = await db
+          .prepare(
+            `SELECT COALESCE(MAX(sort_order), -1) + 1 AS next_order
+             FROM properties WHERE zone = ?`,
+          )
+          .bind(body.zone)
+          .first<{ next_order: number }>();
+        const sortOrder = Number(nextOrderRow?.next_order ?? 0);
         try {
           await db
             .prepare(
-              `INSERT INTO properties (id, name, zone, image, tabs_json, created_at)
-               VALUES (?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO properties (id, name, zone, image, tabs_json, created_at, sort_order)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
             )
             .bind(
               propertyId,
@@ -691,6 +765,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               body.image,
               tabsJson,
               createdAt,
+              sortOrder,
             )
             .run();
         } catch (error) {
@@ -703,6 +778,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             zone: body.zone,
             image: body.image,
             tabs_json: tabsJson,
+            sort_order: sortOrder,
           }),
           201,
         );
@@ -1050,7 +1126,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (!row) return bad("Apresentação não encontrada", 404);
         const property = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json FROM properties WHERE id = ?`,
+            `SELECT id, name, zone, image, tabs_json, sort_order FROM properties WHERE id = ?`,
           )
           .bind(row.property_id)
           .first<PropertyRow>();

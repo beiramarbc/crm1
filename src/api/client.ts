@@ -115,6 +115,16 @@ export const api = {
     });
   },
 
+  reorderProperties(
+    zone: PropertyZone,
+    orderedIds: string[],
+  ): Promise<Property[]> {
+    return request("properties/reorder", {
+      method: "PUT",
+      body: JSON.stringify({ zone, orderedIds }),
+    });
+  },
+
   listLeads(brokerEmail?: string | null): Promise<Lead[]> {
     const q = brokerEmail
       ? `?broker=${encodeURIComponent(brokerEmail)}`

@@ -79,17 +79,21 @@ export function friendlyServerError(error: unknown): string {
   if (
     upper.includes("SQLITE_TOOBIG") ||
     upper.includes("TOOBIG") ||
-    upper.includes("D1_ERROR") ||
-    upper.includes("MAX SIZE") ||
     upper.includes("ROW TOO BIG") ||
-    upper.includes("TOO LARGE")
+    (upper.includes("D1_ERROR") &&
+      (upper.includes("TOO BIG") ||
+        upper.includes("TOO LARGE") ||
+        upper.includes("MAX SIZE")))
   ) {
     return "Não foi possível salvar o imóvel. O arquivo ficou grande demais para o cadastro; tente novamente.";
   }
   if (upper.includes("MEDIA") && upper.includes("NOT")) {
     return "Armazenamento de mídia indisponível no momento. Tente de novo em instantes.";
   }
-  if (/^[A-Z0-9_.:-]{8,}$/.test(raw.trim()) || /error code|errno|sql/i.test(raw)) {
+  if (
+    /^[A-Z0-9_.:-]{8,}$/.test(raw.trim()) ||
+    /error code|errno|sql|d1_error|sqlite/i.test(raw)
+  ) {
     return "Não foi possível concluir. Tente novamente.";
   }
   if (raw && !/SQL|D1_|SQLITE|stack|at\s+\//i.test(raw)) {
