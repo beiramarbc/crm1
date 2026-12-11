@@ -57,3 +57,16 @@ export function isNextImpulsoCoveredByPeriod(
   if (!nextStartsAt) return false;
   return isImpulsoInPeriod(nextStartsAt, period, now);
 }
+
+/**
+ * Sem impulso da agenda (ex.: cliente recém-cadastrado), o card fica em Hoje
+ * até agendar um novo impulso; com impulso, segue a data dele.
+ */
+export function isLeadVisibleInPeriod(
+  nextAgendaStartsAt: string | null | undefined,
+  period: PeriodId,
+  now = new Date(),
+): boolean {
+  if (!nextAgendaStartsAt) return period === "hoje";
+  return isNextImpulsoCoveredByPeriod(nextAgendaStartsAt, period, now);
+}

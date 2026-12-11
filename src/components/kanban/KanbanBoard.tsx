@@ -9,7 +9,7 @@ import { KANBAN_COLUMNS, type ColumnId } from "../../data/kanban";
 import { useLeads } from "../../leads/LeadsContext";
 import { KanbanColumn } from "./KanbanColumn";
 import {
-  isNextImpulsoCoveredByPeriod,
+  isLeadVisibleInPeriod,
   PERIOD_OPTIONS,
   type PeriodId,
 } from "./periodFilter";
@@ -94,13 +94,14 @@ export function KanbanBoard() {
 
   const leadsVisibleInPeriod = useMemo(() => {
     const visible = new Set<number>();
-    for (const [leadId, row] of nextImpulsoByLead) {
-      if (isNextImpulsoCoveredByPeriod(row.startsAt, period)) {
-        visible.add(leadId);
+    for (const lead of leads) {
+      const next = nextImpulsoByLead.get(lead.id);
+      if (isLeadVisibleInPeriod(next?.startsAt, period)) {
+        visible.add(lead.id);
       }
     }
     return visible;
-  }, [nextImpulsoByLead, period]);
+  }, [leads, nextImpulsoByLead, period]);
 
   const visibleLeadsByColumn = useMemo(() => {
     const map = new Map<ColumnId, ReturnType<typeof leadsByColumn>>();

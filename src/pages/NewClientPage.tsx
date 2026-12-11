@@ -48,9 +48,10 @@ export function NewClientPage() {
         startsAt: defaultCadastroImpulsoAt().toISOString(),
         message: "Próximo contato",
       });
-      navigate(`/inicio?coluna=${encodeURIComponent(columnId)}`, {
-        replace: true,
-      });
+      navigate(
+        `/inicio?coluna=${encodeURIComponent(columnId)}&periodo=hoje`,
+        { replace: true },
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Não foi possível salvar o cliente.",
