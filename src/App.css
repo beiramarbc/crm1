@@ -1531,17 +1531,11 @@ body.imoveis-gallery-dragging {
   overscroll-behavior: contain;
   scroll-behavior: auto;
   -webkit-overflow-scrolling: touch;
-  scroll-snap-type: y mandatory;
-  scrollbar-width: none;
+  touch-action: pan-y;
+  scroll-snap-type: y proximity;
+  scrollbar-width: thin;
   padding-right: 0.1rem;
   min-width: 0;
-}
-
-.imoveis-notes__scroll--link {
-  display: block;
-  text-decoration: none;
-  color: inherit;
-  cursor: pointer;
 }
 
 .imoveis-notes__scrub {
@@ -1609,7 +1603,6 @@ body.imoveis-gallery-dragging {
   font-size: 0.64rem;
   line-height: var(--tarefas-line);
   scroll-snap-align: start;
-  scroll-snap-stop: always;
   overflow: hidden;
 }
 

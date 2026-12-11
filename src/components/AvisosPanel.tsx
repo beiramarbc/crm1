@@ -80,10 +80,11 @@ type AvisosPanelProps = {
 };
 
 const HANDLE_HEIGHT_PX = 28;
+const CRM_HOJE_HREF = "/inicio?periodo=hoje";
 
 export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
   const upcoming = upcomingAgendaAvisos(events);
-  const scrollRef = useRef<HTMLAnchorElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
   const [handleTop, setHandleTop] = useState(0);
@@ -106,12 +107,13 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
   useEffect(() => {
     const scroller = scrollRef.current;
     if (!scroller) return;
-    syncFromScroll();
+    const frame = window.requestAnimationFrame(() => syncFromScroll());
     scroller.addEventListener("scroll", syncFromScroll, { passive: true });
     const ro = new ResizeObserver(() => syncFromScroll());
     ro.observe(scroller);
     if (trackRef.current) ro.observe(trackRef.current);
     return () => {
+      window.cancelAnimationFrame(frame);
       scroller.removeEventListener("scroll", syncFromScroll);
       ro.disconnect();
     };
@@ -165,35 +167,26 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
         <p>Nenhuma tarefa ainda.</p>
       ) : (
         <div className="imoveis-notes__body" ref={trackRef}>
-          <Link
-            to="/inicio?periodo=hoje"
-            className="imoveis-notes__scroll imoveis-notes__scroll--link"
-            aria-label="Abrir CRM com impulsos de hoje"
+          <div
+            className="imoveis-notes__scroll"
             ref={scrollRef}
-            onClick={(event) => {
-              // Permite rolar a lista sem navegar ao arrastar o dedo.
-              const scroller = scrollRef.current;
-              if (!scroller) return;
-              if (scroller.dataset.didScroll === "1") {
-                event.preventDefault();
-                scroller.dataset.didScroll = "0";
-              }
-            }}
-            onScroll={() => {
-              const scroller = scrollRef.current;
-              if (scroller) scroller.dataset.didScroll = "1";
-            }}
+            role="region"
+            aria-label="Lista de próximos impulsos"
+            tabIndex={0}
           >
             <ul className="imoveis-notes__list">
               {upcoming.map((event) => (
                 <li key={event.id}>
-                  <span className="imoveis-notes__item imoveis-notes__item--row">
+                  <Link
+                    to={CRM_HOJE_HREF}
+                    className="imoveis-notes__item imoveis-notes__item--row"
+                  >
                     {formatAvisoLine(event)}
-                  </span>
+                  </Link>
                 </li>
               ))}
             </ul>
-          </Link>
+          </div>
           <button
             type="button"
             className="imoveis-notes__scrub"
