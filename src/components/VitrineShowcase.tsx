@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   DEFAULT_VITRINE_INFO,
   PROPERTY_SECTIONS_META,
@@ -7,6 +13,8 @@ import {
   type PropertyZone,
 } from "../data/properties";
 import { whatsappUrl } from "../data/kanban";
+
+const SWIPE_THRESHOLD_PX = 48;
 
 type VitrineShowcaseProps = {
   properties: Property[];
@@ -56,6 +64,13 @@ export function VitrineShowcase({
   );
   const [index, setIndex] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const swipeRef = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    swiped: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
 
   useEffect(() => {
     if (initialZone) setZone(initialZone);
@@ -96,11 +111,49 @@ export function VitrineShowcase({
   }
 
   function go(delta: number) {
-    if (zoneProperties.length === 0) return;
+    if (zoneProperties.length < 2) return;
     setIndex((current) => {
       const next = (current + delta + zoneProperties.length) % zoneProperties.length;
       return next;
     });
+  }
+
+  function onSwipePointerDown(event: ReactPointerEvent<HTMLElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    swipeRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      swiped: false,
+    };
+    suppressClickRef.current = false;
+  }
+
+  function onSwipePointerMove(event: ReactPointerEvent<HTMLElement>) {
+    const start = swipeRef.current;
+    if (!start || start.pointerId !== event.pointerId || start.swiped) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_THRESHOLD_PX) return;
+    if (Math.abs(dx) <= Math.abs(dy)) return;
+    // Deslize para a esquerda = próximo (›); para a direita = anterior (‹).
+    start.swiped = true;
+    suppressClickRef.current = true;
+    go(dx < 0 ? 1 : -1);
+  }
+
+  function onSwipePointerEnd(event: ReactPointerEvent<HTMLElement>) {
+    const start = swipeRef.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    swipeRef.current = null;
+  }
+
+  function onCoverClick() {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    if (active) onOpenProperty(active);
   }
 
   return (
@@ -193,16 +246,22 @@ export function VitrineShowcase({
         ))}
       </nav>
 
-      <main className="vitrine-main">
+      <main
+        className="vitrine-main"
+        onPointerDown={onSwipePointerDown}
+        onPointerMove={onSwipePointerMove}
+        onPointerUp={onSwipePointerEnd}
+        onPointerCancel={onSwipePointerEnd}
+      >
         {active ? (
           <>
             <button
               type="button"
               className="vitrine-cover"
-              onClick={() => onOpenProperty(active)}
+              onClick={onCoverClick}
               aria-label={`Abrir ${active.name}`}
             >
-              <img src={active.image} alt="" />
+              <img src={active.image} alt="" draggable={false} />
             </button>
 
             <div className="vitrine-meta">

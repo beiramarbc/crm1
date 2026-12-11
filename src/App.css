@@ -4197,6 +4197,8 @@ html[data-theme="dark"] .broker-profile__file {
   gap: 0.85rem;
   padding: 0.55rem 1rem 1.25rem;
   min-height: 0;
+  touch-action: pan-y;
+  user-select: none;
 }
 
 .vitrine-cover {
@@ -4211,6 +4213,7 @@ html[data-theme="dark"] .broker-profile__file {
   aspect-ratio: 4 / 5;
   max-height: min(52dvh, 420px);
   cursor: pointer;
+  touch-action: pan-y;
 }
 
 .vitrine-cover img {
@@ -4218,6 +4221,9 @@ html[data-theme="dark"] .broker-profile__file {
   height: 100%;
   object-fit: cover;
   display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .vitrine-meta {
