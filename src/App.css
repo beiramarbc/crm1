@@ -1753,6 +1753,7 @@ body.imoveis-gallery-dragging {
   background-position: center;
   display: flex;
   flex-direction: column;
+  touch-action: pan-y;
 }
 
 .ficha-hero__video {
@@ -1761,6 +1762,7 @@ body.imoveis-gallery-dragging {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  pointer-events: none;
 }
 
 .ficha-hero__shade {
