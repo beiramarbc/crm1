@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -63,6 +64,10 @@ export function VitrinesProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<VitrineSession[]>([]);
   const [visits, setVisits] = useState<Record<string, VitrineVisit[]>>({});
   const [loading, setLoading] = useState(true);
+  const sessionsRef = useRef(sessions);
+  const visitsRef = useRef(visits);
+  sessionsRef.current = sessions;
+  visitsRef.current = visits;
 
   const refresh = useCallback(async () => {
     if (!user) {
@@ -101,50 +106,90 @@ export function VitrinesProvider({ children }: { children: ReactNode }) {
     };
   }, [user, refresh]);
 
+  const createSession = useCallback(
+    async (input: {
+      leadId: number;
+      leadName: string;
+      brokerPhone: string;
+      zone?: PropertyZone | null;
+    }) => {
+      const session = await api.createVitrine(input);
+      setSessions((current) => [
+        session,
+        ...current.filter((item) => item.token !== session.token),
+      ]);
+      return session;
+    },
+    [],
+  );
+
+  const getSession = useCallback((token: string) => {
+    return sessionsRef.current.find((item) => item.token === token);
+  }, []);
+
+  const loadVitrine = useCallback(async (token: string) => {
+    const bundle = await api.getVitrine(token);
+    setSessions((current) => {
+      const without = current.filter((item) => item.token !== token);
+      return [bundle.session, ...without];
+    });
+    setVisits((current) => ({ ...current, [token]: bundle.visits }));
+    return bundle;
+  }, []);
+
+  const markOpened = useCallback(async (token: string) => {
+    const updated = await api.markVitrineOpened(token);
+    setSessions((current) =>
+      current.map((item) => (item.token === token ? updated : item)),
+    );
+  }, []);
+
+  const recordVisit = useCallback(
+    async (
+      token: string,
+      input: {
+        propertyId?: string | null;
+        zone?: string | null;
+        seconds: number;
+      },
+    ) => {
+      if (input.seconds < 1) return;
+      const entry = await api.recordVitrineVisit(token, input);
+      setVisits((current) => ({
+        ...current,
+        [token]: [...(current[token] ?? []), entry],
+      }));
+    },
+    [],
+  );
+
+  const getVisits = useCallback((token: string) => {
+    return visitsRef.current[token] ?? [];
+  }, []);
+
   const value = useMemo<VitrinesContextValue>(
     () => ({
       sessions,
       loading,
-      async createSession(input) {
-        const session = await api.createVitrine(input);
-        setSessions((current) => [
-          session,
-          ...current.filter((item) => item.token !== session.token),
-        ]);
-        return session;
-      },
-      getSession(token) {
-        return sessions.find((item) => item.token === token);
-      },
-      async loadVitrine(token) {
-        const bundle = await api.getVitrine(token);
-        setSessions((current) => {
-          const without = current.filter((item) => item.token !== token);
-          return [bundle.session, ...without];
-        });
-        setVisits((current) => ({ ...current, [token]: bundle.visits }));
-        return bundle;
-      },
-      async markOpened(token) {
-        const updated = await api.markVitrineOpened(token);
-        setSessions((current) =>
-          current.map((item) => (item.token === token ? updated : item)),
-        );
-      },
-      async recordVisit(token, input) {
-        if (input.seconds < 1) return;
-        const entry = await api.recordVitrineVisit(token, input);
-        setVisits((current) => ({
-          ...current,
-          [token]: [...(current[token] ?? []), entry],
-        }));
-      },
-      getVisits(token) {
-        return visits[token] ?? [];
-      },
+      createSession,
+      getSession,
+      loadVitrine,
+      markOpened,
+      recordVisit,
+      getVisits,
       refresh,
     }),
-    [sessions, visits, loading, refresh],
+    [
+      sessions,
+      loading,
+      createSession,
+      getSession,
+      loadVitrine,
+      markOpened,
+      recordVisit,
+      getVisits,
+      refresh,
+    ],
   );
 
   return (

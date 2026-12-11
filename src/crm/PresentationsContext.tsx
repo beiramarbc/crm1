@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -67,6 +68,10 @@ export function PresentationsProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<PresentationSession[]>([]);
   const [visits, setVisits] = useState<Record<string, TabVisit[]>>({});
   const [loading, setLoading] = useState(true);
+  const sessionsRef = useRef(sessions);
+  const visitsRef = useRef(visits);
+  sessionsRef.current = sessions;
+  visitsRef.current = visits;
 
   const refresh = useCallback(async () => {
     if (!user) {
@@ -107,55 +112,90 @@ export function PresentationsProvider({ children }: { children: ReactNode }) {
     };
   }, [user, refresh]);
 
+  const createSession = useCallback(
+    async (input: {
+      propertyId: string;
+      propertyName: string;
+      leadId: number;
+      leadName: string;
+      brokerPhone: string;
+    }) => {
+      const session = await api.createPresentation(input);
+      setSessions((current) => [
+        session,
+        ...current.filter((item) => item.token !== session.token),
+      ]);
+      return session;
+    },
+    [],
+  );
+
+  const getSession = useCallback((token: string) => {
+    return sessionsRef.current.find((item) => item.token === token);
+  }, []);
+
+  const loadPresentation = useCallback(async (token: string) => {
+    const bundle = await api.getPresentation(token);
+    setSessions((current) => {
+      const without = current.filter((item) => item.token !== token);
+      return [bundle.session, ...without];
+    });
+    setVisits((current) => ({ ...current, [token]: bundle.visits }));
+    return {
+      session: bundle.session,
+      property: bundle.property,
+      properties:
+        bundle.properties ?? (bundle.property ? [bundle.property] : []),
+      visits: bundle.visits,
+    };
+  }, []);
+
+  const markOpened = useCallback(async (token: string) => {
+    const updated = await api.markPresentationOpened(token);
+    setSessions((current) =>
+      current.map((item) => (item.token === token ? updated : item)),
+    );
+  }, []);
+
+  const recordTabVisit = useCallback(
+    async (token: string, tabId: PropertyTabId, seconds: number) => {
+      if (seconds < 1) return;
+      const entry = await api.recordPresentationVisit(token, tabId, seconds);
+      setVisits((current) => ({
+        ...current,
+        [token]: [...(current[token] ?? []), entry],
+      }));
+    },
+    [],
+  );
+
+  const getVisits = useCallback((token: string) => {
+    return visitsRef.current[token] ?? [];
+  }, []);
+
   const value = useMemo<PresentationsContextValue>(
     () => ({
       sessions,
       loading,
-      async createSession(input) {
-        const session = await api.createPresentation(input);
-        setSessions((current) => [
-          session,
-          ...current.filter((item) => item.token !== session.token),
-        ]);
-        return session;
-      },
-      getSession(token) {
-        return sessions.find((item) => item.token === token);
-      },
-      async loadPresentation(token) {
-        const bundle = await api.getPresentation(token);
-        setSessions((current) => {
-          const without = current.filter((item) => item.token !== token);
-          return [bundle.session, ...without];
-        });
-        setVisits((current) => ({ ...current, [token]: bundle.visits }));
-        return {
-          session: bundle.session,
-          property: bundle.property,
-          properties: bundle.properties ?? (bundle.property ? [bundle.property] : []),
-          visits: bundle.visits,
-        };
-      },
-      async markOpened(token) {
-        const updated = await api.markPresentationOpened(token);
-        setSessions((current) =>
-          current.map((item) => (item.token === token ? updated : item)),
-        );
-      },
-      async recordTabVisit(token, tabId, seconds) {
-        if (seconds < 1) return;
-        const entry = await api.recordPresentationVisit(token, tabId, seconds);
-        setVisits((current) => ({
-          ...current,
-          [token]: [...(current[token] ?? []), entry],
-        }));
-      },
-      getVisits(token) {
-        return visits[token] ?? [];
-      },
+      createSession,
+      getSession,
+      loadPresentation,
+      markOpened,
+      recordTabVisit,
+      getVisits,
       refresh,
     }),
-    [sessions, visits, loading, refresh],
+    [
+      sessions,
+      loading,
+      createSession,
+      getSession,
+      loadPresentation,
+      markOpened,
+      recordTabVisit,
+      getVisits,
+      refresh,
+    ],
   );
 
   return (

@@ -105,6 +105,8 @@ export function VitrineShowcase({
 
   useEffect(() => {
     if (focusProperty?.zone === zone) {
+      // Only snap once to the sent property; never fight user swipe/pager.
+      if (focusedPropertyRef.current === focusProperty.id) return;
       const focusIndex = zoneProperties.findIndex(
         (item) => item.id === focusProperty.id,
       );
