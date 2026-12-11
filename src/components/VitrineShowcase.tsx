@@ -1,0 +1,280 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  DEFAULT_VITRINE_INFO,
+  PROPERTY_SECTIONS_META,
+  normalizeVitrineInfo,
+  type Property,
+  type PropertyZone,
+} from "../data/properties";
+import { whatsappUrl } from "../data/kanban";
+
+type VitrineShowcaseProps = {
+  properties: Property[];
+  initialZone?: PropertyZone;
+  brokerPhone?: string;
+  onOpenProperty: (property: Property) => void;
+  onZoneChange?: (zone: PropertyZone) => void;
+  onActivePropertyChange?: (property: Property | null) => void;
+  showShare?: boolean;
+  onShare?: () => void;
+  backTo?: string;
+  onBack?: () => void;
+};
+
+function LogoMark() {
+  return (
+    <svg viewBox="0 0 72 72" className="vitrine-logo__mark" aria-hidden="true">
+      <path
+        d="M20 16h14.8c7.2 0 11.8 3.6 11.8 9.2 0 3.5-1.9 6.2-5 7.7 4.1 1.3 6.8 4.5 6.8 9 0 6.3-5 10.3-13.2 10.3H20V16zm9.8 8.2v6.7h4.2c2.7 0 4.2-1.2 4.2-3.4s-1.5-3.3-4.1-3.3h-4.3zm0 14.6v7.3h5.2c3.1 0 5-1.4 5-3.7s-1.9-3.6-5.1-3.6h-5.1z"
+        fill="currentColor"
+      />
+      <path
+        d="M18 56c8.5-4 22-4 30.5 0M26 61c6-2.4 15-2.4 21 0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function VitrineShowcase({
+  properties,
+  initialZone,
+  brokerPhone,
+  onOpenProperty,
+  onZoneChange,
+  onActivePropertyChange,
+  showShare,
+  onShare,
+  onBack,
+}: VitrineShowcaseProps) {
+  const zones = PROPERTY_SECTIONS_META;
+  const [zone, setZone] = useState<PropertyZone>(
+    initialZone ?? zones[0]?.id ?? "frente-mar",
+  );
+  const [index, setIndex] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (initialZone) setZone(initialZone);
+  }, [initialZone]);
+
+  const zoneProperties = useMemo(
+    () =>
+      [...properties]
+        .filter((item) => item.zone === zone)
+        .sort((a, b) => {
+          const orderA = a.sortOrder ?? 0;
+          const orderB = b.sortOrder ?? 0;
+          if (orderA !== orderB) return orderA - orderB;
+          return a.id.localeCompare(b.id);
+        }),
+    [properties, zone],
+  );
+
+  useEffect(() => {
+    setIndex(0);
+  }, [zone, zoneProperties.length]);
+
+  const active = zoneProperties[index] ?? null;
+  const info = normalizeVitrineInfo(active?.vitrine ?? DEFAULT_VITRINE_INFO);
+
+  useEffect(() => {
+    onActivePropertyChange?.(active);
+  }, [active, onActivePropertyChange]);
+
+  const waHref = brokerPhone?.trim()
+    ? whatsappUrl(brokerPhone.trim())
+    : undefined;
+
+  function selectZone(next: PropertyZone) {
+    setZone(next);
+    onZoneChange?.(next);
+    setMenuOpen(false);
+  }
+
+  function go(delta: number) {
+    if (zoneProperties.length === 0) return;
+    setIndex((current) => {
+      const next = (current + delta + zoneProperties.length) % zoneProperties.length;
+      return next;
+    });
+  }
+
+  return (
+    <div className="vitrine-shell">
+      <header className="vitrine-top">
+        <div className="vitrine-logo" aria-label="Beira Mar BC">
+          <LogoMark />
+          <span className="vitrine-logo__text">
+            BEIRA MAR BC
+            <small>IMOBILIÁRIA</small>
+          </span>
+        </div>
+        <div className="vitrine-top__actions">
+          <button
+            type="button"
+            className="vitrine-icon-btn"
+            aria-label="Menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path
+                d="M4 7h16M4 12h16M4 17h16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
+          {waHref ? (
+            <a
+              className="vitrine-icon-btn vitrine-icon-btn--wa"
+              href={waHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="WhatsApp"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M12.04 2c-5.46 0-9.9 4.43-9.9 9.9 0 1.74.45 3.44 1.32 4.94L2 22l5.3-1.39a9.87 9.87 0 0 0 4.74 1.21h.01c5.46 0 9.9-4.44 9.9-9.9C22 6.44 17.5 2 12.04 2zm5.78 14.15c-.24.68-1.4 1.25-1.93 1.33-.5.07-1.13.1-1.82-.11-.42-.13-.96-.31-1.66-.61-2.92-1.26-4.82-4.2-4.96-4.4-.14-.19-1.15-1.53-1.15-2.92 0-1.39.73-2.07.99-2.36.26-.29.57-.36.76-.36h.55c.17 0 .41-.06.64.49.24.57.81 1.98.88 2.12.07.14.12.31.02.5-.1.19-.14.31-.28.48-.14.17-.3.38-.43.51-.14.14-.29.29-.12.57.17.28.75 1.24 1.61 2.01 1.11.99 2.04 1.3 2.33 1.44.29.14.45.12.62-.07.17-.19.72-.84.91-1.13.19-.28.39-.24.65-.14.26.1 1.66.78 1.95.93.29.14.48.21.55.33.07.12.07.68-.17 1.36z"
+                />
+              </svg>
+            </a>
+          ) : null}
+        </div>
+        {menuOpen ? (
+          <div className="vitrine-menu" role="menu">
+            {onBack ? (
+              <button type="button" role="menuitem" onClick={onBack}>
+                Voltar
+              </button>
+            ) : null}
+            {showShare && onShare ? (
+              <button type="button" role="menuitem" onClick={onShare}>
+                Compartilhar vitrine
+              </button>
+            ) : null}
+            {zones.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="menuitem"
+                onClick={() => selectZone(item.id)}
+              >
+                {item.title}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </header>
+
+      <nav className="vitrine-zones" aria-label="Zonas">
+        {zones.map((item, i) => (
+          <span key={item.id} className="vitrine-zones__wrap">
+            <button
+              type="button"
+              className={`vitrine-zones__item${zone === item.id ? " is-active" : ""}`}
+              onClick={() => selectZone(item.id)}
+            >
+              {item.title.toUpperCase()}
+            </button>
+            {i < zones.length - 1 ? (
+              <span className="vitrine-zones__sep" aria-hidden="true">
+                |
+              </span>
+            ) : null}
+          </span>
+        ))}
+      </nav>
+
+      <main className="vitrine-main">
+        {active ? (
+          <>
+            <button
+              type="button"
+              className="vitrine-cover"
+              onClick={() => onOpenProperty(active)}
+              aria-label={`Abrir ${active.name}`}
+            >
+              <img src={active.image} alt="" />
+            </button>
+
+            <div className="vitrine-meta">
+              <h1 className="vitrine-meta__name">{active.name}</h1>
+              <p className="vitrine-meta__specs">
+                <span>{info.suites} suítes</span>
+                <span aria-hidden="true">·</span>
+                <span>{info.vagas} vagas</span>
+                <span aria-hidden="true">·</span>
+                <span>{info.areaM2} m²</span>
+              </p>
+            </div>
+
+            <div className="vitrine-bands" aria-label="Condições">
+              <div className="vitrine-band">
+                <span>Entrada</span>
+                <strong>{info.entrada}</strong>
+              </div>
+              <div className="vitrine-band">
+                <span>Mensais</span>
+                <strong>{info.mensais}</strong>
+              </div>
+              <div className="vitrine-band">
+                <span>Semestrais</span>
+                <strong>{info.semestrais}</strong>
+              </div>
+            </div>
+
+            <div className="vitrine-pager">
+              <button
+                type="button"
+                className="vitrine-pager__arrow"
+                aria-label="Imóvel anterior"
+                onClick={() => go(-1)}
+                disabled={zoneProperties.length < 2}
+              >
+                ‹
+              </button>
+              <div className="vitrine-pager__dots" role="tablist" aria-label="Imóveis">
+                {zoneProperties.map((property, i) => (
+                  <button
+                    key={property.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === index}
+                    className={`vitrine-pager__dot${i === index ? " is-active" : ""}`}
+                    aria-label={property.name}
+                    onClick={() => setIndex(i)}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                className="vitrine-pager__arrow"
+                aria-label="Próximo imóvel"
+                onClick={() => go(1)}
+                disabled={zoneProperties.length < 2}
+              >
+                ›
+              </button>
+            </div>
+
+            {showShare && onShare ? (
+              <button type="button" className="vitrine-share" onClick={onShare}>
+                Compartilhar vitrine
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <p className="vitrine-empty">Nenhum imóvel nesta zona.</p>
+        )}
+      </main>
+    </div>
+  );
+}

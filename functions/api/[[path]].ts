@@ -71,6 +71,27 @@ type PropertyRow = {
   tabs_json: string;
   sort_order?: number | null;
   teaser_video?: string | null;
+  vitrine_json?: string | null;
+};
+
+type VitrineRow = {
+  token: string;
+  broker_email: string;
+  broker_phone: string;
+  lead_id: number;
+  lead_name: string;
+  zone: string | null;
+  created_at: string;
+  opened_at: string | null;
+};
+
+type VitrineVisitRow = {
+  id: string;
+  token: string;
+  property_id: string | null;
+  zone: string | null;
+  seconds: number;
+  at: string;
 };
 
 type AgendaRow = {
@@ -175,6 +196,33 @@ function mapLead(row: LeadRow, history: HistoryRow[] = []) {
   };
 }
 
+function normalizeVitrineInfo(raw: unknown) {
+  const defaults = {
+    suites: "3",
+    vagas: "2",
+    areaM2: "120",
+    entrada: "R$ 250 mil",
+    mensais: "R$ 8.900",
+    semestrais: "R$ 45 mil",
+  };
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const pick = (key: keyof typeof defaults) => {
+    const value = data[key];
+    return typeof value === "string" && value.trim()
+      ? value.trim()
+      : defaults[key];
+  };
+  return {
+    suites: pick("suites"),
+    vagas: pick("vagas"),
+    areaM2: pick("areaM2"),
+    entrada: pick("entrada"),
+    mensais: pick("mensais"),
+    semestrais: pick("semestrais"),
+  };
+}
+
 function mapProperty(row: PropertyRow) {
   const teaser = row.teaser_video?.trim() || undefined;
   return {
@@ -185,6 +233,20 @@ function mapProperty(row: PropertyRow) {
     tabs: safeJson(row.tabs_json, [] as unknown[]),
     sortOrder: Number(row.sort_order ?? 0),
     teaserVideo: teaser || undefined,
+    vitrine: normalizeVitrineInfo(safeJson(row.vitrine_json ?? "{}", {})),
+  };
+}
+
+function mapVitrine(row: VitrineRow) {
+  return {
+    token: row.token,
+    brokerEmail: row.broker_email,
+    brokerPhone: row.broker_phone,
+    leadId: row.lead_id,
+    leadName: row.lead_name,
+    zone: row.zone ?? undefined,
+    createdAt: row.created_at,
+    openedAt: row.opened_at ?? undefined,
   };
 }
 
@@ -616,7 +678,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (user instanceof Response) return user;
         const rows = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video, vitrine_json
              FROM properties
              ORDER BY sort_order ASC, created_at ASC, id ASC`,
           )
@@ -629,7 +691,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (user instanceof Response) return user;
         const row = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video, vitrine_json
              FROM properties WHERE id = ?`,
           )
           .bind(id)
@@ -689,7 +751,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         }
         const rows = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video, vitrine_json
              FROM properties
              WHERE zone = ?
              ORDER BY sort_order ASC, created_at ASC, id ASC`,
@@ -773,11 +835,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .bind(body.zone)
           .first<{ next_order: number }>();
         const sortOrder = Number(nextOrderRow?.next_order ?? 0);
+        const vitrineJson = JSON.stringify({
+          suites: "3",
+          vagas: "2",
+          areaM2: "120",
+          entrada: "R$ 250 mil",
+          mensais: "R$ 8.900",
+          semestrais: "R$ 45 mil",
+        });
         try {
           await db
             .prepare(
-              `INSERT INTO properties (id, name, zone, image, tabs_json, created_at, sort_order, teaser_video)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO properties (id, name, zone, image, tabs_json, created_at, sort_order, teaser_video, vitrine_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .bind(
               propertyId,
@@ -788,6 +858,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               createdAt,
               sortOrder,
               teaserVideo || null,
+              vitrineJson,
             )
             .run();
         } catch (error) {
@@ -802,6 +873,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             tabs_json: tabsJson,
             sort_order: sortOrder,
             teaser_video: teaserVideo || null,
+            vitrine_json: vitrineJson,
           }),
           201,
         );
@@ -1149,7 +1221,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (!row) return bad("Apresentação não encontrada", 404);
         const property = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video FROM properties WHERE id = ?`,
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video, vitrine_json FROM properties WHERE id = ?`,
           )
           .bind(row.property_id)
           .first<PropertyRow>();
@@ -1473,6 +1545,340 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .run();
         await db
           .prepare(`DELETE FROM presentations WHERE token = ?`)
+          .bind(id)
+          .run();
+        return json({ ok: true });
+      }
+    }
+
+    // ——— Vitrines (compartilhamento rastreável do catálogo) ———
+    if (resource === "vitrines") {
+      if (request.method === "GET" && id && !action) {
+        const row = await db
+          .prepare(
+            `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at
+             FROM vitrines WHERE token = ?`,
+          )
+          .bind(id)
+          .first<VitrineRow>();
+        if (!row) return bad("Vitrine não encontrada", 404);
+
+        const propertyRows = await db
+          .prepare(
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video, vitrine_json
+             FROM properties
+             ORDER BY zone ASC, sort_order ASC, id ASC`,
+          )
+          .all<PropertyRow>();
+
+        const visits = await db
+          .prepare(
+            `SELECT id, token, property_id, zone, seconds, at FROM vitrine_visits
+             WHERE token = ? ORDER BY at ASC`,
+          )
+          .bind(id)
+          .all<VitrineVisitRow>();
+
+        const publicSession = mapVitrine(row);
+        delete (publicSession as { brokerEmail?: string }).brokerEmail;
+        delete (publicSession as { leadId?: number }).leadId;
+        return json({
+          session: publicSession,
+          properties: (propertyRows.results ?? []).map(mapProperty),
+          visits: (visits.results ?? []).map((v) => ({
+            id: v.id,
+            propertyId: v.property_id ?? undefined,
+            zone: v.zone ?? undefined,
+            seconds: v.seconds,
+            at: v.at,
+          })),
+        });
+      }
+
+      if (request.method === "GET" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        let sql = `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at
+                   FROM vitrines`;
+        const binds: string[] = [];
+        if (!isGerente(user)) {
+          sql += ` WHERE broker_email = ?`;
+          binds.push(user.email);
+        }
+        sql += ` ORDER BY created_at DESC`;
+        const stmt = db.prepare(sql);
+        const rows = binds.length
+          ? await stmt.bind(...binds).all<VitrineRow>()
+          : await stmt.all<VitrineRow>();
+        const vitrines = rows.results ?? [];
+        const tokens = vitrines.map((row) => row.token);
+        const visitsByToken: Record<
+          string,
+          {
+            id: string;
+            propertyId?: string;
+            zone?: string;
+            seconds: number;
+            at: string;
+          }[]
+        > = {};
+        if (tokens.length > 0) {
+          const placeholders = tokens.map(() => "?").join(", ");
+          const visitRows = await db
+            .prepare(
+              `SELECT id, token, property_id, zone, seconds, at FROM vitrine_visits
+               WHERE token IN (${placeholders})
+               ORDER BY at ASC`,
+            )
+            .bind(...tokens)
+            .all<VitrineVisitRow>();
+          for (const visit of visitRows.results ?? []) {
+            const list = visitsByToken[visit.token] ?? [];
+            list.push({
+              id: visit.id,
+              propertyId: visit.property_id ?? undefined,
+              zone: visit.zone ?? undefined,
+              seconds: visit.seconds,
+              at: visit.at,
+            });
+            visitsByToken[visit.token] = list;
+          }
+        }
+        return json(
+          vitrines.map((row) => ({
+            ...mapVitrine(row),
+            visits: visitsByToken[row.token] ?? [],
+          })),
+        );
+      }
+
+      if (request.method === "POST" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const body = await readJson<{
+          leadId?: number;
+          leadName?: string;
+          brokerPhone?: string;
+          zone?: string | null;
+        }>(request);
+        if (body?.leadId == null || !body.leadName || !body.brokerPhone?.trim()) {
+          return bad("Dados da vitrine incompletos");
+        }
+        const lead = await assertLeadAccess(db, user, body.leadId);
+        if (lead instanceof Response) return lead;
+
+        const zone =
+          body.zone === "frente-mar" ||
+          body.zone === "quadra-mar" ||
+          body.zone === "segunda-quadra"
+            ? body.zone
+            : null;
+        const token = newId("v");
+        const createdAt = new Date().toISOString();
+        await db
+          .prepare(
+            `INSERT INTO vitrines
+             (token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+          )
+          .bind(
+            token,
+            lead.broker_email,
+            body.brokerPhone.trim(),
+            body.leadId,
+            body.leadName,
+            zone,
+            createdAt,
+          )
+          .run();
+        return json(
+          {
+            token,
+            brokerEmail: lead.broker_email,
+            brokerPhone: body.brokerPhone.trim(),
+            leadId: body.leadId,
+            leadName: body.leadName,
+            zone: zone ?? undefined,
+            createdAt,
+          },
+          201,
+        );
+      }
+
+      if (request.method === "POST" && id && action === "open") {
+        const openedAt = new Date().toISOString();
+        const existing = await db
+          .prepare(
+            `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at
+             FROM vitrines WHERE token = ?`,
+          )
+          .bind(id)
+          .first<VitrineRow>();
+        if (!existing) return bad("Vitrine não encontrada", 404);
+
+        const firstOpen = !existing.opened_at;
+        await db
+          .prepare(
+            `UPDATE vitrines
+             SET opened_at = COALESCE(opened_at, ?)
+             WHERE token = ?`,
+          )
+          .bind(openedAt, id)
+          .run();
+
+        if (firstOpen) {
+          const zoneLabel =
+            existing.zone === "frente-mar"
+              ? "Frente Mar"
+              : existing.zone === "quadra-mar"
+                ? "Quadra Mar"
+                : existing.zone === "segunda-quadra"
+                  ? "2ª Quadra"
+                  : "todas as zonas";
+          const historyId = newId("h");
+          await db
+            .prepare(
+              `INSERT INTO lead_history
+               (id, lead_id, at, kind, summary, property_id, property_name, tab_id, seconds)
+               VALUES (?, ?, ?, 'vitrine_opened', ?, NULL, NULL, NULL, NULL)`,
+            )
+            .bind(
+              historyId,
+              existing.lead_id,
+              openedAt,
+              `${existing.lead_name} abriu a vitrine (${zoneLabel})`,
+            )
+            .run();
+
+          await notifyBroker(db, env, {
+            brokerEmail: existing.broker_email,
+            title: existing.lead_name,
+            body: `Abriu a vitrine (${zoneLabel})`,
+            kind: "vitrine_opened",
+            refId: existing.token,
+            url: `/inicio/lead/${existing.lead_id}`,
+          });
+        }
+
+        const row = await db
+          .prepare(
+            `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at
+             FROM vitrines WHERE token = ?`,
+          )
+          .bind(id)
+          .first<VitrineRow>();
+        return json(mapVitrine(row!));
+      }
+
+      if (request.method === "POST" && id && action === "visits") {
+        const body = await readJson<{
+          propertyId?: string | null;
+          zone?: string | null;
+          seconds?: number;
+        }>(request);
+        if (body?.seconds == null || body.seconds < 1) {
+          return bad("Visita inválida");
+        }
+        const existing = await db
+          .prepare(
+            `SELECT token, lead_id, lead_name FROM vitrines WHERE token = ?`,
+          )
+          .bind(id)
+          .first<{ token: string; lead_id: number; lead_name: string }>();
+        if (!existing) return bad("Vitrine não encontrada", 404);
+
+        const propertyId = body.propertyId?.trim() || null;
+        let propertyName: string | null = null;
+        let zone = body.zone?.trim() || null;
+        if (propertyId) {
+          const property = await db
+            .prepare(
+              `SELECT id, name, zone FROM properties WHERE id = ?`,
+            )
+            .bind(propertyId)
+            .first<{ id: string; name: string; zone: string }>();
+          if (property) {
+            propertyName = property.name;
+            zone = property.zone;
+          }
+        }
+
+        const at = new Date().toISOString();
+        const visitId = newId("vv");
+        await db
+          .prepare(
+            `INSERT INTO vitrine_visits (id, token, property_id, zone, seconds, at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(visitId, id, propertyId, zone, body.seconds, at)
+          .run();
+
+        const label = propertyName
+          ? propertyName
+          : zone === "frente-mar"
+            ? "Frente Mar"
+            : zone === "quadra-mar"
+              ? "Quadra Mar"
+              : zone === "segunda-quadra"
+                ? "2ª Quadra"
+                : "a vitrine";
+        const historyId = newId("h");
+        await db
+          .prepare(
+            `INSERT INTO lead_history
+             (id, lead_id, at, kind, summary, property_id, property_name, tab_id, seconds)
+             VALUES (?, ?, ?, 'tab_view', ?, ?, ?, NULL, ?)`,
+          )
+          .bind(
+            historyId,
+            existing.lead_id,
+            at,
+            `${existing.lead_name} ficou ${body.seconds}s em ${label}`,
+            propertyId,
+            propertyName,
+            body.seconds,
+          )
+          .run();
+
+        return json(
+          {
+            id: visitId,
+            propertyId: propertyId ?? undefined,
+            zone: zone ?? undefined,
+            seconds: body.seconds,
+            at,
+          },
+          201,
+        );
+      }
+
+      if (request.method === "DELETE" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        const existing = await db
+          .prepare(
+            `SELECT token, lead_id, broker_email FROM vitrines WHERE token = ?`,
+          )
+          .bind(id)
+          .first<{ token: string; lead_id: number; broker_email: string }>();
+        if (!existing) return bad("Vitrine não encontrada", 404);
+        if (!isGerente(user) && existing.broker_email !== user.email) {
+          return bad("Sem permissão para esta vitrine.", 403);
+        }
+        await db
+          .prepare(`DELETE FROM vitrine_visits WHERE token = ?`)
+          .bind(id)
+          .run();
+        await db
+          .prepare(
+            `DELETE FROM lead_history
+             WHERE lead_id = ?
+               AND kind IN ('vitrine_sent', 'vitrine_opened')`,
+          )
+          .bind(existing.lead_id)
+          .run();
+        await db
+          .prepare(`DELETE FROM vitrines WHERE token = ?`)
           .bind(id)
           .run();
         return json({ ok: true });

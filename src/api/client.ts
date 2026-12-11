@@ -1,6 +1,7 @@
 import type { AgendaEvent } from "../agenda/AgendaContext";
 import type { AuthUser } from "../auth/AuthContext";
 import type { PresentationSession, TabVisit } from "../crm/PresentationsContext";
+import type { VitrineSession, VitrineVisit } from "../crm/VitrinesContext";
 import type { Lead, LeadHistoryEntry } from "../data/kanban";
 import type {
   Property,
@@ -342,6 +343,53 @@ export const api = {
     return request(`presentations/${encodeURIComponent(token)}/visits`, {
       method: "POST",
       body: JSON.stringify({ tabId, seconds }),
+    });
+  },
+
+  listVitrines(): Promise<Array<VitrineSession & { visits?: VitrineVisit[] }>> {
+    return request("vitrines");
+  },
+
+  createVitrine(input: {
+    leadId: number;
+    leadName: string;
+    brokerPhone: string;
+    zone?: PropertyZone | null;
+  }): Promise<VitrineSession> {
+    return request("vitrines", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  getVitrine(token: string): Promise<{
+    session: VitrineSession;
+    properties: Property[];
+    visits: VitrineVisit[];
+  }> {
+    return request(`vitrines/${encodeURIComponent(token)}`);
+  },
+
+  markVitrineOpened(token: string): Promise<VitrineSession> {
+    return request(`vitrines/${encodeURIComponent(token)}/open`, {
+      method: "POST",
+      body: "{}",
+    });
+  },
+
+  recordVitrineVisit(
+    token: string,
+    input: { propertyId?: string | null; zone?: string | null; seconds: number },
+  ): Promise<VitrineVisit> {
+    return request(`vitrines/${encodeURIComponent(token)}/visits`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteVitrine(token: string): Promise<{ ok: boolean }> {
+    return request(`vitrines/${encodeURIComponent(token)}`, {
+      method: "DELETE",
     });
   },
 };

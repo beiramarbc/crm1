@@ -124,6 +124,12 @@ export function PropertiesHomePage() {
                 >
                   {section.title}
                 </Link>
+                <Link
+                  to={`/imoveis/vitrine?zona=${section.id}`}
+                  className="imoveis-section__vitrine"
+                >
+                  Vitrine
+                </Link>
               </h2>
               <div className="imoveis-section__rows">
                 <div className="imoveis-grid">

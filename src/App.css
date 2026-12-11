@@ -1154,6 +1154,8 @@ html.keyboard-open .new-property--new-lead {
   margin: 0;
   display: flex;
   justify-content: flex-start;
+  align-items: center;
+  gap: 0.45rem;
   position: relative;
   z-index: 1;
 }
@@ -1187,6 +1189,31 @@ html.keyboard-open .new-property--new-lead {
 }
 
 .imoveis-section__title:active {
+  filter: brightness(0.96);
+}
+
+.imoveis-section__vitrine {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #f4fbfd;
+  padding: 0.3rem 0.72rem;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  line-height: 1.1;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.imoveis-section__vitrine:active {
   filter: brightness(0.96);
 }
 
@@ -4017,4 +4044,311 @@ html[data-theme="light"] .crm-shell--form {
 
 html[data-theme="dark"] .broker-profile__file {
   color: #111;
+}
+
+/* ——— Vitrine ——— */
+.vitrine-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #071016;
+  color: #f5f8fa;
+}
+
+.vitrine-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem 0.65rem;
+  background: #05090c;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.vitrine-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #f4fbfd;
+}
+
+.vitrine-logo__mark {
+  width: 2rem;
+  height: 2rem;
+}
+
+.vitrine-logo__text {
+  display: grid;
+  line-height: 1.05;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.vitrine-logo__text small {
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  opacity: 0.72;
+}
+
+.vitrine-top__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.vitrine-icon-btn {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.vitrine-icon-btn--wa {
+  background: #128c7e;
+  border-color: #128c7e;
+}
+
+.vitrine-menu {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 1rem;
+  z-index: 5;
+  min-width: 11rem;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem;
+  border-radius: 0.75rem;
+  background: #0d161c;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+
+.vitrine-menu button {
+  border: 0;
+  background: transparent;
+  color: #f4fbfd;
+  text-align: left;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.5rem;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vitrine-menu button:hover,
+.vitrine-menu button:active {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.vitrine-zones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.15rem;
+  padding: 0.7rem 0.75rem 0.45rem;
+  background: #0a1217;
+}
+
+.vitrine-zones__wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.vitrine-zones__item {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: rgba(244, 251, 253, 0.55);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 0.2rem 0.2rem;
+  cursor: pointer;
+}
+
+.vitrine-zones__item.is-active {
+  color: #f4fbfd;
+}
+
+.vitrine-zones__sep {
+  color: rgba(244, 251, 253, 0.35);
+  pointer-events: none;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.vitrine-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.55rem 1rem 1.25rem;
+  min-height: 0;
+}
+
+.vitrine-cover {
+  display: block;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  border-radius: 0.85rem;
+  overflow: hidden;
+  background: #102029;
+  aspect-ratio: 4 / 5;
+  max-height: min(52dvh, 420px);
+  cursor: pointer;
+}
+
+.vitrine-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.vitrine-meta {
+  display: grid;
+  gap: 0.35rem;
+  text-align: center;
+}
+
+.vitrine-meta__name {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.vitrine-meta__specs {
+  margin: 0;
+  display: inline-flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  color: rgba(244, 251, 253, 0.72);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.vitrine-bands {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.vitrine-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.7rem;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08),
+    rgba(255, 255, 255, 0.03)
+  );
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.vitrine-band span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(244, 251, 253, 0.62);
+}
+
+.vitrine-band strong {
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.vitrine-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.15rem;
+}
+
+.vitrine-pager__arrow {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 1.45rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.vitrine-pager__arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.vitrine-pager__dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  flex: 1;
+  flex-wrap: wrap;
+}
+
+.vitrine-pager__dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  border: 0;
+  padding: 0;
+  background: rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+}
+
+.vitrine-pager__dot.is-active {
+  background: #fff;
+  transform: scale(1.15);
+}
+
+.vitrine-share {
+  margin-top: 0.25rem;
+  width: 100%;
+  border: 0;
+  border-radius: 0.85rem;
+  padding: 0.85rem 1rem;
+  background: #fff;
+  color: #071016;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+
+.vitrine-empty {
+  margin: 2rem auto;
+  text-align: center;
+  color: rgba(244, 251, 253, 0.7);
+}
+
+html[data-theme="light"] .imoveis-section__vitrine {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a;
 }

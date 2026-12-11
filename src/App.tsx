@@ -3,10 +3,13 @@ import { AgendaProvider } from "./agenda/AgendaContext";
 import { AuthProvider } from "./auth/AuthContext";
 import { NotificationsProvider } from "./crm/NotificationsContext";
 import { PresentationsProvider } from "./crm/PresentationsContext";
+import { VitrinesProvider } from "./crm/VitrinesContext";
 import { LeadsProvider } from "./leads/LeadsContext";
 import { AgendaPage } from "./pages/AgendaPage";
 import { BrokerProfilePage } from "./pages/BrokerProfilePage";
 import { ClientPresentationPage } from "./pages/ClientPresentationPage";
+import { ClientVitrinePage } from "./pages/ClientVitrinePage";
+import { ClientVitrinePropertyPage } from "./pages/ClientVitrinePropertyPage";
 import { ClientsListPage } from "./pages/ClientsListPage";
 import { HomePage } from "./pages/HomePage";
 import { LeadHistoryPage } from "./pages/LeadHistoryPage";
@@ -18,6 +21,8 @@ import { PropertiesHomePage } from "./pages/PropertiesHomePage";
 import { PropertyDetailPage } from "./pages/PropertyDetailPage";
 import { PropertyZonePage } from "./pages/PropertyZonePage";
 import { SignupPage } from "./pages/SignupPage";
+import { VitrinePage } from "./pages/VitrinePage";
+import { VitrineSendPage } from "./pages/VitrineSendPage";
 import { PropertiesProvider } from "./properties/PropertiesContext";
 import { ThemeProvider } from "./theme/ThemeContext";
 import "./App.css";
@@ -31,36 +36,51 @@ export default function App() {
             <AgendaProvider>
               <PropertiesProvider>
                 <PresentationsProvider>
-                  <Routes>
-                    <Route path="/" element={<Navigate to="/login" replace />} />
-                    <Route path="/login" element={<LoginPage />} />
-                    <Route path="/cadastro" element={<SignupPage />} />
-                    <Route path="/imoveis" element={<PropertiesHomePage />} />
-                    <Route path="/imoveis/novo" element={<NewPropertyPage />} />
-                    <Route
-                      path="/imoveis/zona/:zoneId"
-                      element={<PropertyZonePage />}
-                    />
-                    <Route
-                      path="/imoveis/:propertyId"
-                      element={<PropertyDetailPage />}
-                    />
-                    <Route
-                      path="/imoveis/:propertyId/apresentacao"
-                      element={<PresentationSendPage />}
-                    />
-                    <Route path="/perfil" element={<BrokerProfilePage />} />
-                    <Route path="/inicio" element={<HomePage />} />
-                    <Route path="/inicio/novo" element={<NewClientPage />} />
-                    <Route path="/inicio/lista" element={<ClientsListPage />} />
-                    <Route
-                      path="/inicio/lead/:leadId"
-                      element={<LeadHistoryPage />}
-                    />
-                    <Route path="/agenda" element={<AgendaPage />} />
-                    <Route path="/p/:token" element={<ClientPresentationPage />} />
-                    <Route path="*" element={<Navigate to="/login" replace />} />
-                  </Routes>
+                  <VitrinesProvider>
+                    <Routes>
+                      <Route path="/" element={<Navigate to="/login" replace />} />
+                      <Route path="/login" element={<LoginPage />} />
+                      <Route path="/cadastro" element={<SignupPage />} />
+                      <Route path="/imoveis" element={<PropertiesHomePage />} />
+                      <Route path="/imoveis/novo" element={<NewPropertyPage />} />
+                      <Route
+                        path="/imoveis/zona/:zoneId"
+                        element={<PropertyZonePage />}
+                      />
+                      <Route path="/imoveis/vitrine" element={<VitrinePage />} />
+                      <Route
+                        path="/imoveis/vitrine/compartilhar"
+                        element={<VitrineSendPage />}
+                      />
+                      <Route
+                        path="/imoveis/:propertyId"
+                        element={<PropertyDetailPage />}
+                      />
+                      <Route
+                        path="/imoveis/:propertyId/apresentacao"
+                        element={<PresentationSendPage />}
+                      />
+                      <Route path="/perfil" element={<BrokerProfilePage />} />
+                      <Route path="/inicio" element={<HomePage />} />
+                      <Route path="/inicio/novo" element={<NewClientPage />} />
+                      <Route path="/inicio/lista" element={<ClientsListPage />} />
+                      <Route
+                        path="/inicio/lead/:leadId"
+                        element={<LeadHistoryPage />}
+                      />
+                      <Route path="/agenda" element={<AgendaPage />} />
+                      <Route
+                        path="/p/:token"
+                        element={<ClientPresentationPage />}
+                      />
+                      <Route path="/v/:token" element={<ClientVitrinePage />} />
+                      <Route
+                        path="/v/:token/imovel/:propertyId"
+                        element={<ClientVitrinePropertyPage />}
+                      />
+                      <Route path="*" element={<Navigate to="/login" replace />} />
+                    </Routes>
+                  </VitrinesProvider>
                 </PresentationsProvider>
               </PropertiesProvider>
             </AgendaProvider>

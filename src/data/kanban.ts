@@ -6,7 +6,12 @@ export type LeadTag = {
 export type LeadHistoryEntry = {
   id: string;
   at: string;
-  kind: "presentation_sent" | "presentation_opened" | "tab_view";
+  kind:
+    | "presentation_sent"
+    | "presentation_opened"
+    | "tab_view"
+    | "vitrine_sent"
+    | "vitrine_opened";
   summary: string;
   propertyId?: string;
   propertyName?: string;

@@ -18,6 +18,15 @@ export type PropertyTabContent = {
   text: string;
 };
 
+export type PropertyVitrineInfo = {
+  suites: string;
+  vagas: string;
+  areaM2: string;
+  entrada: string;
+  mensais: string;
+  semestrais: string;
+};
+
 export type Property = {
   id: string;
   name: string;
@@ -28,7 +37,39 @@ export type Property = {
   sortOrder?: number;
   /** URL do vídeo teaser (armazenado fora do D1). */
   teaserVideo?: string;
+  /** Dados exibidos na vitrine. */
+  vitrine?: PropertyVitrineInfo;
 };
+
+export const DEFAULT_VITRINE_INFO: PropertyVitrineInfo = {
+  suites: "3",
+  vagas: "2",
+  areaM2: "120",
+  entrada: "R$ 250 mil",
+  mensais: "R$ 8.900",
+  semestrais: "R$ 45 mil",
+};
+
+export function normalizeVitrineInfo(
+  raw: unknown,
+): PropertyVitrineInfo {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const pick = (key: keyof PropertyVitrineInfo) => {
+    const value = data[key];
+    return typeof value === "string" && value.trim()
+      ? value.trim()
+      : DEFAULT_VITRINE_INFO[key];
+  };
+  return {
+    suites: pick("suites"),
+    vagas: pick("vagas"),
+    areaM2: pick("areaM2"),
+    entrada: pick("entrada"),
+    mensais: pick("mensais"),
+    semestrais: pick("semestrais"),
+  };
+}
 
 export type PropertySectionMeta = {
   id: PropertyZone;
