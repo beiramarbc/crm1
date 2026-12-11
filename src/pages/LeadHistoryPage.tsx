@@ -12,12 +12,15 @@ import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { ImpulsoComposer } from "../components/ImpulsoComposer";
 import { PrimaryButton } from "../components/PrimaryButton";
+import type { TabVisit } from "../crm/PresentationsContext";
+import type { VitrineVisit } from "../crm/VitrinesContext";
 import {
   KANBAN_COLUMNS,
   type ColumnId,
   telUrl,
   whatsappUrl,
 } from "../data/kanban";
+import { PROPERTY_TAB_DEFS, ZONE_LABELS } from "../data/properties";
 import { useLeads } from "../leads/LeadsContext";
 
 type LeadImpulso = {
@@ -34,6 +37,23 @@ type LeadPresentation = {
   propertyName: string;
   createdAt: string;
   openedAt?: string;
+  visits: TabVisit[];
+};
+
+type LeadVitrineTrack = {
+  token: string;
+  zone?: string;
+  createdAt: string;
+  openedAt?: string;
+  visits: VitrineVisit[];
+};
+
+type TrackEvent = {
+  id: string;
+  at: string;
+  title: string;
+  detail: string;
+  seconds?: number;
 };
 
 /** Só impulsos criados na agenda — exclui cadastro automático e registros de compartilhamento. */
@@ -75,6 +95,7 @@ function reloadPresentations(
             propertyName: row.propertyName,
             createdAt: row.createdAt,
             openedAt: row.openedAt,
+            visits: row.visits ?? [],
           })),
       ),
     )
@@ -97,6 +118,79 @@ function formatDateTime(iso: string): { date: string; time: string } {
       minute: "2-digit",
     }),
   };
+}
+
+function formatDuration(totalSeconds: number): string {
+  if (totalSeconds < 1) return "0s";
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return seconds > 0 ? `${minutes}min ${seconds}s` : `${minutes}min`;
+}
+
+function tabLabel(tabId: string): string {
+  return PROPERTY_TAB_DEFS.find((tab) => tab.id === tabId)?.title ?? tabId;
+}
+
+function zoneLabel(zone?: string): string {
+  if (
+    zone === "frente-mar" ||
+    zone === "quadra-mar" ||
+    zone === "segunda-quadra"
+  ) {
+    return ZONE_LABELS[zone];
+  }
+  return zone?.trim() || "Vitrine";
+}
+
+function buildPresentationTrackEvents(
+  presentation: LeadPresentation,
+  vitrines: LeadVitrineTrack[],
+  names: Record<string, string>,
+): TrackEvent[] {
+  const events: TrackEvent[] = [];
+  if (presentation.openedAt) {
+    events.push({
+      id: `open-${presentation.token}`,
+      at: presentation.openedAt,
+      title: "Abriu a apresentação",
+      detail: presentation.propertyName,
+    });
+  }
+  for (const [index, visit] of presentation.visits.entries()) {
+    events.push({
+      id: `pres-${presentation.token}-${index}-${visit.at}`,
+      at: visit.at,
+      title: tabLabel(visit.tabId),
+      detail: `Página do imóvel · ${presentation.propertyName}`,
+      seconds: visit.seconds,
+    });
+  }
+  for (const vitrine of vitrines) {
+    if (vitrine.openedAt) {
+      events.push({
+        id: `vopen-${vitrine.token}`,
+        at: vitrine.openedAt,
+        title: "Abriu a vitrine",
+        detail: `Site Beira Mar BC · ${zoneLabel(vitrine.zone)}`,
+      });
+    }
+    for (const [index, visit] of vitrine.visits.entries()) {
+      const propertyName = visit.propertyId
+        ? names[visit.propertyId] ?? "Imóvel"
+        : null;
+      events.push({
+        id: `vit-${vitrine.token}-${index}-${visit.at}`,
+        at: visit.at,
+        title: propertyName ? `Viu ${propertyName}` : "Navegou na vitrine",
+        detail: `Site Beira Mar BC · ${zoneLabel(visit.zone ?? vitrine.zone)}`,
+        seconds: visit.seconds,
+      });
+    }
+  }
+  return events.sort(
+    (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime(),
+  );
 }
 
 function impulsoWhatsAppHref(
@@ -194,6 +288,12 @@ export function LeadHistoryPage() {
   );
   const [presentations, setPresentations] = useState<LeadPresentation[]>([]);
   const [presentationsLoading, setPresentationsLoading] = useState(false);
+  const [vitrineTracks, setVitrineTracks] = useState<LeadVitrineTrack[]>([]);
+  const [propertyNames, setPropertyNames] = useState<Record<string, string>>(
+    {},
+  );
+  const [trackingPresentation, setTrackingPresentation] =
+    useState<LeadPresentation | null>(null);
   const [confirmingPresentationToken, setConfirmingPresentationToken] =
     useState<string | null>(null);
   const [deletingPresentationToken, setDeletingPresentationToken] = useState<
@@ -236,13 +336,46 @@ export function LeadHistoryPage() {
   useEffect(() => {
     if (!lead?.id) {
       setPresentations([]);
+      setVitrineTracks([]);
       return;
     }
     let cancelled = false;
     setPresentationsLoading(true);
-    void reloadPresentations(lead.id, (rows) => {
-      if (!cancelled) setPresentations(rows);
-    }).finally(() => {
+    void Promise.all([
+      reloadPresentations(lead.id, (rows) => {
+        if (!cancelled) setPresentations(rows);
+      }),
+      api
+        .listVitrines()
+        .then((rows) => {
+          if (cancelled) return;
+          setVitrineTracks(
+            rows
+              .filter((row) => row.leadId === lead.id)
+              .map((row) => ({
+                token: row.token,
+                zone: row.zone,
+                createdAt: row.createdAt,
+                openedAt: row.openedAt,
+                visits: row.visits ?? [],
+              })),
+          );
+        })
+        .catch(() => {
+          if (!cancelled) setVitrineTracks([]);
+        }),
+      api
+        .listProperties()
+        .then((rows) => {
+          if (cancelled) return;
+          setPropertyNames(
+            Object.fromEntries(rows.map((row) => [row.id, row.name])),
+          );
+        })
+        .catch(() => {
+          if (!cancelled) setPropertyNames({});
+        }),
+    ]).finally(() => {
       if (!cancelled) setPresentationsLoading(false);
     });
     return () => {
@@ -320,6 +453,30 @@ export function LeadHistoryPage() {
       );
     } finally {
       setDeletingImpulsoId(null);
+    }
+  }
+
+  async function openPresentationTracking(presentation: LeadPresentation) {
+    setTrackingPresentation(presentation);
+    try {
+      const bundle = await api.getPresentation(presentation.token);
+      const refreshed: LeadPresentation = {
+        token: presentation.token,
+        propertyId: bundle.session.propertyId || presentation.propertyId,
+        propertyName:
+          bundle.session.propertyName || presentation.propertyName,
+        createdAt: bundle.session.createdAt || presentation.createdAt,
+        openedAt: bundle.session.openedAt,
+        visits: bundle.visits ?? [],
+      };
+      setTrackingPresentation(refreshed);
+      setPresentations((current) =>
+        current.map((row) =>
+          row.token === presentation.token ? refreshed : row,
+        ),
+      );
+    } catch {
+      // Mantém o que já estava listado.
     }
   }
 
@@ -639,19 +796,39 @@ export function LeadHistoryPage() {
                   const { date, time } = formatDateTime(presentation.createdAt);
                   const confirming =
                     confirmingPresentationToken === presentation.token;
+                  const opened = Boolean(presentation.openedAt);
+                  const visitSeconds = presentation.visits.reduce(
+                    (sum, visit) => sum + visit.seconds,
+                    0,
+                  );
                   return (
                     <li
                       key={presentation.token}
                       className="lead-history__impulso-row"
                     >
-                      <div className="lead-history__impulso-body">
+                      <button
+                        type="button"
+                        className="lead-history__impulso-body lead-history__impulso-body--button"
+                        onClick={() => {
+                          void openPresentationTracking(presentation);
+                        }}
+                      >
                         <p className="lead-history__impulso-when">
                           {date} · {time}
                         </p>
                         <p className="lead-history__impulso-message">
                           {presentation.propertyName}
                         </p>
-                      </div>
+                        <p
+                          className={`lead-history__open-status${
+                            opened ? " is-open" : " is-closed"
+                          }`}
+                        >
+                          {opened
+                            ? `Abriu${visitSeconds > 0 ? ` · ${formatDuration(visitSeconds)}` : ""}`
+                            : "Não abriu"}
+                        </p>
+                      </button>
                       <div className="lead-history__impulso-actions">
                         {confirming ? (
                           <>
@@ -757,6 +934,85 @@ export function LeadHistoryPage() {
         />
       ) : null}
 
+      {trackingPresentation ? (
+        <div className="lead-track-overlay" role="dialog" aria-modal="true">
+          <div className="lead-track-card">
+            <header className="lead-track-card__head">
+              <div>
+                <p className="lead-track-card__eyebrow">Rastreio</p>
+                <h2 className="lead-track-card__title">
+                  {trackingPresentation.propertyName}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="lead-track-card__close"
+                aria-label="Fechar rastreio"
+                onClick={() => setTrackingPresentation(null)}
+              >
+                Fechar
+              </button>
+            </header>
+            <p
+              className={`lead-history__open-status${
+                trackingPresentation.openedAt ? " is-open" : " is-closed"
+              }`}
+            >
+              {trackingPresentation.openedAt
+                ? (() => {
+                    const opened = formatDateTime(trackingPresentation.openedAt);
+                    return `Abriu em ${opened.date} · ${opened.time}`;
+                  })()
+                : "Cliente ainda não abriu o link"}
+            </p>
+            {(() => {
+              const events = buildPresentationTrackEvents(
+                trackingPresentation,
+                vitrineTracks,
+                propertyNames,
+              );
+              const totalSeconds = events.reduce(
+                (sum, event) => sum + (event.seconds ?? 0),
+                0,
+              );
+              return (
+                <>
+                  <p className="lead-track-card__total">
+                    Tempo total: {formatDuration(totalSeconds)}
+                  </p>
+                  {events.length === 0 ? (
+                    <p className="lead-history__empty">
+                      Nenhum movimento registrado ainda.
+                    </p>
+                  ) : (
+                    <ul className="lead-track-list">
+                      {events.map((event) => {
+                        const when = formatDateTime(event.at);
+                        return (
+                          <li key={event.id} className="lead-track-list__item">
+                            <div className="lead-track-list__when">
+                              {when.date} · {when.time}
+                            </div>
+                            <div className="lead-track-list__title">
+                              {event.title}
+                              {event.seconds != null ? (
+                                <span> · {formatDuration(event.seconds)}</span>
+                              ) : null}
+                            </div>
+                            <div className="lead-track-list__detail">
+                              {event.detail}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
