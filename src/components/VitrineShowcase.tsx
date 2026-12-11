@@ -16,6 +16,15 @@ import { whatsappUrl } from "../data/kanban";
 
 const SWIPE_THRESHOLD_PX = 48;
 
+function sortZoneProperties(items: Property[]) {
+  return [...items].sort((a, b) => {
+    const orderA = a.sortOrder ?? 0;
+    const orderB = b.sortOrder ?? 0;
+    if (orderA !== orderB) return orderA - orderB;
+    return a.id.localeCompare(b.id);
+  });
+}
+
 type VitrineShowcaseProps = {
   properties: Property[];
   initialZone?: PropertyZone;
@@ -74,6 +83,7 @@ export function VitrineShowcase({
   const [index, setIndex] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const focusedPropertyRef = useRef<string | null>(null);
+  const pendingIndexRef = useRef<number | null>(null);
   const swipeRef = useRef<{
     pointerId: number;
     x: number;
@@ -92,18 +102,28 @@ export function VitrineShowcase({
 
   const zoneProperties = useMemo(
     () =>
-      [...properties]
-        .filter((item) => item.zone === zone)
-        .sort((a, b) => {
-          const orderA = a.sortOrder ?? 0;
-          const orderB = b.sortOrder ?? 0;
-          if (orderA !== orderB) return orderA - orderB;
-          return a.id.localeCompare(b.id);
-        }),
+      sortZoneProperties(properties.filter((item) => item.zone === zone)),
     [properties, zone],
   );
 
+  const populatedZones = useMemo(
+    () =>
+      zones
+        .map((item) => item.id)
+        .filter((id) => properties.some((item) => item.zone === id)),
+    [zones, properties],
+  );
+
+  const canNavigate = zoneProperties.length > 1 || populatedZones.length > 1;
+
   useEffect(() => {
+    if (pendingIndexRef.current != null) {
+      setIndex(pendingIndexRef.current);
+      pendingIndexRef.current = null;
+      focusedPropertyRef.current =
+        focusProperty?.zone === zone ? focusProperty.id : null;
+      return;
+    }
     if (focusProperty?.zone === zone) {
       // Only snap once to the sent property; never fight user swipe/pager.
       if (focusedPropertyRef.current === focusProperty.id) return;
@@ -130,17 +150,45 @@ export function VitrineShowcase({
     : undefined;
 
   function selectZone(next: PropertyZone) {
+    pendingIndexRef.current = null;
     setZone(next);
     onZoneChange?.(next);
     setMenuOpen(false);
   }
 
   function go(delta: number) {
-    if (zoneProperties.length < 2) return;
-    setIndex((current) => {
-      const next = (current + delta + zoneProperties.length) % zoneProperties.length;
-      return next;
-    });
+    if (!canNavigate || delta === 0) return;
+    const step = delta > 0 ? 1 : -1;
+    const nextIndex = index + step;
+
+    if (nextIndex >= 0 && nextIndex < zoneProperties.length) {
+      setIndex(nextIndex);
+      return;
+    }
+
+    if (populatedZones.length < 2) {
+      if (zoneProperties.length < 2) return;
+      setIndex(
+        (index + step + zoneProperties.length) % zoneProperties.length,
+      );
+      return;
+    }
+
+    const currentPos = populatedZones.indexOf(zone);
+    const basePos = currentPos >= 0 ? currentPos : 0;
+    const nextZone =
+      populatedZones[
+        (basePos + step + populatedZones.length) % populatedZones.length
+      ];
+    const nextZoneProperties = sortZoneProperties(
+      properties.filter((item) => item.zone === nextZone),
+    );
+    if (nextZoneProperties.length === 0) return;
+
+    pendingIndexRef.current =
+      step > 0 ? 0 : nextZoneProperties.length - 1;
+    setZone(nextZone);
+    onZoneChange?.(nextZone);
   }
 
   function onSwipePointerDown(event: ReactPointerEvent<HTMLElement>) {
@@ -321,7 +369,7 @@ export function VitrineShowcase({
                 className="vitrine-pager__arrow"
                 aria-label="Imóvel anterior"
                 onClick={() => go(-1)}
-                disabled={zoneProperties.length < 2}
+                disabled={!canNavigate}
               >
                 ‹
               </button>
@@ -343,7 +391,7 @@ export function VitrineShowcase({
                 className="vitrine-pager__arrow"
                 aria-label="Próximo imóvel"
                 onClick={() => go(1)}
-                disabled={zoneProperties.length < 2}
+                disabled={!canNavigate}
               >
                 ›
               </button>
