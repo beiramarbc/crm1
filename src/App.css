@@ -1168,8 +1168,26 @@ html.keyboard-open .new-property--new-lead {
   text-transform: uppercase;
   white-space: nowrap;
   line-height: 1.1;
-  cursor: default;
-  pointer-events: none;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.imoveis-section__title:active {
+  filter: brightness(0.96);
+}
+
+.imoveis-gallery {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 0.55rem;
+  row-gap: 0.55rem;
+}
+
+.imoveis-gallery .imoveis-tile {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-row: auto;
+  min-width: 0;
 }
 
 .imoveis-section__rows {

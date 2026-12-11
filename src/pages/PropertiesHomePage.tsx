@@ -118,13 +118,12 @@ export function PropertiesHomePage() {
           return (
             <section key={section.id} className="imoveis-section">
               <h2 className="imoveis-section__heading">
-                <button
-                  type="button"
+                <Link
+                  to={`/imoveis/zona/${section.id}`}
                   className="imoveis-section__title"
-                  tabIndex={-1}
                 >
                   {section.title}
-                </button>
+                </Link>
               </h2>
               <div className="imoveis-section__rows">
                 <div className="imoveis-grid">

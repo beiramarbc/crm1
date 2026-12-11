@@ -16,6 +16,7 @@ import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { PresentationSendPage } from "./pages/PresentationSendPage";
 import { PropertiesHomePage } from "./pages/PropertiesHomePage";
 import { PropertyDetailPage } from "./pages/PropertyDetailPage";
+import { PropertyZonePage } from "./pages/PropertyZonePage";
 import { SignupPage } from "./pages/SignupPage";
 import { PropertiesProvider } from "./properties/PropertiesContext";
 import { ThemeProvider } from "./theme/ThemeContext";
@@ -36,6 +37,10 @@ export default function App() {
                     <Route path="/cadastro" element={<SignupPage />} />
                     <Route path="/imoveis" element={<PropertiesHomePage />} />
                     <Route path="/imoveis/novo" element={<NewPropertyPage />} />
+                    <Route
+                      path="/imoveis/zona/:zoneId"
+                      element={<PropertyZonePage />}
+                    />
                     <Route
                       path="/imoveis/:propertyId"
                       element={<PropertyDetailPage />}
