@@ -8,7 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "preview:cf": "npm run build && wrangler pages dev dist --d1=DB=beiramar-crm --local",
+    "preview:cf": "npm run build && wrangler pages dev dist --d1=DB=beiramar-crm --r2=MEDIA --local --persist-to .wrangler/state",
     "db:migrate:local": "wrangler d1 migrations apply beiramar-crm --local",
     "db:migrate:remote": "wrangler d1 migrations apply beiramar-crm --remote"
   },

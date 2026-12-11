@@ -11,6 +11,14 @@ import {
   type BrokerRow,
   type SessionUser,
 } from "../_lib/auth";
+import { MAX_PROPERTY_MEDIA_LABEL } from "../_lib/mediaLimits";
+import {
+  friendlyServerError,
+  isMediaObjectKey,
+  isPropertyMediaUrl,
+  newMediaKey,
+  validatePropertyMediaFile,
+} from "../_lib/mediaStore";
 import {
   getVapidKeys,
   notifyBroker,
@@ -20,6 +28,7 @@ import {
 
 type Env = {
   DB: D1Database;
+  MEDIA?: R2Bucket;
   GERENTE_EMAIL?: string;
   GERENTE_PASSWORD?: string;
   VAPID_PUBLIC_KEY?: string;
@@ -548,6 +557,53 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       return json((rows.results ?? []).map(mapBroker));
     }
 
+    // ——— Property media (R2 / disco local do demo; só o endereço vai no D1) ———
+    if (resource === "media") {
+      if (request.method === "POST" && !id) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!env.MEDIA) {
+          return bad(
+            "Armazenamento de mídia não configurado. Contate o suporte.",
+            503,
+          );
+        }
+        const form = await request.formData();
+        const entry = form.get("file");
+        if (!(entry instanceof File)) {
+          return bad("Envie um arquivo de foto ou vídeo.");
+        }
+        const check = validatePropertyMediaFile(entry);
+        if (!check.ok) return bad(check.message);
+        const key = newMediaKey(entry);
+        await env.MEDIA.put(key, await entry.arrayBuffer(), {
+          httpMetadata: {
+            contentType: entry.type || "application/octet-stream",
+          },
+          customMetadata: {
+            originalName: (entry.name || "arquivo").slice(0, 180),
+          },
+        });
+        return json({ url: `/api/media/${key}` }, 201);
+      }
+
+      if (request.method === "GET" && id && !action) {
+        if (!isMediaObjectKey(id) || !env.MEDIA) {
+          return bad("Arquivo não encontrado.", 404);
+        }
+        const object = await env.MEDIA.get(id);
+        if (!object) return bad("Arquivo não encontrado.", 404);
+        const headers = new Headers();
+        object.writeHttpMetadata(headers);
+        headers.set("etag", object.httpEtag);
+        headers.set(
+          "cache-control",
+          "public, max-age=31536000, immutable",
+        );
+        return new Response(object.body, { headers });
+      }
+    }
+
     // ——— Properties (catálogo compartilhado; leitura autenticada; cliente via apresentação) ———
     if (resource === "properties") {
       if (request.method === "GET" && !id) {
@@ -581,34 +637,72 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           name?: string;
           zone?: string;
           image?: string;
-          tabs?: unknown;
+          tabs?: Array<{
+            id?: string;
+            title?: string;
+            text?: string;
+            media?: { kind?: string; src?: string };
+          }>;
         }>(request);
         if (!body?.name?.trim() || !body.zone || !body.image || !body.tabs) {
           return bad("Dados do imóvel incompletos");
         }
+        if (body.image.startsWith("data:")) {
+          return bad(
+            "Envie a foto ou o vídeo pelo campo de arquivo de cada etapa.",
+          );
+        }
+        if (!isPropertyMediaUrl(body.image) && !body.image.startsWith("/properties/")) {
+          return bad(
+            "Capa do imóvel inválida. Escolha novamente a foto ou o vídeo do Empreendimento.",
+          );
+        }
+        for (const tab of body.tabs) {
+          const src = tab?.media?.src;
+          if (!src) {
+            return bad(
+              `Falta a foto ou o vídeo${tab.title ? ` em ${tab.title}` : ""}.`,
+            );
+          }
+          if (src.startsWith("data:")) {
+            return bad(
+              `Envie o arquivo pelo campo de ${tab.title || "cada etapa"}, sem conteúdo embutido.`,
+            );
+          }
+          if (!isPropertyMediaUrl(src) && !src.startsWith("/properties/")) {
+            return bad(
+              `Arquivo inválido${tab.title ? ` em ${tab.title}` : ""}. Escolha outro (máx. ${MAX_PROPERTY_MEDIA_LABEL}).`,
+            );
+          }
+        }
         const propertyId = `custom-${Date.now()}`;
         const createdAt = new Date().toISOString();
-        await db
-          .prepare(
-            `INSERT INTO properties (id, name, zone, image, tabs_json, created_at)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-          )
-          .bind(
-            propertyId,
-            body.name.trim(),
-            body.zone,
-            body.image,
-            JSON.stringify(body.tabs),
-            createdAt,
-          )
-          .run();
+        const tabsJson = JSON.stringify(body.tabs);
+        try {
+          await db
+            .prepare(
+              `INSERT INTO properties (id, name, zone, image, tabs_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(
+              propertyId,
+              body.name.trim(),
+              body.zone,
+              body.image,
+              tabsJson,
+              createdAt,
+            )
+            .run();
+        } catch (error) {
+          return bad(friendlyServerError(error), 500);
+        }
         return json(
           mapProperty({
             id: propertyId,
             name: body.name.trim(),
             zone: body.zone,
             image: body.image,
-            tabs_json: JSON.stringify(body.tabs),
+            tabs_json: tabsJson,
           }),
           201,
         );
@@ -1794,8 +1888,6 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     return bad(`Rota não encontrada: ${url.pathname}`, 404);
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Erro interno no servidor";
-    return bad(message, 500);
+    return bad(friendlyServerError(error), 500);
   }
 };

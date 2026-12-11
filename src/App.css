@@ -1906,6 +1906,13 @@ html.keyboard-open .new-property {
   font-size: 0.8rem;
 }
 
+.new-property__file-limit {
+  margin: 0.15rem 0 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(244, 251, 253, 0.72);
+}
+
 .new-property__preview img,
 .new-property__preview video {
   width: 100%;

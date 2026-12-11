@@ -80,6 +80,29 @@ export const api = {
     return request("properties");
   },
 
+  async uploadPropertyMedia(file: File): Promise<{ url: string }> {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch("/api/media", {
+      method: "POST",
+      credentials: "include",
+      body: form,
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      url?: string;
+      error?: string;
+    };
+    if (!response.ok) {
+      throw new Error(
+        data.error || `Não foi possível enviar o arquivo (${response.status}).`,
+      );
+    }
+    if (!data.url) {
+      throw new Error("Não foi possível enviar o arquivo. Tente novamente.");
+    }
+    return { url: data.url };
+  },
+
   createProperty(input: {
     name: string;
     zone: PropertyZone;
