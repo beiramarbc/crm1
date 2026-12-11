@@ -1225,6 +1225,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           )
           .bind(row.property_id)
           .first<PropertyRow>();
+        const catalog = await db
+          .prepare(
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video, vitrine_json
+             FROM properties
+             ORDER BY zone ASC, sort_order ASC, id ASC`,
+          )
+          .all<PropertyRow>();
         const visits = await db
           .prepare(
             `SELECT tab_id, seconds, at FROM presentation_visits
@@ -1239,6 +1246,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return json({
           session: publicSession,
           property: property ? mapProperty(property) : null,
+          properties: (catalog.results ?? []).map(mapProperty),
           visits: (visits.results ?? []).map((v) => ({
             tabId: v.tab_id,
             seconds: v.seconds,

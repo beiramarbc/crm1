@@ -19,6 +19,7 @@ const SWIPE_THRESHOLD_PX = 48;
 type VitrineShowcaseProps = {
   properties: Property[];
   initialZone?: PropertyZone;
+  initialPropertyId?: string;
   brokerPhone?: string;
   onOpenProperty: (property: Property) => void;
   onZoneChange?: (zone: PropertyZone) => void;
@@ -50,6 +51,7 @@ function LogoMark() {
 export function VitrineShowcase({
   properties,
   initialZone,
+  initialPropertyId,
   brokerPhone,
   onOpenProperty,
   onZoneChange,
@@ -59,11 +61,19 @@ export function VitrineShowcase({
   onBack,
 }: VitrineShowcaseProps) {
   const zones = PROPERTY_SECTIONS_META;
+  const focusProperty = useMemo(
+    () =>
+      initialPropertyId
+        ? properties.find((item) => item.id === initialPropertyId)
+        : undefined,
+    [initialPropertyId, properties],
+  );
   const [zone, setZone] = useState<PropertyZone>(
-    initialZone ?? zones[0]?.id ?? "frente-mar",
+    focusProperty?.zone ?? initialZone ?? zones[0]?.id ?? "frente-mar",
   );
   const [index, setIndex] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const focusedPropertyRef = useRef<string | null>(null);
   const swipeRef = useRef<{
     pointerId: number;
     x: number;
@@ -73,8 +83,12 @@ export function VitrineShowcase({
   const suppressClickRef = useRef(false);
 
   useEffect(() => {
+    if (focusProperty?.zone) {
+      setZone(focusProperty.zone);
+      return;
+    }
     if (initialZone) setZone(initialZone);
-  }, [initialZone]);
+  }, [focusProperty?.zone, initialZone]);
 
   const zoneProperties = useMemo(
     () =>
@@ -90,8 +104,17 @@ export function VitrineShowcase({
   );
 
   useEffect(() => {
+    if (focusProperty?.zone === zone) {
+      const focusIndex = zoneProperties.findIndex(
+        (item) => item.id === focusProperty.id,
+      );
+      setIndex(focusIndex >= 0 ? focusIndex : 0);
+      focusedPropertyRef.current = focusProperty.id;
+      return;
+    }
+    focusedPropertyRef.current = null;
     setIndex(0);
-  }, [zone, zoneProperties.length]);
+  }, [zone, zoneProperties, focusProperty]);
 
   const active = zoneProperties[index] ?? null;
   const info = normalizeVitrineInfo(active?.vitrine ?? DEFAULT_VITRINE_INFO);

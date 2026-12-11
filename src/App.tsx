@@ -8,6 +8,8 @@ import { LeadsProvider } from "./leads/LeadsContext";
 import { AgendaPage } from "./pages/AgendaPage";
 import { BrokerProfilePage } from "./pages/BrokerProfilePage";
 import { ClientPresentationPage } from "./pages/ClientPresentationPage";
+import { ClientPresentationVitrinePage } from "./pages/ClientPresentationVitrinePage";
+import { ClientPresentationVitrinePropertyPage } from "./pages/ClientPresentationVitrinePropertyPage";
 import { ClientVitrinePage } from "./pages/ClientVitrinePage";
 import { ClientVitrinePropertyPage } from "./pages/ClientVitrinePropertyPage";
 import { ClientsListPage } from "./pages/ClientsListPage";
@@ -72,6 +74,14 @@ export default function App() {
                       <Route
                         path="/p/:token"
                         element={<ClientPresentationPage />}
+                      />
+                      <Route
+                        path="/p/:token/vitrine"
+                        element={<ClientPresentationVitrinePage />}
+                      />
+                      <Route
+                        path="/p/:token/vitrine/imovel/:propertyId"
+                        element={<ClientPresentationVitrinePropertyPage />}
                       />
                       <Route path="/v/:token" element={<ClientVitrinePage />} />
                       <Route

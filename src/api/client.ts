@@ -307,6 +307,7 @@ export const api = {
   getPresentation(token: string): Promise<{
     session: PresentationSession;
     property: Property | null;
+    properties?: Property[];
     visits: TabVisit[];
   }> {
     return request(`presentations/${encodeURIComponent(token)}`);

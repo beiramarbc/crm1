@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { usePresentations } from "../crm/PresentationsContext";
 import { whatsappUrl } from "../data/kanban";
 import type { Property } from "../data/properties";
@@ -8,6 +8,7 @@ import type { PresentationSession } from "../crm/PresentationsContext";
 
 export function ClientPresentationPage() {
   const { token = "" } = useParams();
+  const navigate = useNavigate();
   const { loadPresentation, markOpened, recordTabVisit } = usePresentations();
 
   const [session, setSession] = useState<PresentationSession | null>(null);
@@ -174,7 +175,10 @@ export function ClientPresentationPage() {
         <button
           type="button"
           className="client-nav__imoveis"
-          onClick={() => selectTab("empreendimento")}
+          onClick={() => {
+            commitVisibleTime();
+            navigate(`/p/${token}/vitrine`);
+          }}
         >
           <span className="client-nav__icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22">

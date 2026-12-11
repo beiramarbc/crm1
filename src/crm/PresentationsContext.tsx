@@ -45,6 +45,7 @@ type PresentationsContextValue = {
   ) => Promise<{
     session: PresentationSession;
     property: Property | null;
+    properties: Property[];
     visits: TabVisit[];
   }>;
   markOpened: (token: string) => Promise<void>;
@@ -128,7 +129,12 @@ export function PresentationsProvider({ children }: { children: ReactNode }) {
           return [bundle.session, ...without];
         });
         setVisits((current) => ({ ...current, [token]: bundle.visits }));
-        return bundle;
+        return {
+          session: bundle.session,
+          property: bundle.property,
+          properties: bundle.properties ?? (bundle.property ? [bundle.property] : []),
+          visits: bundle.visits,
+        };
       },
       async markOpened(token) {
         const updated = await api.markPresentationOpened(token);
