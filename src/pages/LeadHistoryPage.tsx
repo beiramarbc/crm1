@@ -37,13 +37,26 @@ type LeadPresentation = {
   openedAt?: string;
 };
 
+/** Só impulsos criados na agenda — exclui cadastro automático e registros de compartilhamento. */
+function isAgendaScheduledImpulso(row: {
+  message: string;
+}): boolean {
+  const message = row.message.trim();
+  if (message === "Próximo contato") return false;
+  if (message.startsWith("Apresentação compartilhada:")) return false;
+  if (message.startsWith("Vitrine compartilhada:")) return false;
+  return true;
+}
+
 function reloadImpulsos(
   leadId: number,
   setImpulsos: (rows: LeadImpulso[]) => void,
 ) {
   return api
     .listImpulsos(leadId)
-    .then((rows) => setImpulsos(rows))
+    .then((rows) =>
+      setImpulsos(rows.filter(isAgendaScheduledImpulso)),
+    )
     .catch(() => setImpulsos([]));
 }
 
@@ -218,7 +231,9 @@ export function LeadHistoryPage() {
     void api
       .listImpulsos(lead.id)
       .then((rows) => {
-        if (!cancelled) setImpulsos(rows);
+        if (!cancelled) {
+          setImpulsos(rows.filter(isAgendaScheduledImpulso));
+        }
       })
       .catch(() => {
         if (!cancelled) setImpulsos([]);
@@ -617,29 +632,13 @@ export function LeadHistoryPage() {
           >
             <div className="lead-history__impulsos-head">
               <h2 className="lead-history__title">Apresentações rastreáveis</h2>
-              {presentations[0] ? (
-                <a
-                  className="lead-history__impulsos"
-                  href={presentationWhatsAppHref(
-                    lead.phone,
-                    lead.name,
-                    presentations[0],
-                  )}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label="Enviar link da apresentação no WhatsApp"
-                >
-                  Enviar link
-                </a>
-              ) : (
-                <span
-                  className="lead-history__impulsos is-blocked"
-                  aria-disabled="true"
-                  title="Nenhuma apresentação para enviar"
-                >
-                  Enviar link
-                </span>
-              )}
+              <Link
+                className="lead-history__impulsos"
+                to="/imoveis"
+                aria-label="Abrir galerias para enviar apresentação rastreável"
+              >
+                Enviar link
+              </Link>
             </div>
             {presentationsLoading ? (
               <p className="lead-history__empty">Carregando apresentações…</p>
