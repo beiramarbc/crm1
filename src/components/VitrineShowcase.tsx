@@ -334,7 +334,26 @@ export function VitrineShowcase({
               onClick={onCoverClick}
               aria-label={`Abrir ${active.name}`}
             >
-              <img src={active.image} alt="" draggable={false} />
+              {active.teaserVideo ? (
+                <video
+                  key={active.teaserVideo}
+                  className="vitrine-cover__media"
+                  src={active.teaserVideo}
+                  poster={active.image}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                />
+              ) : (
+                <img
+                  className="vitrine-cover__media"
+                  src={active.image}
+                  alt=""
+                  draggable={false}
+                />
+              )}
             </button>
 
             <div className="vitrine-meta">

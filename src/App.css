@@ -4346,7 +4346,9 @@ html[data-theme="dark"] .broker-profile__file {
   touch-action: pan-y;
 }
 
-.vitrine-cover img {
+.vitrine-cover__media,
+.vitrine-cover img,
+.vitrine-cover video {
   width: 100%;
   height: 100%;
   object-fit: cover;
