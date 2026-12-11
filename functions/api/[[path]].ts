@@ -533,6 +533,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           return bad("A senha precisa ter pelo menos 6 caracteres.");
         }
 
+        const canonicalAdmin = (env.GERENTE_EMAIL || "maicon@beiramarbc.com.br")
+          .trim()
+          .toLowerCase();
         const activeAdmin = await db
           .prepare(
             `SELECT email FROM brokers
@@ -541,10 +544,26 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           )
           .first<{ email: string }>();
         if (activeAdmin && activeAdmin.email !== email) {
-          return bad(
-            "Já existe um administrador cadastrado. Use o login admin.",
-            409,
-          );
+          // Cadastro do admin oficial remove gerentes de teste que bloqueiam o Maicon.
+          if (email !== canonicalAdmin) {
+            return bad(
+              "Já existe um administrador cadastrado. Use o login admin.",
+              409,
+            );
+          }
+          await db
+            .prepare(
+              `DELETE FROM sessions
+               WHERE broker_email IN (
+                 SELECT email FROM brokers WHERE role = 'gerente' AND email != ?
+               )`,
+            )
+            .bind(email)
+            .run();
+          await db
+            .prepare(`DELETE FROM brokers WHERE role = 'gerente' AND email != ?`)
+            .bind(email)
+            .run();
         }
 
         const existing = await db
