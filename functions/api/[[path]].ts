@@ -70,6 +70,7 @@ type PropertyRow = {
   image: string;
   tabs_json: string;
   sort_order?: number | null;
+  teaser_video?: string | null;
 };
 
 type AgendaRow = {
@@ -175,6 +176,7 @@ function mapLead(row: LeadRow, history: HistoryRow[] = []) {
 }
 
 function mapProperty(row: PropertyRow) {
+  const teaser = row.teaser_video?.trim() || undefined;
   return {
     id: row.id,
     name: row.name,
@@ -182,6 +184,7 @@ function mapProperty(row: PropertyRow) {
     image: row.image,
     tabs: safeJson(row.tabs_json, [] as unknown[]),
     sortOrder: Number(row.sort_order ?? 0),
+    teaserVideo: teaser || undefined,
   };
 }
 
@@ -613,7 +616,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (user instanceof Response) return user;
         const rows = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json, sort_order
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video
              FROM properties
              ORDER BY sort_order ASC, created_at ASC, id ASC`,
           )
@@ -626,7 +629,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (user instanceof Response) return user;
         const row = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json, sort_order
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video
              FROM properties WHERE id = ?`,
           )
           .bind(id)
@@ -686,7 +689,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         }
         const rows = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json, sort_order
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video
              FROM properties
              WHERE zone = ?
              ORDER BY sort_order ASC, created_at ASC, id ASC`,
@@ -703,6 +706,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           name?: string;
           zone?: string;
           image?: string;
+          teaserVideo?: string | null;
           tabs?: Array<{
             id?: string;
             title?: string;
@@ -714,14 +718,31 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           return bad("Dados do imóvel incompletos");
         }
         if (body.image.startsWith("data:")) {
-          return bad(
-            "Envie a foto ou o vídeo pelo campo de arquivo de cada etapa.",
-          );
+          return bad("Envie a foto de capa pelo campo de arquivo.");
         }
         if (!isPropertyMediaUrl(body.image) && !body.image.startsWith("/properties/")) {
           return bad(
-            "Capa do imóvel inválida. Escolha novamente a foto ou o vídeo do Empreendimento.",
+            "Foto de capa inválida. Escolha novamente a imagem (máx. " +
+              MAX_PROPERTY_MEDIA_LABEL +
+              ").",
           );
+        }
+        const teaserVideo =
+          typeof body.teaserVideo === "string" ? body.teaserVideo.trim() : "";
+        if (teaserVideo) {
+          if (teaserVideo.startsWith("data:")) {
+            return bad("Envie o vídeo teaser pelo campo de arquivo.");
+          }
+          if (
+            !isPropertyMediaUrl(teaserVideo) &&
+            !teaserVideo.startsWith("/properties/")
+          ) {
+            return bad(
+              "Vídeo teaser inválido. Escolha novamente o arquivo (máx. " +
+                MAX_PROPERTY_MEDIA_LABEL +
+                ").",
+            );
+          }
         }
         for (const tab of body.tabs) {
           const src = tab?.media?.src;
@@ -755,8 +776,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         try {
           await db
             .prepare(
-              `INSERT INTO properties (id, name, zone, image, tabs_json, created_at, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO properties (id, name, zone, image, tabs_json, created_at, sort_order, teaser_video)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .bind(
               propertyId,
@@ -766,6 +787,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               tabsJson,
               createdAt,
               sortOrder,
+              teaserVideo || null,
             )
             .run();
         } catch (error) {
@@ -779,6 +801,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             image: body.image,
             tabs_json: tabsJson,
             sort_order: sortOrder,
+            teaser_video: teaserVideo || null,
           }),
           201,
         );
@@ -1126,7 +1149,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (!row) return bad("Apresentação não encontrada", 404);
         const property = await db
           .prepare(
-            `SELECT id, name, zone, image, tabs_json, sort_order FROM properties WHERE id = ?`,
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video FROM properties WHERE id = ?`,
           )
           .bind(row.property_id)
           .first<PropertyRow>();

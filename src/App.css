@@ -1921,6 +1921,43 @@ html.keyboard-open .new-property {
   font-size: 0.95rem;
 }
 
+.new-property__hero-files {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+  align-items: start;
+}
+
+.new-property__hero-file {
+  margin: 0;
+  padding: 0.65rem 0.55rem 0.7rem;
+  border: 1px solid #e6e9ef;
+  border-radius: 0.85rem;
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.new-property__hero-file legend {
+  padding: 0 0.2rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.new-property__hero-file .new-property__file {
+  font-size: 0.78rem;
+}
+
+.new-property__hero-file .new-property__file input {
+  width: 100%;
+  max-width: 100%;
+}
+
+.new-property__hero-file .new-property__preview img,
+.new-property__hero-file .new-property__preview video {
+  max-height: 7rem;
+}
+
 .new-property__tab {
   margin: 0;
   padding: 0.85rem;

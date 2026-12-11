@@ -107,6 +107,7 @@ export const api = {
     name: string;
     zone: PropertyZone;
     image: string;
+    teaserVideo?: string | null;
     tabs: PropertyTabContent[];
   }): Promise<Property> {
     return request("properties", {

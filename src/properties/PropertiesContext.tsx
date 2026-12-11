@@ -21,6 +21,7 @@ type NewPropertyInput = {
   name: string;
   zone: PropertyZone;
   image: string;
+  teaserVideo?: string | null;
   tabs: PropertyTabContent[];
 };
 

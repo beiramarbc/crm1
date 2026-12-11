@@ -26,6 +26,8 @@ export type Property = {
   tabs: PropertyTabContent[];
   /** Ordem na galeria da zona (menor = mais à esquerda / cima). */
   sortOrder?: number;
+  /** URL do vídeo teaser (armazenado fora do D1). */
+  teaserVideo?: string;
 };
 
 export type PropertySectionMeta = {
