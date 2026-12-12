@@ -7,12 +7,14 @@ import {
 } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PrimaryButton } from "../components/PrimaryButton";
+import { ProfileIconButton } from "../components/ProfileIconButton";
 import { TextField } from "../components/TextField";
 import { ThemeToggleButton } from "../components/ThemeToggleButton";
 import {
   PERIOD_OPTIONS,
   type PeriodId,
 } from "../components/kanban/periodFilter";
+import { useNotifications } from "../crm/NotificationsContext";
 
 const RING_METRICS = [
   {
@@ -100,10 +102,12 @@ function RingMetric({
 
 export function AdminPage() {
   const { user, loading: authLoading, isGerente, logout } = useAuth();
+  const { notifications, unreadCount, markAllRead } = useNotifications();
   const [brokers, setBrokers] = useState<AdminBroker[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [period, setPeriod] = useState<PeriodId>("hoje");
   const [brokerScope, setBrokerScope] = useState<"todos" | string>("todos");
+  const [showNotes, setShowNotes] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -112,6 +116,7 @@ export function AdminPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [canCreateProperty, setCanCreateProperty] = useState(true);
+  const badgeCount = unreadCount > 0 ? 1 : 0;
 
   async function refresh(nextPeriod = period) {
     const [nextBrokers, nextStats] = await Promise.all([
@@ -290,20 +295,87 @@ export function AdminPage() {
           <p className="admin-header__eyebrow">Beira Mar BC</p>
           <h1 className="admin-header__title">Painel admin</h1>
         </div>
-        <div className="admin-header__actions">
-          <ThemeToggleButton />
-          <Link to="/inicio" className="admin-link-btn">
-            CRM
-          </Link>
-          <button
-            type="button"
-            className="admin-link-btn admin-link-btn--ghost"
-            onClick={() => void logout().then(() => undefined)}
-          >
-            Sair
-          </button>
+        <div className="admin-header__right">
+          <div className="admin-crm-icons" aria-label="Menu do CRM">
+            <Link to="/inicio" className="imoveis-icon-btn" aria-label="Menu">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  d="M4 7.5h16M4 12h16M4 16.5h10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </Link>
+            <ThemeToggleButton />
+            <button
+              type="button"
+              className="imoveis-icon-btn"
+              aria-label="Notificações"
+              aria-expanded={showNotes}
+              onClick={() => {
+                setShowNotes((open) => !open);
+                if (!showNotes) markAllRead();
+              }}
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 18.5a2 2 0 0 0 4 0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+              {badgeCount > 0 ? (
+                <span className="imoveis-icon-btn__badge">
+                  {badgeCount > 99 ? "99+" : badgeCount}
+                </span>
+              ) : null}
+            </button>
+            <ProfileIconButton />
+          </div>
+          <div className="admin-header__actions">
+            <ThemeToggleButton />
+            <Link to="/inicio" className="admin-link-btn">
+              CRM
+            </Link>
+            <button
+              type="button"
+              className="admin-link-btn admin-link-btn--ghost"
+              onClick={() => void logout().then(() => undefined)}
+            >
+              Sair
+            </button>
+          </div>
         </div>
       </header>
+
+      {showNotes ? (
+        <div className="imoveis-notes admin-notes">
+          <h2>Avisos</h2>
+          {notifications.length === 0 ? (
+            <p>Nenhum aviso ainda.</p>
+          ) : (
+            <ul>
+              {notifications.slice(0, 8).map((note) => (
+                <li key={note.id}>
+                  <strong>{note.title}</strong>
+                  <span>{note.body}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
 
       {error ? <p className="admin-banner admin-banner--error">{error}</p> : null}
       {notice ? <p className="admin-banner">{notice}</p> : null}
