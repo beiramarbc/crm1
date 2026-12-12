@@ -107,8 +107,6 @@ export function AdminPage() {
   const [brokerScope, setBrokerScope] = useState<"todos" | string>("todos");
   const [showNotes, setShowNotes] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [busy, setBusy] = useState(false);
   const badgeCount = unreadCount > 0 ? 1 : 0;
 
   async function refresh(nextPeriod = period) {
@@ -200,54 +198,6 @@ export function AdminPage() {
   if (!user) return <Navigate to="/admin/login" replace />;
   if (!isGerente) return <Navigate to="/imoveis" replace />;
 
-  async function toggleCreate(broker: AdminBroker) {
-    setError("");
-    setBusy(true);
-    try {
-      await api.updateBroker(broker.email, {
-        canCreateProperty: !broker.canCreateProperty,
-      });
-      await refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível atualizar a permissão.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function sendInvite(broker: AdminBroker) {
-    setError("");
-    setNotice("");
-    setBusy(true);
-    try {
-      const result = await api.inviteBroker(broker.email);
-      await refresh();
-      const url = result.accessUrl || "";
-      setNotice(url ? `Link de acesso: ${url}` : "Convite gerado.");
-      if (url && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url).catch(() => undefined);
-      }
-      if (url) {
-        const text = encodeURIComponent(
-          `Olá${broker.firstName ? `, ${broker.firstName}` : ""}! Seu acesso ao CRM Beira Mar BC:\n${url}`,
-        );
-        window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível gerar o link de acesso.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="admin-shell">
       <header className="admin-header">
@@ -328,7 +278,6 @@ export function AdminPage() {
       ) : null}
 
       {error ? <p className="admin-banner admin-banner--error">{error}</p> : null}
-      {notice ? <p className="admin-banner">{notice}</p> : null}
 
       <section className="admin-metrics" aria-label="Indicadores do CRM">
         <div
@@ -454,56 +403,6 @@ export function AdminPage() {
             </div>
           )}
         </div>
-      </section>
-
-      <section className="admin-card">
-        <h2>Corretores</h2>
-        {brokers.length === 0 ? (
-          <p className="admin-empty">Nenhum corretor cadastrado ainda.</p>
-        ) : (
-          <ul className="admin-broker-list">
-            {brokers.map((broker) => (
-              <li key={broker.email} className="admin-broker">
-                <div>
-                  <strong>
-                    {broker.firstName} {broker.lastName}
-                  </strong>
-                  <span>{broker.email}</span>
-                  <span>{broker.phone}</span>
-                  <span className="admin-broker__status">
-                    {broker.invitePending
-                      ? "Aguardando ativação"
-                      : "Acesso ativo"}
-                    {" · "}
-                    {broker.canCreateProperty
-                      ? "Pode cadastrar imóvel"
-                      : "Sem cadastro de imóvel"}
-                  </span>
-                </div>
-                <div className="admin-broker__actions">
-                  <button
-                    type="button"
-                    className="admin-mini-btn"
-                    disabled={busy}
-                    onClick={() => void toggleCreate(broker)}
-                  >
-                    {broker.canCreateProperty
-                      ? "Bloquear imóvel"
-                      : "Liberar imóvel"}
-                  </button>
-                  <button
-                    type="button"
-                    className="admin-mini-btn admin-mini-btn--accent"
-                    disabled={busy}
-                    onClick={() => void sendInvite(broker)}
-                  >
-                    Enviar link
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
     </div>
   );
