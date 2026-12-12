@@ -587,7 +587,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             409,
           );
         }
-        if (existing?.password_hash && existing.role === "gerente") {
+        // Só o admin oficial pode regravar a própria senha no cadastro.
+        // Outros e-mails continuam bloqueados se já existir gerente.
+        if (
+          existing?.password_hash &&
+          existing.role === "gerente" &&
+          email !== canonicalAdmin
+        ) {
           return bad(
             "Administrador já cadastrado. Use o login admin.",
             409,
