@@ -124,7 +124,20 @@ export function VitrineShowcase({
     [zones, properties],
   );
 
+  const visibleZones = useMemo(
+    () => zones.filter((item) => populatedZones.includes(item.id)),
+    [zones, populatedZones],
+  );
+
   const canNavigate = zoneProperties.length > 1 || populatedZones.length > 1;
+
+  useEffect(() => {
+    if (populatedZones.length === 0) return;
+    if (populatedZones.includes(zone)) return;
+    const fallback = populatedZones[0];
+    setZone(fallback);
+    onZoneChange?.(fallback);
+  }, [populatedZones, zone, onZoneChange]);
 
   useEffect(() => {
     if (pendingIndexRef.current != null) {
@@ -291,7 +304,7 @@ export function VitrineShowcase({
                 Voltar
               </button>
             ) : null}
-            {zones.map((item) => (
+            {visibleZones.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -306,7 +319,7 @@ export function VitrineShowcase({
       </header>
 
       <nav className="vitrine-zones" aria-label="Zonas">
-        {zones.map((item, i) => (
+        {visibleZones.map((item, i) => (
           <span key={item.id} className="vitrine-zones__wrap">
             <button
               type="button"
@@ -315,7 +328,7 @@ export function VitrineShowcase({
             >
               {item.title.toUpperCase()}
             </button>
-            {i < zones.length - 1 ? (
+            {i < visibleZones.length - 1 ? (
               <span className="vitrine-zones__sep" aria-hidden="true">
                 |
               </span>
