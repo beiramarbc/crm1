@@ -101,7 +101,7 @@ function RingMetric({
 }
 
 export function AdminPage() {
-  const { user, loading: authLoading, isGerente, logout } = useAuth();
+  const { user, loading: authLoading, isGerente } = useAuth();
   const { notifications, unreadCount, markAllRead } = useNotifications();
   const [brokers, setBrokers] = useState<AdminBroker[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -295,67 +295,52 @@ export function AdminPage() {
           <p className="admin-header__eyebrow">Beira Mar BC</p>
           <h1 className="admin-header__title">Painel admin</h1>
         </div>
-        <div className="admin-header__right">
-          <div className="admin-crm-icons" aria-label="Menu do CRM">
-            <Link to="/inicio" className="imoveis-icon-btn" aria-label="Menu">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                <path
-                  d="M4 7.5h16M4 12h16M4 16.5h10"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </Link>
-            <ThemeToggleButton />
-            <button
-              type="button"
-              className="imoveis-icon-btn"
-              aria-label="Notificações"
-              aria-expanded={showNotes}
-              onClick={() => {
-                setShowNotes((open) => !open);
-                if (!showNotes) markAllRead();
-              }}
-            >
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                <path
-                  d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M10 18.5a2 2 0 0 0 4 0"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-              {badgeCount > 0 ? (
-                <span className="imoveis-icon-btn__badge">
-                  {badgeCount > 99 ? "99+" : badgeCount}
-                </span>
-              ) : null}
-            </button>
-            <ProfileIconButton />
-          </div>
-          <div className="admin-header__actions">
-            <ThemeToggleButton />
-            <Link to="/inicio" className="admin-link-btn">
-              CRM
-            </Link>
-            <button
-              type="button"
-              className="admin-link-btn admin-link-btn--ghost"
-              onClick={() => void logout().then(() => undefined)}
-            >
-              Sair
-            </button>
-          </div>
+        <div className="admin-crm-icons" aria-label="Menu do CRM">
+          <Link to="/inicio" className="imoveis-icon-btn" aria-label="Menu">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                d="M4 7.5h16M4 12h16M4 16.5h10"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+          </Link>
+          <ThemeToggleButton />
+          <button
+            type="button"
+            className="imoveis-icon-btn"
+            aria-label="Notificações"
+            aria-expanded={showNotes}
+            onClick={() => {
+              setShowNotes((open) => !open);
+              if (!showNotes) markAllRead();
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M10 18.5a2 2 0 0 0 4 0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            {badgeCount > 0 ? (
+              <span className="imoveis-icon-btn__badge">
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            ) : null}
+          </button>
+          <ProfileIconButton />
         </div>
       </header>
 
