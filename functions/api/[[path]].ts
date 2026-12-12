@@ -691,6 +691,40 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (user instanceof Response) return user;
         if (!isGerente(user)) return bad("Só o administrador pode ver estes dados.", 403);
 
+        const periodRaw = (url.searchParams.get("periodo") || "hoje").trim();
+        const period =
+          periodRaw === "hoje" ||
+          periodRaw === "amanha" ||
+          periodRaw === "7" ||
+          periodRaw === "30" ||
+          periodRaw === "60"
+            ? periodRaw
+            : "hoje";
+
+        const dayFmt = new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Sao_Paulo",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        });
+        const todayStr = dayFmt.format(new Date());
+        const addDaysStr = (isoDay: string, days: number) => {
+          const [y, m, d] = isoDay.split("-").map(Number);
+          const dt = new Date(Date.UTC(y, m - 1, d + days));
+          return dt.toISOString().slice(0, 10);
+        };
+        const startDay =
+          period === "amanha" ? addDaysStr(todayStr, 1) : todayStr;
+        const endDay =
+          period === "hoje" || period === "amanha"
+            ? startDay
+            : addDaysStr(
+                todayStr,
+                period === "7" ? 7 : period === "30" ? 30 : 60,
+              );
+        const startIso = `${startDay}T00:00:00.000-03:00`;
+        const endIso = `${endDay}T23:59:59.999-03:00`;
+
         const brokers = await db
           .prepare(
             `SELECT email, first_name, last_name FROM brokers
@@ -699,114 +733,109 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           )
           .all<{ email: string; first_name: string; last_name: string }>();
 
-        const leadCounts = await db
+        const leads = await db
           .prepare(
-            `SELECT broker_email AS email, COUNT(*) AS count
-             FROM leads GROUP BY broker_email`,
+            `SELECT id, broker_email AS email, created_at AS createdAt
+             FROM leads`,
           )
-          .all<{ email: string; count: number }>();
-        const impulsoCounts = await db
+          .all<{ id: number; email: string; createdAt: string }>();
+        const impulsos = await db
           .prepare(
-            `SELECT broker_email AS email, COUNT(*) AS count
-             FROM impulsos GROUP BY broker_email`,
+            `SELECT id, broker_email AS email, lead_id AS leadId, starts_at AS startsAt
+             FROM impulsos`,
           )
-          .all<{ email: string; count: number }>();
-        const stageCounts = await db
-          .prepare(
-            `SELECT column_id AS columnId, COUNT(*) AS count
-             FROM leads GROUP BY column_id`,
-          )
-          .all<{ columnId: string; count: number }>();
-        const top = await db
-          .prepare(
-            `SELECT l.id AS leadId, l.name, l.phone, l.broker_email AS brokerEmail,
-                    COUNT(i.id) AS impulsos
-             FROM leads l
-             JOIN impulsos i ON i.lead_id = l.id
-             GROUP BY l.id
-             ORDER BY impulsos DESC
-             LIMIT 1`,
-          )
-          .first<{
-            leadId: number;
-            name: string;
-            phone: string;
-            brokerEmail: string;
-            impulsos: number;
+          .all<{
+            id: string;
+            email: string;
+            leadId: number | null;
+            startsAt: string;
           }>();
+        const presentations = await db
+          .prepare(
+            `SELECT token, broker_email AS email, created_at AS createdAt
+             FROM presentations`,
+          )
+          .all<{ token: string; email: string; createdAt: string }>();
+        const vitrines = await db
+          .prepare(
+            `SELECT token, broker_email AS email, created_at AS createdAt
+             FROM vitrines`,
+          )
+          .all<{ token: string; email: string; createdAt: string }>();
 
-        const brokerName = new Map(
-          (brokers.results ?? []).map((b) => [
-            b.email,
-            `${b.first_name} ${b.last_name}`.trim() || b.email,
-          ]),
-        );
-        // Include gerente names for top client attribution
-        const allNames = await db
-          .prepare(`SELECT email, first_name, last_name FROM brokers`)
-          .all<{ email: string; first_name: string; last_name: string }>();
-        for (const b of allNames.results ?? []) {
-          brokerName.set(
-            b.email,
-            `${b.first_name} ${b.last_name}`.trim() || b.email,
-          );
+        const inWindow = (iso: string) => {
+          const t = new Date(iso).getTime();
+          if (Number.isNaN(t)) return false;
+          return t >= new Date(startIso).getTime() && t <= new Date(endIso).getTime();
+        };
+
+        // Próximo impulso da agenda (a partir de hoje), mesma ideia do CRM.
+        const upcomingByLead = new Map<number, string>();
+        for (const row of impulsos.results ?? []) {
+          if (typeof row.leadId !== "number") continue;
+          if (row.startsAt < `${todayStr}T00:00:00.000-03:00`) continue;
+          const current = upcomingByLead.get(row.leadId);
+          if (!current || row.startsAt < current) {
+            upcomingByLead.set(row.leadId, row.startsAt);
+          }
         }
 
-        const leadMap = new Map(
-          (leadCounts.results ?? []).map((r) => [r.email, Number(r.count)]),
-        );
-        const impulsoMap = new Map(
-          (impulsoCounts.results ?? []).map((r) => [r.email, Number(r.count)]),
-        );
-
-        const stageTitles: Record<string, string> = {
-          "novos-leads": "Novos leads",
-          "em-atendimento": "Em atendimento",
-          "follow-up": "Follow up",
-          "buscar-opcoes": "Buscar opções",
-          call: "Call",
-          visita: "Visita",
-          fechamento: "Fechamento",
+        const leadVisible = (leadId: number) => {
+          const next = upcomingByLead.get(leadId);
+          if (!next) return period === "hoje";
+          return inWindow(next);
         };
-        const stageOrder = [
-          "novos-leads",
-          "em-atendimento",
-          "follow-up",
-          "buscar-opcoes",
-          "call",
-          "visita",
-          "fechamento",
-        ];
-        const stageMap = new Map(
-          (stageCounts.results ?? []).map((r) => [r.columnId, Number(r.count)]),
-        );
+
+        const brokerRows = brokers.results ?? [];
+        const byBroker = brokerRows.map((b) => {
+          const email = b.email;
+          const name = `${b.first_name} ${b.last_name}`.trim() || email;
+          const novosClientes = (leads.results ?? []).filter(
+            (lead) => lead.email === email && leadVisible(lead.id),
+          ).length;
+          const impulsosGerados = (impulsos.results ?? []).filter(
+            (row) => row.email === email && inWindow(row.startsAt),
+          ).length;
+          const linksRastreaveis =
+            (presentations.results ?? []).filter(
+              (row) => row.email === email && inWindow(row.createdAt),
+            ).length +
+            (vitrines.results ?? []).filter(
+              (row) => row.email === email && inWindow(row.createdAt),
+            ).length;
+          return { email, name, novosClientes, impulsosGerados, linksRastreaveis };
+        });
+
+        const novosClientes = (leads.results ?? []).filter((lead) =>
+          leadVisible(lead.id),
+        ).length;
+        const impulsosGerados = (impulsos.results ?? []).filter((row) =>
+          inWindow(row.startsAt),
+        ).length;
+        const linksRastreaveis =
+          (presentations.results ?? []).filter((row) => inWindow(row.createdAt))
+            .length +
+          (vitrines.results ?? []).filter((row) => inWindow(row.createdAt)).length;
+
+        const peak = Math.max(novosClientes, impulsosGerados, linksRastreaveis, 1);
+        const pct = (n: number) => Math.round((n / peak) * 100);
 
         return json({
-          clientsPerBroker: (brokers.results ?? []).map((b) => ({
-            email: b.email,
-            name: brokerName.get(b.email) || b.email,
-            count: leadMap.get(b.email) ?? 0,
-          })),
-          impulsosPerBroker: (brokers.results ?? []).map((b) => ({
-            email: b.email,
-            name: brokerName.get(b.email) || b.email,
-            count: impulsoMap.get(b.email) ?? 0,
-          })),
-          clientsPerStage: stageOrder.map((columnId) => ({
-            columnId,
-            title: stageTitles[columnId] || columnId,
-            count: stageMap.get(columnId) ?? 0,
-          })),
-          topClient: top
-            ? {
-                leadId: top.leadId,
-                name: top.name,
-                phone: top.phone,
-                brokerEmail: top.brokerEmail,
-                brokerName: brokerName.get(top.brokerEmail) || top.brokerEmail,
-                impulsos: Number(top.impulsos),
-              }
-            : null,
+          period,
+          startDay,
+          endDay,
+          indicators: {
+            novosClientes: { count: novosClientes, percent: pct(novosClientes) },
+            impulsosGerados: {
+              count: impulsosGerados,
+              percent: pct(impulsosGerados),
+            },
+            linksRastreaveis: {
+              count: linksRastreaveis,
+              percent: pct(linksRastreaveis),
+            },
+          },
+          byBroker,
         });
       }
     }

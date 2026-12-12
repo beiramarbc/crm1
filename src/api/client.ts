@@ -2,7 +2,7 @@ import type { AgendaEvent } from "../agenda/AgendaContext";
 import type { AuthUser } from "../auth/AuthContext";
 import type { PresentationSession, TabVisit } from "../crm/PresentationsContext";
 import type { VitrineSession, VitrineVisit } from "../crm/VitrinesContext";
-import type { ColumnId, Lead, LeadHistoryEntry } from "../data/kanban";
+import type { Lead, LeadHistoryEntry } from "../data/kanban";
 import type {
   Property,
   PropertyTabContent,
@@ -15,17 +15,21 @@ export type AdminBroker = AuthUser & {
 };
 
 export type AdminStats = {
-  clientsPerBroker: Array<{ email: string; name: string; count: number }>;
-  impulsosPerBroker: Array<{ email: string; name: string; count: number }>;
-  clientsPerStage: Array<{ columnId: ColumnId; title: string; count: number }>;
-  topClient: {
-    leadId: number;
+  period: string;
+  startDay: string;
+  endDay: string;
+  indicators: {
+    novosClientes: { count: number; percent: number };
+    impulsosGerados: { count: number; percent: number };
+    linksRastreaveis: { count: number; percent: number };
+  };
+  byBroker: Array<{
+    email: string;
     name: string;
-    phone: string;
-    brokerEmail: string;
-    brokerName: string;
-    impulsos: number;
-  } | null;
+    novosClientes: number;
+    impulsosGerados: number;
+    linksRastreaveis: number;
+  }>;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -164,8 +168,8 @@ export const api = {
     });
   },
 
-  adminStats(): Promise<AdminStats> {
-    return request("admin/stats");
+  adminStats(periodo: string = "hoje"): Promise<AdminStats> {
+    return request(`admin/stats?periodo=${encodeURIComponent(periodo)}`);
   },
 
   listProperties(): Promise<Property[]> {

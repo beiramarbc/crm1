@@ -9,37 +9,92 @@ import { useAuth } from "../auth/AuthContext";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 import { ThemeToggleButton } from "../components/ThemeToggleButton";
+import {
+  PERIOD_OPTIONS,
+  type PeriodId,
+} from "../components/kanban/periodFilter";
 
-function maxCount(items: Array<{ count: number }>): number {
-  return Math.max(1, ...items.map((item) => item.count));
-}
+const RING_METRICS = [
+  {
+    key: "novosClientes" as const,
+    label: "Novos clientes",
+    gradient: ["#ff4d8d", "#ff8a3d"],
+  },
+  {
+    key: "impulsosGerados" as const,
+    label: "Impulsos gerados",
+    gradient: ["#2fe0c2", "#2f7cf6"],
+  },
+  {
+    key: "linksRastreaveis" as const,
+    label: "Links rastreáveis",
+    gradient: ["#5b8cff", "#b45cff"],
+  },
+];
 
-function BarChart({
-  items,
-  empty,
+function RingMetric({
+  percent,
+  count,
+  label,
+  gradientId,
+  colors,
 }: {
-  items: Array<{ key: string; label: string; count: number }>;
-  empty: string;
+  percent: number;
+  count: number;
+  label: string;
+  gradientId: string;
+  colors: [string, string];
 }) {
-  const peak = maxCount(items);
-  if (items.length === 0) {
-    return <p className="admin-empty">{empty}</p>;
-  }
+  const size = 96;
+  const stroke = 8;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, percent));
+  const offset = circumference - (clamped / 100) * circumference;
+
   return (
-    <ul className="admin-bars" aria-label="Gráfico">
-      {items.map((item) => (
-        <li key={item.key} className="admin-bars__row">
-          <span className="admin-bars__label">{item.label}</span>
-          <div className="admin-bars__track">
-            <div
-              className="admin-bars__fill"
-              style={{ width: `${Math.round((item.count / peak) * 100)}%` }}
-            />
-          </div>
-          <span className="admin-bars__value">{item.count}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="admin-ring">
+      <svg
+        className="admin-ring__svg"
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={colors[0]} />
+            <stop offset="100%" stopColor={colors[1]} />
+          </linearGradient>
+        </defs>
+        <circle
+          className="admin-ring__track"
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          strokeWidth={stroke}
+          fill="none"
+        />
+        <circle
+          className="admin-ring__value"
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          strokeWidth={stroke}
+          fill="none"
+          stroke={`url(#${gradientId})`}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </svg>
+      <div className="admin-ring__center">
+        <strong>{clamped}%</strong>
+        <span>{count}</span>
+      </div>
+      <p className="admin-ring__label">{label}</p>
+    </div>
   );
 }
 
@@ -47,6 +102,8 @@ export function AdminPage() {
   const { user, loading: authLoading, isGerente, logout } = useAuth();
   const [brokers, setBrokers] = useState<AdminBroker[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [period, setPeriod] = useState<PeriodId>("hoje");
+  const [brokerScope, setBrokerScope] = useState<"todos" | string>("todos");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -56,13 +113,19 @@ export function AdminPage() {
   const [phone, setPhone] = useState("");
   const [canCreateProperty, setCanCreateProperty] = useState(true);
 
-  async function refresh() {
+  async function refresh(nextPeriod = period) {
     const [nextBrokers, nextStats] = await Promise.all([
       api.listBrokers(),
-      api.adminStats(),
+      api.adminStats(nextPeriod),
     ]);
     setBrokers(nextBrokers);
     setStats(nextStats);
+    setBrokerScope((current) => {
+      if (current === "todos") return current;
+      return nextBrokers.some((broker) => broker.email === current)
+        ? current
+        : "todos";
+    });
   }
 
   useEffect(() => {
@@ -70,7 +133,7 @@ export function AdminPage() {
     let cancelled = false;
     (async () => {
       try {
-        await refresh();
+        await refresh(period);
       } catch (err) {
         if (!cancelled) {
           setError(
@@ -84,35 +147,56 @@ export function AdminPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, isGerente]);
+  }, [user, isGerente, period]);
 
-  const clientsBars = useMemo(
-    () =>
-      (stats?.clientsPerBroker ?? []).map((item) => ({
-        key: item.email,
-        label: item.name,
-        count: item.count,
-      })),
-    [stats],
-  );
-  const impulsoBars = useMemo(
-    () =>
-      (stats?.impulsosPerBroker ?? []).map((item) => ({
-        key: item.email,
-        label: item.name,
-        count: item.count,
-      })),
-    [stats],
-  );
-  const stageBars = useMemo(
-    () =>
-      (stats?.clientsPerStage ?? []).map((item) => ({
-        key: item.columnId,
-        label: item.title,
-        count: item.count,
-      })),
-    [stats],
-  );
+  const scopedRows = useMemo(() => {
+    const rows = stats?.byBroker ?? [];
+    if (brokerScope === "todos") return rows;
+    return rows.filter((row) => row.email === brokerScope);
+  }, [stats, brokerScope]);
+
+  const indicators = useMemo(() => {
+    if (!stats) {
+      return {
+        novosClientes: { count: 0, percent: 0 },
+        impulsosGerados: { count: 0, percent: 0 },
+        linksRastreaveis: { count: 0, percent: 0 },
+      };
+    }
+    if (brokerScope === "todos") return stats.indicators;
+    const row = scopedRows[0];
+    const novosClientes = row?.novosClientes ?? 0;
+    const impulsosGerados = row?.impulsosGerados ?? 0;
+    const linksRastreaveis = row?.linksRastreaveis ?? 0;
+    const peak = Math.max(novosClientes, impulsosGerados, linksRastreaveis, 1);
+    const pct = (n: number) => Math.round((n / peak) * 100);
+    return {
+      novosClientes: { count: novosClientes, percent: pct(novosClientes) },
+      impulsosGerados: { count: impulsosGerados, percent: pct(impulsosGerados) },
+      linksRastreaveis: {
+        count: linksRastreaveis,
+        percent: pct(linksRastreaveis),
+      },
+    };
+  }, [stats, brokerScope, scopedRows]);
+
+  const barPeak = useMemo(() => {
+    return Math.max(
+      1,
+      ...scopedRows.flatMap((row) => [
+        row.novosClientes,
+        row.impulsosGerados,
+        row.linksRastreaveis,
+      ]),
+    );
+  }, [scopedRows]);
+
+  const scopeLabel =
+    brokerScope === "todos"
+      ? "Todos os corretores"
+      : scopedRows[0]?.name ||
+        brokers.find((broker) => broker.email === brokerScope)?.firstName ||
+        "Corretor";
 
   if (authLoading) return null;
   if (!user) return <Navigate to="/admin/login" replace />;
@@ -227,6 +311,132 @@ export function AdminPage() {
       {error ? <p className="admin-banner admin-banner--error">{error}</p> : null}
       {notice ? <p className="admin-banner">{notice}</p> : null}
 
+      <section className="admin-metrics" aria-label="Indicadores do CRM">
+        <div
+          className="period-filter admin-period"
+          role="radiogroup"
+          aria-label="Período"
+        >
+          {PERIOD_OPTIONS.map((option) => {
+            const selected = period === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={`period-filter__btn${selected ? " is-selected" : ""}`}
+                onClick={() => setPeriod(option.id)}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <label className="admin-scope" htmlFor="admin-broker-scope">
+          <span className="admin-scope__label">Performance</span>
+          <select
+            id="admin-broker-scope"
+            className="admin-scope__select"
+            value={brokerScope}
+            onChange={(event) =>
+              setBrokerScope(
+                event.target.value === "todos" ? "todos" : event.target.value,
+              )
+            }
+          >
+            <option value="todos">Todos os corretores</option>
+            {brokers.map((broker) => (
+              <option key={broker.email} value={broker.email}>
+                {`${broker.firstName} ${broker.lastName}`.trim() || broker.email}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="admin-rings">
+          {RING_METRICS.map((metric) => {
+            const data = indicators[metric.key];
+            return (
+              <RingMetric
+                key={metric.key}
+                percent={data.percent}
+                count={data.count}
+                label={metric.label}
+                gradientId={`admin-ring-${metric.key}`}
+                colors={metric.gradient as [string, string]}
+              />
+            );
+          })}
+        </div>
+
+        <div className="admin-chart-card">
+          <div className="admin-chart-card__head">
+            <h2>{scopeLabel}</h2>
+            <ul className="admin-chart-legend" aria-label="Legenda">
+              <li>
+                <span className="admin-chart-legend__swatch admin-chart-legend__swatch--a" />
+                Clientes
+              </li>
+              <li>
+                <span className="admin-chart-legend__swatch admin-chart-legend__swatch--b" />
+                Impulsos
+              </li>
+              <li>
+                <span className="admin-chart-legend__swatch admin-chart-legend__swatch--c" />
+                Links
+              </li>
+            </ul>
+          </div>
+          {scopedRows.length === 0 ? (
+            <p className="admin-empty">Nenhum corretor para comparar ainda.</p>
+          ) : (
+            <div className="admin-vbars" role="img" aria-label="Gráfico por corretor">
+              {scopedRows.map((row) => (
+                <div key={row.email} className="admin-vbars__group">
+                  <div className="admin-vbars__cols">
+                    <div
+                      className="admin-vbars__bar admin-vbars__bar--a"
+                      style={{
+                        height: `${Math.max(
+                          8,
+                          Math.round((row.novosClientes / barPeak) * 100),
+                        )}%`,
+                      }}
+                      title={`Novos clientes: ${row.novosClientes}`}
+                    />
+                    <div
+                      className="admin-vbars__bar admin-vbars__bar--b"
+                      style={{
+                        height: `${Math.max(
+                          8,
+                          Math.round((row.impulsosGerados / barPeak) * 100),
+                        )}%`,
+                      }}
+                      title={`Impulsos: ${row.impulsosGerados}`}
+                    />
+                    <div
+                      className="admin-vbars__bar admin-vbars__bar--c"
+                      style={{
+                        height: `${Math.max(
+                          8,
+                          Math.round((row.linksRastreaveis / barPeak) * 100),
+                        )}%`,
+                      }}
+                      title={`Links: ${row.linksRastreaveis}`}
+                    />
+                  </div>
+                  <span className="admin-vbars__label">
+                    {row.name.split(" ")[0] || row.name}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       <section className="admin-card">
         <h2>Cadastrar corretor</h2>
         <p className="admin-card__hint">
@@ -323,36 +533,6 @@ export function AdminPage() {
             ))}
           </ul>
         )}
-      </section>
-
-      <section className="admin-grid">
-        <article className="admin-card">
-          <h2>Clientes por corretor</h2>
-          <BarChart items={clientsBars} empty="Sem clientes ainda." />
-        </article>
-        <article className="admin-card">
-          <h2>Impulsos gerados</h2>
-          <BarChart items={impulsoBars} empty="Nenhum impulso gerado." />
-        </article>
-        <article className="admin-card">
-          <h2>Clientes por etapa do CRM</h2>
-          <BarChart items={stageBars} empty="Sem clientes no funil." />
-        </article>
-        <article className="admin-card">
-          <h2>Cliente com mais impulsos</h2>
-          {stats?.topClient ? (
-            <div className="admin-top-client">
-              <strong>{stats.topClient.name}</strong>
-              <span>{stats.topClient.phone}</span>
-              <span>Corretor: {stats.topClient.brokerName}</span>
-              <span className="admin-top-client__score">
-                {stats.topClient.impulsos} impulsos
-              </span>
-            </div>
-          ) : (
-            <p className="admin-empty">Ainda sem impulsos vinculados a clientes.</p>
-          )}
-        </article>
       </section>
     </div>
   );
