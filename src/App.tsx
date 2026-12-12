@@ -5,6 +5,8 @@ import { NotificationsProvider } from "./crm/NotificationsContext";
 import { PresentationsProvider } from "./crm/PresentationsContext";
 import { VitrinesProvider } from "./crm/VitrinesContext";
 import { LeadsProvider } from "./leads/LeadsContext";
+import { AdminBrokersPage } from "./pages/AdminBrokersPage";
+import { AdminEditBrokerPage } from "./pages/AdminEditBrokerPage";
 import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { AdminNewBrokerPage } from "./pages/AdminNewBrokerPage";
 import { AdminPage } from "./pages/AdminPage";
@@ -54,6 +56,14 @@ export default function App() {
                       <Route
                         path="/admin/corretor/novo"
                         element={<AdminNewBrokerPage />}
+                      />
+                      <Route
+                        path="/admin/corretores"
+                        element={<AdminBrokersPage />}
+                      />
+                      <Route
+                        path="/admin/corretor/:email/editar"
+                        element={<AdminEditBrokerPage />}
                       />
                       <Route path="/acesso/:token" element={<BrokerAccessPage />} />
                       <Route path="/imoveis" element={<PropertiesHomePage />} />

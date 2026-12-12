@@ -135,11 +135,22 @@ export const api = {
 
   updateBroker(
     email: string,
-    input: { canCreateProperty: boolean },
+    input: {
+      firstName?: string;
+      lastName?: string;
+      phone?: string;
+      canCreateProperty?: boolean;
+    },
   ): Promise<{ broker: AdminBroker }> {
     return request(`brokers/${encodeURIComponent(email)}`, {
       method: "PATCH",
       body: JSON.stringify(input),
+    });
+  },
+
+  deleteBroker(email: string): Promise<{ ok: boolean }> {
+    return request(`brokers/${encodeURIComponent(email)}`, {
+      method: "DELETE",
     });
   },
 

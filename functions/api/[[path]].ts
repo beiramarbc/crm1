@@ -1066,26 +1066,72 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           return bad("Só o administrador pode alterar corretores.", 403);
         }
         const email = decodeURIComponent(id).trim().toLowerCase();
-        const body = await readJson<{ canCreateProperty?: boolean }>(request);
-        if (typeof body?.canCreateProperty !== "boolean") {
-          return bad("Informe se o corretor pode cadastrar imóvel.");
-        }
+        const body = await readJson<{
+          firstName?: string;
+          lastName?: string;
+          phone?: string;
+          canCreateProperty?: boolean;
+        }>(request);
         const existing = await db
           .prepare(
-            `SELECT email, role FROM brokers WHERE email = ?`,
+            `SELECT email, first_name, last_name, phone, can_create_property, role
+             FROM brokers WHERE email = ?`,
           )
           .bind(email)
-          .first<{ email: string; role: string }>();
+          .first<{
+            email: string;
+            first_name: string;
+            last_name: string;
+            phone: string;
+            can_create_property: number;
+            role: string;
+          }>();
         if (!existing || existing.role !== "corretor") {
           return bad("Corretor não encontrado.", 404);
         }
+
+        const firstName =
+          body?.firstName !== undefined
+            ? body.firstName.trim()
+            : existing.first_name;
+        const lastName =
+          body?.lastName !== undefined
+            ? body.lastName.trim()
+            : existing.last_name;
+        const phone =
+          body?.phone !== undefined ? body.phone.trim() : existing.phone;
+        const canCreate =
+          typeof body?.canCreateProperty === "boolean"
+            ? body.canCreateProperty
+            : Boolean(existing.can_create_property);
+
+        if (!firstName || !phone) {
+          return bad("Preencha nome e telefone do corretor.");
+        }
+        if (
+          body?.firstName === undefined &&
+          body?.lastName === undefined &&
+          body?.phone === undefined &&
+          typeof body?.canCreateProperty !== "boolean"
+        ) {
+          return bad("Informe os dados para atualizar o corretor.");
+        }
+
         await db
           .prepare(
             `UPDATE brokers
-             SET can_create_property = ?, updated_at = ?
+             SET first_name = ?, last_name = ?, phone = ?,
+                 can_create_property = ?, updated_at = ?
              WHERE email = ?`,
           )
-          .bind(body.canCreateProperty ? 1 : 0, new Date().toISOString(), email)
+          .bind(
+            firstName,
+            lastName,
+            phone,
+            canCreate ? 1 : 0,
+            new Date().toISOString(),
+            email,
+          )
           .run();
         const row = await db
           .prepare(
@@ -1098,6 +1144,38 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .first<BrokerRow>();
         if (!row) return bad("Corretor não encontrado.", 404);
         return json({ broker: mapAdminBroker(row, url.origin) });
+      }
+
+      if (request.method === "DELETE" && id && !action) {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!isGerente(user)) {
+          return bad("Só o administrador pode apagar corretores.", 403);
+        }
+        const email = decodeURIComponent(id).trim().toLowerCase();
+        const existing = await db
+          .prepare(`SELECT email, role FROM brokers WHERE email = ?`)
+          .bind(email)
+          .first<{ email: string; role: string }>();
+        if (!existing) return bad("Corretor não encontrado.", 404);
+        if (existing.role !== "corretor") {
+          return bad("A conta do administrador não pode ser apagada.", 403);
+        }
+
+        await db
+          .prepare(`DELETE FROM sessions WHERE broker_email = ?`)
+          .bind(email)
+          .run();
+        await db
+          .prepare(`DELETE FROM push_subscriptions WHERE broker_email = ?`)
+          .bind(email)
+          .run();
+        await db
+          .prepare(`DELETE FROM notification_outbox WHERE broker_email = ?`)
+          .bind(email)
+          .run();
+        await db.prepare(`DELETE FROM brokers WHERE email = ?`).bind(email).run();
+        return json({ ok: true });
       }
 
       if (request.method === "POST" && id && action === "invite") {

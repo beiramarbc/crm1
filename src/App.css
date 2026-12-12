@@ -4753,7 +4753,26 @@ html[data-theme="light"] .imoveis-section__vitrine {
   gap: 0.45rem;
 }
 
+.admin-secondary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(244, 247, 251, 0.18);
+  background: rgba(244, 247, 251, 0.05);
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
 .admin-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 2.15rem;
   padding: 0 0.8rem;
   border-radius: 999px;
@@ -4762,6 +4781,14 @@ html[data-theme="light"] .imoveis-section__vitrine {
   color: #fff;
   font: inherit;
   font-size: 0.82rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.admin-mini-btn--danger {
+  border-color: rgba(225, 29, 72, 0.4);
+  background: rgba(225, 29, 72, 0.14);
+  color: #fb7185;
 }
 
 .admin-mini-btn--accent {

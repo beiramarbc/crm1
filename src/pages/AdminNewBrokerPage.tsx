@@ -124,6 +124,9 @@ export function AdminNewBrokerPage() {
             {busy ? "Salvando…" : "Cadastrar e gerar link"}
           </PrimaryButton>
         </form>
+        <Link to="/admin/corretores" className="admin-secondary-btn">
+          Ver corretores
+        </Link>
         {notice ? (
           <p className="admin-card__hint" style={{ marginTop: "0.85rem" }}>
             <Link to="/admin">Voltar ao painel</Link>
