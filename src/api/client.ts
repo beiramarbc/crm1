@@ -447,6 +447,7 @@ export const api = {
     leadName: string;
     brokerPhone: string;
     zone?: PropertyZone | null;
+    propertyIds: string[];
   }): Promise<VitrineSession> {
     return request("vitrines", {
       method: "POST",

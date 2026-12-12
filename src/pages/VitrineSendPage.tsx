@@ -11,6 +11,7 @@ import { KANBAN_COLUMNS, type ColumnId, whatsappUrl } from "../data/kanban";
 import type { PropertyZone } from "../data/properties";
 import { ZONE_LABELS } from "../data/properties";
 import { useLeads } from "../leads/LeadsContext";
+import { useProperties } from "../properties/PropertiesContext";
 
 function HistoryWhatsAppIcon() {
   return (
@@ -45,6 +46,7 @@ function parseZone(value: string | null): PropertyZone | undefined {
 export function VitrineSendPage() {
   const { user } = useAuth();
   const { leads, addClient, appendHistory } = useLeads();
+  const { properties } = useProperties();
   const { refresh: refreshAgenda } = useAgenda();
   const { createSession, sessions, getVisits } = useVitrines();
   const navigate = useNavigate();
@@ -70,7 +72,25 @@ export function VitrineSendPage() {
     [leads],
   );
 
-  const zoneLabel = zone ? ZONE_LABELS[zone] : "Todas as zonas";
+  const propertyIds = useMemo(() => {
+    const allIds = new Set(properties.map((item) => item.id));
+    const fromQuery = (params.get("ids") ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => allIds.has(id));
+    return fromQuery.length > 0 ? fromQuery : [...allIds];
+  }, [params, properties]);
+
+  const selectedProperties = useMemo(
+    () => properties.filter((item) => propertyIds.includes(item.id)),
+    [properties, propertyIds],
+  );
+
+  const zoneLabel = zone ? ZONE_LABELS[zone] : "Seleção de imóveis";
+  const selectionLabel =
+    selectedProperties.length === 1
+      ? selectedProperties[0].name
+      : `${selectedProperties.length} imóveis`;
 
   const recentShares = useMemo(() => {
     return sessions
@@ -118,6 +138,11 @@ export function VitrineSendPage() {
         return;
       }
 
+      if (propertyIds.length === 0) {
+        setError("Selecione ao menos um imóvel na vitrine antes de compartilhar.");
+        return;
+      }
+
       const brokerPhone = user?.phone?.trim() ?? "";
       if (!brokerPhone) {
         setError(
@@ -131,11 +156,12 @@ export function VitrineSendPage() {
         leadName: lead.name,
         brokerPhone,
         zone: zone ?? null,
+        propertyIds,
       });
 
       await appendHistory(lead.id, {
         kind: "vitrine_sent",
-        summary: `Vitrine enviada (${zoneLabel})`,
+        summary: `Vitrine enviada (${selectionLabel})`,
       });
 
       const url = `${window.location.origin}/v/${session.token}`;
@@ -170,7 +196,7 @@ export function VitrineSendPage() {
       await api.createImpulso({
         leadId: createdLeadId,
         startsAt: new Date().toISOString(),
-        message: `Vitrine compartilhada: ${zoneLabel}`,
+        message: `Vitrine compartilhada: ${selectionLabel}`,
         presentationLink: createdLink,
       });
       void refreshAgenda().catch(() => undefined);
@@ -186,9 +212,10 @@ export function VitrineSendPage() {
     }
   }
 
-  const backTo = zone
-    ? `/imoveis/vitrine?zona=${encodeURIComponent(zone)}`
-    : "/imoveis/vitrine";
+  const backSearch = new URLSearchParams();
+  if (zone) backSearch.set("zona", zone);
+  if (propertyIds.length > 0) backSearch.set("ids", propertyIds.join(","));
+  const backTo = `/imoveis/vitrine?${backSearch.toString()}`;
 
   return (
     <div className="imoveis-shell imoveis-shell--form">
@@ -214,7 +241,10 @@ export function VitrineSendPage() {
       <main
         className={`new-property${mode === "new" && !createdLink ? " new-property--new-lead" : ""}`}
       >
-        <p className="new-property__zone">{zoneLabel}</p>
+        <p className="new-property__zone">
+          {selectionLabel}
+          {zone ? ` · ${zoneLabel}` : ""}
+        </p>
 
         {createdLink ? (
           <div className="presentation-result">

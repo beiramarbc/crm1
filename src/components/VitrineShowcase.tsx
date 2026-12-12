@@ -33,7 +33,10 @@ type VitrineShowcaseProps = {
   onOpenProperty: (property: Property) => void;
   onZoneChange?: (zone: PropertyZone) => void;
   onActivePropertyChange?: (property: Property | null) => void;
-  showShare?: boolean;
+  /** Corretor: dois botões abaixo do card (compartilhar + selecionar). */
+  showBrokerActions?: boolean;
+  selectedPropertyIds?: string[];
+  onSelectedPropertyIdsChange?: (ids: string[]) => void;
   onShare?: () => void;
   backTo?: string;
   onBack?: () => void;
@@ -65,7 +68,9 @@ export function VitrineShowcase({
   onOpenProperty,
   onZoneChange,
   onActivePropertyChange,
-  showShare,
+  showBrokerActions,
+  selectedPropertyIds,
+  onSelectedPropertyIdsChange,
   onShare,
   onBack,
 }: VitrineShowcaseProps) {
@@ -82,6 +87,11 @@ export function VitrineShowcase({
   );
   const [index, setIndex] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selecting, setSelecting] = useState(false);
+  const selectedSet = useMemo(
+    () => new Set(selectedPropertyIds ?? properties.map((item) => item.id)),
+    [selectedPropertyIds, properties],
+  );
   const focusedPropertyRef = useRef<string | null>(null);
   const pendingIndexRef = useRef<number | null>(null);
   const swipeRef = useRef<{
@@ -281,11 +291,6 @@ export function VitrineShowcase({
                 Voltar
               </button>
             ) : null}
-            {showShare && onShare ? (
-              <button type="button" role="menuitem" onClick={onShare}>
-                Compartilhar vitrine
-              </button>
-            ) : null}
             {zones.map((item) => (
               <button
                 key={item.id}
@@ -416,15 +421,105 @@ export function VitrineShowcase({
               </button>
             </div>
 
-            {showShare && onShare ? (
-              <button type="button" className="vitrine-share" onClick={onShare}>
-                Compartilhar vitrine
-              </button>
-            ) : null}
           </>
         ) : (
           <p className="vitrine-empty">Nenhum imóvel nesta zona.</p>
         )}
+
+        {showBrokerActions ? (
+          <div className="vitrine-actions">
+            <button
+              type="button"
+              className="vitrine-share"
+              onClick={onShare}
+              disabled={selectedSet.size === 0 || properties.length === 0}
+            >
+              Compartilhar vitrine
+            </button>
+            <button
+              type="button"
+              className={`vitrine-share vitrine-share--secondary${selecting ? " is-active" : ""}`}
+              aria-expanded={selecting}
+              onClick={() => setSelecting((open) => !open)}
+            >
+              Selecionar imóveis
+              {selectedSet.size > 0 ? ` (${selectedSet.size})` : ""}
+            </button>
+          </div>
+        ) : null}
+
+        {showBrokerActions && selecting ? (
+          <section
+            className="vitrine-select"
+            aria-label="Selecionar imóveis da vitrine"
+          >
+            <div className="vitrine-select__toolbar">
+              <button
+                type="button"
+                className="vitrine-select__tool"
+                onClick={() =>
+                  onSelectedPropertyIdsChange?.(
+                    properties.map((item) => item.id),
+                  )
+                }
+              >
+                Todos
+              </button>
+              <button
+                type="button"
+                className="vitrine-select__tool"
+                onClick={() => onSelectedPropertyIdsChange?.([])}
+              >
+                Nenhum
+              </button>
+              <button
+                type="button"
+                className="vitrine-select__tool"
+                onClick={() => setSelecting(false)}
+              >
+                Pronto
+              </button>
+            </div>
+            <ul className="vitrine-select__list">
+              {zones.map((zoneMeta) => {
+                const items = sortZoneProperties(
+                  properties.filter((item) => item.zone === zoneMeta.id),
+                );
+                if (items.length === 0) return null;
+                return (
+                  <li key={zoneMeta.id} className="vitrine-select__zone">
+                    <p className="vitrine-select__zone-title">
+                      {zoneMeta.title}
+                    </p>
+                    <ul>
+                      {items.map((property) => {
+                        const checked = selectedSet.has(property.id);
+                        return (
+                          <li key={property.id}>
+                            <label className="vitrine-select__item">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => {
+                                  const next = new Set(selectedSet);
+                                  if (checked) next.delete(property.id);
+                                  else next.add(property.id);
+                                  onSelectedPropertyIdsChange?.([...next]);
+                                }}
+                              />
+                              <img src={property.image} alt="" />
+                              <span>{property.name}</span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
       </main>
     </div>
   );

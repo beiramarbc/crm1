@@ -21,6 +21,7 @@ export type VitrineSession = {
   zone?: PropertyZone;
   createdAt: string;
   openedAt?: string;
+  propertyIds?: string[];
 };
 
 export type VitrineVisit = {
@@ -39,6 +40,7 @@ type VitrinesContextValue = {
     leadName: string;
     brokerPhone: string;
     zone?: PropertyZone | null;
+    propertyIds: string[];
   }) => Promise<VitrineSession>;
   getSession: (token: string) => VitrineSession | undefined;
   loadVitrine: (
@@ -112,6 +114,7 @@ export function VitrinesProvider({ children }: { children: ReactNode }) {
       leadName: string;
       brokerPhone: string;
       zone?: PropertyZone | null;
+      propertyIds: string[];
     }) => {
       const session = await api.createVitrine(input);
       setSessions((current) => [

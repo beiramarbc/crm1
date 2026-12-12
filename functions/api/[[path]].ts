@@ -83,6 +83,7 @@ type VitrineRow = {
   zone: string | null;
   created_at: string;
   opened_at: string | null;
+  property_ids_json?: string | null;
 };
 
 type VitrineVisitRow = {
@@ -238,6 +239,7 @@ function mapProperty(row: PropertyRow) {
 }
 
 function mapVitrine(row: VitrineRow) {
+  const propertyIds = safeJson(row.property_ids_json ?? "null", null as string[] | null);
   return {
     token: row.token,
     brokerEmail: row.broker_email,
@@ -247,6 +249,9 @@ function mapVitrine(row: VitrineRow) {
     zone: row.zone ?? undefined,
     createdAt: row.created_at,
     openedAt: row.opened_at ?? undefined,
+    propertyIds: Array.isArray(propertyIds)
+      ? propertyIds.filter((id): id is string => typeof id === "string" && Boolean(id.trim()))
+      : undefined,
   };
 }
 
@@ -2141,7 +2146,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (request.method === "GET" && id && !action) {
         const row = await db
           .prepare(
-            `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at
+            `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at,
+                    property_ids_json
              FROM vitrines WHERE token = ?`,
           )
           .bind(id)
@@ -2164,12 +2170,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .bind(id)
           .all<VitrineVisitRow>();
 
-        const publicSession = mapVitrine(row);
+        const mapped = mapVitrine(row);
+        const selectedIds = mapped.propertyIds;
+        const allProperties = (propertyRows.results ?? []).map(mapProperty);
+        const properties =
+          selectedIds && selectedIds.length > 0
+            ? allProperties.filter((property) => selectedIds.includes(property.id))
+            : allProperties;
+
+        const publicSession = { ...mapped };
         delete (publicSession as { brokerEmail?: string }).brokerEmail;
         delete (publicSession as { leadId?: number }).leadId;
         return json({
           session: publicSession,
-          properties: (propertyRows.results ?? []).map(mapProperty),
+          properties,
           visits: (visits.results ?? []).map((v) => ({
             id: v.id,
             propertyId: v.property_id ?? undefined,
@@ -2183,7 +2197,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (request.method === "GET" && !id) {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
-        let sql = `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at
+        let sql = `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at,
+                          property_ids_json
                    FROM vitrines`;
         const binds: string[] = [];
         if (!isGerente(user)) {
@@ -2245,6 +2260,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           leadName?: string;
           brokerPhone?: string;
           zone?: string | null;
+          propertyIds?: string[];
         }>(request);
         if (body?.leadId == null || !body.leadName || !body.brokerPhone?.trim()) {
           return bad("Dados da vitrine incompletos");
@@ -2258,13 +2274,37 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           body.zone === "segunda-quadra"
             ? body.zone
             : null;
+
+        const rawIds = Array.isArray(body.propertyIds) ? body.propertyIds : [];
+        const propertyIds = [
+          ...new Set(
+            rawIds
+              .filter((id): id is string => typeof id === "string")
+              .map((id) => id.trim())
+              .filter(Boolean),
+          ),
+        ];
+        if (propertyIds.length === 0) {
+          return bad("Selecione ao menos um imóvel para a vitrine.");
+        }
+        const existing = await db
+          .prepare(
+            `SELECT id FROM properties WHERE id IN (${propertyIds.map(() => "?").join(", ")})`,
+          )
+          .bind(...propertyIds)
+          .all<{ id: string }>();
+        const existingIds = new Set((existing.results ?? []).map((row) => row.id));
+        if (propertyIds.some((id) => !existingIds.has(id))) {
+          return bad("Um ou mais imóveis selecionados não existem.");
+        }
+
         const token = newId("v");
         const createdAt = new Date().toISOString();
         await db
           .prepare(
             `INSERT INTO vitrines
-             (token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+             (token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at, property_ids_json)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
           )
           .bind(
             token,
@@ -2274,6 +2314,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             body.leadName,
             zone,
             createdAt,
+            JSON.stringify(propertyIds),
           )
           .run();
         return json(
@@ -2285,6 +2326,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             leadName: body.leadName,
             zone: zone ?? undefined,
             createdAt,
+            propertyIds,
           },
           201,
         );
@@ -2294,7 +2336,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const openedAt = new Date().toISOString();
         const existing = await db
           .prepare(
-            `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at
+            `SELECT token, broker_email, broker_phone, lead_id, lead_name, zone, created_at, opened_at,
+                    property_ids_json
              FROM vitrines WHERE token = ?`,
           )
           .bind(id)
