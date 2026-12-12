@@ -1,0 +1,488 @@
+import type { AgendaEvent } from "../agenda/AgendaContext";
+import type { AuthUser } from "../auth/AuthContext";
+import type { PresentationSession, TabVisit } from "../crm/PresentationsContext";
+import type { VitrineSession, VitrineVisit } from "../crm/VitrinesContext";
+import type { ColumnId, Lead, LeadHistoryEntry } from "../data/kanban";
+import type {
+  Property,
+  PropertyTabContent,
+  PropertyZone,
+} from "../data/properties";
+
+export type AdminBroker = AuthUser & {
+  invitePending: boolean;
+  accessUrl?: string;
+};
+
+export type AdminStats = {
+  clientsPerBroker: Array<{ email: string; name: string; count: number }>;
+  impulsosPerBroker: Array<{ email: string; name: string; count: number }>;
+  clientsPerStage: Array<{ columnId: ColumnId; title: string; count: number }>;
+  topClient: {
+    leadId: number;
+    name: string;
+    phone: string;
+    brokerEmail: string;
+    brokerName: string;
+    impulsos: number;
+  } | null;
+};
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`/api/${path}`, {
+    credentials: "include",
+    headers: {
+      "content-type": "application/json",
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+  const data = (await response.json().catch(() => ({}))) as T & {
+    error?: string;
+  };
+  if (!response.ok) {
+    throw new Error(data.error || `Falha na API (${response.status})`);
+  }
+  return data;
+}
+
+export const api = {
+  health(): Promise<{ ok: boolean }> {
+    return request("health");
+  },
+
+  me(): Promise<{ user: AuthUser }> {
+    return request("auth/me");
+  },
+
+  login(email: string, password: string): Promise<{ user: AuthUser }> {
+    return request("auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  },
+
+  signup(input: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }): Promise<{ user: AuthUser }> {
+    return request("auth/signup", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  adminLogin(email: string, password: string): Promise<{ user: AuthUser }> {
+    return request("admin/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  },
+
+  adminSignup(input: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    password: string;
+  }): Promise<{ user: AuthUser }> {
+    return request("admin/signup", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  logout(): Promise<{ ok: boolean }> {
+    return request("auth/logout", { method: "POST", body: "{}" });
+  },
+
+  updateProfile(input: {
+    firstName: string;
+    phone: string;
+    personality: string;
+    photoData?: string | null;
+    photoMime?: string | null;
+  }): Promise<{ user: AuthUser }> {
+    return request("profile", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  listBrokers(): Promise<AdminBroker[]> {
+    return request("brokers");
+  },
+
+  createBroker(input: {
+    firstName: string;
+    lastName?: string;
+    email: string;
+    phone: string;
+    canCreateProperty?: boolean;
+  }): Promise<{ broker: AdminBroker; accessUrl: string }> {
+    return request("brokers", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateBroker(
+    email: string,
+    input: { canCreateProperty: boolean },
+  ): Promise<{ broker: AdminBroker }> {
+    return request(`brokers/${encodeURIComponent(email)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  inviteBroker(email: string): Promise<{ broker: AdminBroker; accessUrl: string }> {
+    return request(`brokers/${encodeURIComponent(email)}/invite`, {
+      method: "POST",
+      body: "{}",
+    });
+  },
+
+  getInvite(token: string): Promise<{
+    email: string;
+    firstName: string;
+    lastName: string;
+  }> {
+    return request(`invite/${encodeURIComponent(token)}`);
+  },
+
+  acceptInvite(
+    token: string,
+    password: string,
+  ): Promise<{ user: AuthUser }> {
+    return request(`invite/${encodeURIComponent(token)}`, {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    });
+  },
+
+  adminStats(): Promise<AdminStats> {
+    return request("admin/stats");
+  },
+
+  listProperties(): Promise<Property[]> {
+    return request("properties");
+  },
+
+  async uploadPropertyMedia(file: File): Promise<{ url: string }> {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch("/api/media", {
+      method: "POST",
+      credentials: "include",
+      body: form,
+    });
+    const data = (await response.json().catch(() => ({}))) as {
+      url?: string;
+      error?: string;
+    };
+    if (!response.ok) {
+      throw new Error(
+        data.error || `Não foi possível enviar o arquivo (${response.status}).`,
+      );
+    }
+    if (!data.url) {
+      throw new Error("Não foi possível enviar o arquivo. Tente novamente.");
+    }
+    return { url: data.url };
+  },
+
+  createProperty(input: {
+    name: string;
+    zone: PropertyZone;
+    image: string;
+    teaserVideo?: string | null;
+    tabs: PropertyTabContent[];
+  }): Promise<Property> {
+    return request("properties", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  reorderProperties(
+    zone: PropertyZone,
+    orderedIds: string[],
+  ): Promise<Property[]> {
+    return request("properties/reorder", {
+      method: "PUT",
+      body: JSON.stringify({ zone, orderedIds }),
+    });
+  },
+
+  listLeads(brokerEmail?: string | null): Promise<Lead[]> {
+    const q = brokerEmail
+      ? `?broker=${encodeURIComponent(brokerEmail)}`
+      : "";
+    return request(`leads${q}`);
+  },
+
+  createLead(input: {
+    name: string;
+    phone: string;
+    campaign: string;
+    columnId?: string;
+  }): Promise<Lead> {
+    return request("leads", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateLead(
+    leadId: number,
+    input: {
+      note?: string;
+      columnId?: string;
+      temperature?: "quente" | "morno" | "frio" | null;
+    },
+  ): Promise<Lead> {
+    return request(`leads/${leadId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateLeadNote(leadId: number, note: string): Promise<Lead> {
+    return this.updateLead(leadId, { note });
+  },
+
+  updateLeadColumn(leadId: number, columnId: string): Promise<Lead> {
+    return this.updateLead(leadId, { columnId });
+  },
+
+  updateLeadTemperature(
+    leadId: number,
+    temperature: "quente" | "morno" | "frio",
+  ): Promise<Lead> {
+    return this.updateLead(leadId, { temperature });
+  },
+
+  deleteLead(leadId: number): Promise<{ ok: boolean }> {
+    return request(`leads/${leadId}`, { method: "DELETE" });
+  },
+
+  appendLeadHistory(
+    leadId: number,
+    entry: Omit<LeadHistoryEntry, "id" | "at"> & { at?: string },
+  ): Promise<LeadHistoryEntry> {
+    return request(`leads/${leadId}/history`, {
+      method: "POST",
+      body: JSON.stringify(entry),
+    });
+  },
+
+  listAgenda(brokerEmail?: string | null): Promise<AgendaEvent[]> {
+    const q = brokerEmail
+      ? `?broker=${encodeURIComponent(brokerEmail)}`
+      : "";
+    return request(`agenda${q}`);
+  },
+
+  createAgendaEvent(input: {
+    leadId: number;
+    name: string;
+    phone: string;
+    campaign: string;
+    startsAt?: string;
+  }): Promise<AgendaEvent> {
+    return request("agenda", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  listImpulsos(leadId?: number): Promise<
+    Array<{
+      id: string;
+      leadId?: number;
+      startsAt: string;
+      message: string;
+      presentationLink?: string;
+      mediaKind?: string;
+      mediaName?: string;
+      mediaUrl?: string;
+      agendaEventId?: string;
+      createdAt: string;
+    }>
+  > {
+    const query =
+      typeof leadId === "number" ? `impulsos?leadId=${leadId}` : "impulsos";
+    return request(query);
+  },
+
+  createImpulso(input: {
+    startsAt: string;
+    message: string;
+    leadId?: number | null;
+    presentationLink?: string;
+    mediaKind?: "photo" | "video" | null;
+    mediaName?: string;
+    mediaMime?: string;
+    mediaData?: string;
+  }): Promise<{
+    id: string;
+    leadId?: number;
+    startsAt: string;
+    message: string;
+    presentationLink?: string;
+    mediaKind?: string;
+    mediaName?: string;
+    mediaUrl?: string;
+    agendaEventId?: string;
+  }> {
+    return request("impulsos", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateImpulso(
+    impulsoId: string,
+    input: {
+      startsAt?: string;
+      message?: string;
+      presentationLink?: string | null;
+    },
+  ): Promise<{
+    id: string;
+    leadId?: number;
+    startsAt: string;
+    message: string;
+    presentationLink?: string;
+    mediaKind?: string;
+    mediaName?: string;
+    mediaUrl?: string;
+    agendaEventId?: string;
+    createdAt: string;
+  }> {
+    return request(`impulsos/${encodeURIComponent(impulsoId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteImpulso(impulsoId: string): Promise<{ ok: boolean }> {
+    return request(`impulsos/${encodeURIComponent(impulsoId)}`, {
+      method: "DELETE",
+    });
+  },
+
+  listPresentations(): Promise<
+    Array<PresentationSession & { visits?: TabVisit[] }>
+  > {
+    return request("presentations");
+  },
+
+  createPresentation(input: {
+    propertyId: string;
+    propertyName: string;
+    leadId: number;
+    leadName: string;
+    brokerPhone: string;
+  }): Promise<PresentationSession> {
+    return request("presentations", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  getPresentation(token: string): Promise<{
+    session: PresentationSession;
+    property: Property | null;
+    properties?: Property[];
+    visits: TabVisit[];
+  }> {
+    return request(`presentations/${encodeURIComponent(token)}`);
+  },
+
+  markPresentationOpened(token: string): Promise<PresentationSession> {
+    return request(`presentations/${encodeURIComponent(token)}/open`, {
+      method: "POST",
+      body: "{}",
+    });
+  },
+
+  updatePresentation(
+    token: string,
+    input: { propertyName: string; propertyId?: string },
+  ): Promise<PresentationSession> {
+    return request(`presentations/${encodeURIComponent(token)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
+  deletePresentation(token: string): Promise<{ ok: boolean }> {
+    return request(`presentations/${encodeURIComponent(token)}`, {
+      method: "DELETE",
+    });
+  },
+
+  recordPresentationVisit(
+    token: string,
+    tabId: string,
+    seconds: number,
+  ): Promise<TabVisit> {
+    return request(`presentations/${encodeURIComponent(token)}/visits`, {
+      method: "POST",
+      body: JSON.stringify({ tabId, seconds }),
+    });
+  },
+
+  listVitrines(): Promise<Array<VitrineSession & { visits?: VitrineVisit[] }>> {
+    return request("vitrines");
+  },
+
+  createVitrine(input: {
+    leadId: number;
+    leadName: string;
+    brokerPhone: string;
+    zone?: PropertyZone | null;
+    propertyIds: string[];
+  }): Promise<VitrineSession> {
+    return request("vitrines", {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  getVitrine(token: string): Promise<{
+    session: VitrineSession;
+    properties: Property[];
+    visits: VitrineVisit[];
+  }> {
+    return request(`vitrines/${encodeURIComponent(token)}`);
+  },
+
+  markVitrineOpened(token: string): Promise<VitrineSession> {
+    return request(`vitrines/${encodeURIComponent(token)}/open`, {
+      method: "POST",
+      body: "{}",
+    });
+  },
+
+  recordVitrineVisit(
+    token: string,
+    input: { propertyId?: string | null; zone?: string | null; seconds: number },
+  ): Promise<VitrineVisit> {
+    return request(`vitrines/${encodeURIComponent(token)}/visits`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteVitrine(token: string): Promise<{ ok: boolean }> {
+    return request(`vitrines/${encodeURIComponent(token)}`, {
+      method: "DELETE",
+    });
+  },
+};

@@ -6,15 +6,21 @@ import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 
 export function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, loading: authLoading, login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  if (authLoading) {
+    return null;
+  }
+
   if (user) {
-    return <Navigate to="/imoveis" replace />;
+    return (
+      <Navigate to={user.role === "gerente" ? "/admin" : "/imoveis"} replace />
+    );
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -30,8 +36,12 @@ export function LoginPage() {
     try {
       await login(email, password);
       navigate("/imoveis", { replace: true });
-    } catch {
-      setError("Não foi possível entrar. Tente de novo.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Não foi possível entrar. Tente de novo.",
+      );
     } finally {
       setLoading(false);
     }
@@ -43,7 +53,9 @@ export function LoginPage() {
       title="Login"
       footer={
         <p className="auth-linkline">
-          Não tem uma conta? <Link to="/cadastro">Cadastre-se</Link>
+          Corretor novo? <Link to="/cadastro">Cadastre-se</Link>
+          <br />
+          <Link to="/admin/login">Sou administrador</Link>
         </p>
       }
     >

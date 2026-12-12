@@ -6,7 +6,12 @@ export type LeadTag = {
 export type LeadHistoryEntry = {
   id: string;
   at: string;
-  kind: "presentation_sent" | "presentation_opened" | "tab_view";
+  kind:
+    | "presentation_sent"
+    | "presentation_opened"
+    | "tab_view"
+    | "vitrine_sent"
+    | "vitrine_opened";
   summary: string;
   propertyId?: string;
   propertyName?: string;
@@ -14,8 +19,11 @@ export type LeadHistoryEntry = {
   seconds?: number;
 };
 
+export type LeadTemperature = "quente" | "morno" | "frio";
+
 export type Lead = {
   id: number;
+  brokerEmail?: string;
   name: string;
   source: string;
   tags: LeadTag[];
@@ -24,13 +32,13 @@ export type Lead = {
   interest?: string;
   value?: string;
   note?: string;
+  temperature?: LeadTemperature;
   columnId: ColumnId;
   history: LeadHistoryEntry[];
 };
 
 export type ColumnId =
   | "novos-leads"
-  | "em-conexao"
   | "em-atendimento"
   | "follow-up"
   | "buscar-opcoes"
@@ -46,7 +54,6 @@ export type KanbanColumn = {
 
 export const KANBAN_COLUMNS: KanbanColumn[] = [
   { id: "novos-leads", title: "Novos leads", color: "#f08a24" },
-  { id: "em-conexao", title: "Em conexão", color: "#4b5fd6" },
   { id: "em-atendimento", title: "Em atendimento", color: "#2f7cf6" },
   { id: "follow-up", title: "Follow up", color: "#7b5cff" },
   { id: "buscar-opcoes", title: "Buscar opções", color: "#2fbf5b" },
@@ -157,7 +164,7 @@ export const SAMPLE_LEADS: Lead[] = [
     location: "Balneário Camboriú",
     interest: "2 dormitórios vista mar",
     value: "R$ 890,00",
-    columnId: "em-conexao",
+    columnId: "novos-leads",
   }),
   lead({
     id: 88,
@@ -338,7 +345,21 @@ export function contactLabel(count: number): string {
   return count === 1 ? "1 contato" : `${count} contatos`;
 }
 
+export function impulsoLabel(count: number): string {
+  if (count === 1) return "1 impulso";
+  return `${count} impulsos`;
+}
+
 export function whatsappUrl(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   return `https://wa.me/${digits}`;
+}
+
+/** Link nativo para a folha “Ligar” do iPhone. */
+export function telUrl(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("55")) return `tel:+${digits}`;
+  if (digits.length === 10 || digits.length === 11) return `tel:+55${digits}`;
+  return `tel:${digits}`;
 }

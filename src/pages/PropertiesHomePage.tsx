@@ -1,15 +1,51 @@
-import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { useAgenda } from "../agenda/AgendaContext";
 import { useAuth } from "../auth/AuthContext";
+import { AvisosPanel } from "../components/AvisosPanel";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { ProfileIconButton } from "../components/ProfileIconButton";
+import { ThemeToggleButton } from "../components/ThemeToggleButton";
 import { useNotifications } from "../crm/NotificationsContext";
+import type { Property } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
 
+function PropertyTileName({ name }: { name: string }) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return <h3 className="imoveis-tile__name">{name}</h3>;
+  }
+  const splitAt = parts.length === 2 ? 1 : Math.ceil(parts.length / 2);
+  return (
+    <h3 className="imoveis-tile__name">
+      <span>{parts.slice(0, splitAt).join(" ")}</span>
+      <br />
+      <span>{parts.slice(splitAt).join(" ")}</span>
+    </h3>
+  );
+}
+
+function PropertyTile({ property }: { property: Property }) {
+  return (
+    <Link to={`/imoveis/${property.id}`} className="imoveis-tile">
+      <img className="imoveis-tile__photo" src={property.image} alt="" />
+      <PropertyTileName name={property.name} />
+    </Link>
+  );
+}
+
 export function PropertiesHomePage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading, isGerente } = useAuth();
   const { sections, propertiesByZone } = useProperties();
-  const { notifications, unreadCount, markAllRead } = useNotifications();
-  const [showNotes, setShowNotes] = useState(false);
+  const { events } = useAgenda();
+  const {
+    unreadCount,
+    markAllRead,
+    pushEnabled,
+    pushBusy,
+    enableDeviceNotifications,
+  } = useNotifications();
+
+  if (authLoading) return null;
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -17,38 +53,51 @@ export function PropertiesHomePage() {
 
   const rawName = user.firstName?.trim() || "corretor";
   const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
-  const badgeCount = unreadCount > 0 ? unreadCount : 0;
+  const badgeCount = unreadCount > 0 ? 1 : 0;
+  const canCreateProperty = user.canCreateProperty !== false;
 
   return (
     <div className="imoveis-shell">
       <header className="imoveis-header">
         <h1 className="imoveis-header__greeting">Olá, {firstName}</h1>
         <div className="imoveis-header__actions">
-          <button type="button" className="imoveis-icon-btn" aria-label="Tema">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <circle cx="12" cy="12" r="4" fill="currentColor" />
-              <path
-                d="M12 2v2.2M12 19.8V22M4.2 12H2M22 12h-2.2M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
+          {isGerente ? (
+            <Link to="/admin" className="imoveis-icon-btn" aria-label="Admin">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  d="M4 7.5h16M4 12h16M4 16.5h10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </Link>
+          ) : null}
+          <ThemeToggleButton />
           <button
             type="button"
-            className="imoveis-icon-btn"
-            aria-label="Notificações"
-            aria-expanded={showNotes}
+            className={`imoveis-icon-btn${pushEnabled ? " is-notify-on" : ""}`}
+            aria-label={
+              pushEnabled
+                ? "Notificações ativas"
+                : "Ativar notificações do aplicativo"
+            }
+            aria-pressed={pushEnabled}
+            disabled={pushBusy}
             onClick={() => {
-              setShowNotes((open) => !open);
-              if (!showNotes) markAllRead();
+              void (async () => {
+                const result = await enableDeviceNotifications();
+                if (result.ok) {
+                  markAllRead();
+                }
+              })();
             }}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path
                 d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
-                fill="none"
+                fill={pushEnabled ? "currentColor" : "none"}
                 stroke="currentColor"
                 strokeWidth="1.8"
                 strokeLinejoin="round"
@@ -67,69 +116,64 @@ export function PropertiesHomePage() {
               </span>
             ) : null}
           </button>
-          <button type="button" className="imoveis-icon-btn" aria-label="Perfil">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <circle cx="12" cy="8.5" r="3.2" fill="currentColor" />
-              <path
-                d="M5.5 19c1.8-3 4-4.5 6.5-4.5S16.7 16 18.5 19"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
+          <ProfileIconButton />
         </div>
       </header>
 
-      {showNotes ? (
-        <div className="imoveis-notes">
-          <h2>Avisos</h2>
-          {notifications.length === 0 ? (
-            <p>Nenhum aviso ainda.</p>
-          ) : (
-            <ul>
-              {notifications.slice(0, 8).map((note) => (
-                <li key={note.id}>
-                  <strong>{note.title}</strong>
-                  <span>{note.body}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      <div id="imoveis-avisos">
+        <AvisosPanel events={events} />
+      </div>
 
       <main className="imoveis-main">
         {sections.map((section) => {
           const properties = propertiesByZone(section.id);
+          const topRow = properties.slice(0, 3);
+          const bottomRow = properties.slice(3, 7);
           return (
             <section key={section.id} className="imoveis-section">
-              <h2 className="imoveis-section__title">{section.title}</h2>
-              <div className="imoveis-grid">
+              <h2 className="imoveis-section__heading">
                 <Link
-                  to={`/imoveis/novo?zona=${section.id}`}
-                  className="imoveis-tile imoveis-tile--novo"
+                  to={`/imoveis/zona/${section.id}`}
+                  className="imoveis-section__title"
                 >
-                  <span className="imoveis-tile__plus" aria-hidden="true">
-                    +
-                  </span>
-                  <span className="imoveis-tile__novo-label">Novo</span>
+                  {section.title}
                 </Link>
-                {properties.map((property) => (
+                <Link
+                  to={`/imoveis/vitrine?zona=${section.id}`}
+                  className="imoveis-section__vitrine"
+                >
+                  Vitrine
+                </Link>
+              </h2>
+              <div className="imoveis-section__rows">
+                <div className="imoveis-grid">
+                  {canCreateProperty ? (
                   <Link
-                    key={property.id}
-                    to={`/imoveis/${property.id}`}
+                    to={`/imoveis/novo?zona=${section.id}`}
                     className="imoveis-tile"
                   >
-                    <img
-                      className="imoveis-tile__photo"
-                      src={property.image}
-                      alt=""
-                    />
-                    <h3 className="imoveis-tile__name">{property.name}</h3>
+                    <span className="imoveis-tile__photo imoveis-tile__photo--novo">
+                      <span className="imoveis-tile__plus" aria-hidden="true">
+                        +
+                      </span>
+                      <span className="imoveis-tile__novo-label">Novo</span>
+                    </span>
+                    <span className="imoveis-tile__name imoveis-tile__name--spacer" aria-hidden="true">
+                      &nbsp;
+                    </span>
                   </Link>
-                ))}
+                  ) : null}
+                  {topRow.map((property) => (
+                    <PropertyTile key={property.id} property={property} />
+                  ))}
+                </div>
+                {bottomRow.length > 0 ? (
+                  <div className="imoveis-grid imoveis-grid--second">
+                    {bottomRow.map((property) => (
+                      <PropertyTile key={property.id} property={property} />
+                    ))}
+                  </div>
+                ) : null}
               </div>
             </section>
           );

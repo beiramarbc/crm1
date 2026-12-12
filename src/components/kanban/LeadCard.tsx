@@ -1,9 +1,23 @@
-import type { Lead } from "../../data/kanban";
-import { whatsappUrl } from "../../data/kanban";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import type { ColumnId, Lead } from "../../data/kanban";
+import { telUrl, whatsappUrl } from "../../data/kanban";
 
 type LeadCardProps = {
   lead: Lead;
+  boardPeriod?: string;
+  onMove: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
+
+function boardReturnPath(columnId: ColumnId, period?: string): string {
+  const params = new URLSearchParams();
+  params.set("coluna", columnId);
+  if (period) params.set("periodo", period);
+  return `/inicio?${params.toString()}`;
+}
+
+const LONG_PRESS_MS = 280;
+const MOVE_CANCEL_PX = 8;
 
 function WhatsAppIcon() {
   return (
@@ -27,87 +41,337 @@ function PhoneIcon() {
   );
 }
 
-export function LeadCard({ lead }: LeadCardProps) {
+function columnFromPoint(x: number, y: number): ColumnId | null {
+  const el = document.elementFromPoint(x, y);
+  const column = el?.closest<HTMLElement>("[data-column-id]");
+  return (column?.dataset.columnId as ColumnId | undefined) ?? null;
+}
+
+function getBoard(): HTMLElement | null {
+  const board = document.querySelector(".kanban-board");
+  return board instanceof HTMLElement ? board : null;
+}
+
+let boardDragLocks = 0;
+
+function blockBoardTouchScroll(event: TouchEvent) {
+  if (boardDragLocks > 0) {
+    event.preventDefault();
+  }
+}
+
+export function LeadCard({ lead, boardPeriod, onMove }: LeadCardProps) {
+  const navigate = useNavigate();
+
+  function openHistory() {
+    navigate(`/inicio/lead/${lead.id}`, {
+      state: {
+        returnTo: boardReturnPath(lead.columnId, boardPeriod),
+      },
+    });
+  }
+  const articleRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const placeholderRef = useRef<HTMLDivElement | null>(null);
+  const pressTimer = useRef<number | null>(null);
+  const startPoint = useRef({ x: 0, y: 0 });
+  const grabOffset = useRef({ x: 0, y: 0 });
+  const pointerIdRef = useRef<number | null>(null);
+  const didDragRef = useRef(false);
+  const draggingRef = useRef(false);
+  const lastOverRef = useRef<ColumnId | null>(null);
+  const lockedScrollLeft = useRef(0);
+  const movedTooFarRef = useRef(false);
+  const [dragging, setDragging] = useState(false);
   const initial = lead.name.trim().charAt(0).toUpperCase() || "?";
-  const detailTags = [lead.location, lead.interest].filter(Boolean) as string[];
+
+  useEffect(() => {
+    return () => {
+      if (pressTimer.current != null) {
+        window.clearTimeout(pressTimer.current);
+        pressTimer.current = null;
+      }
+      if (draggingRef.current) {
+        boardDragLocks = Math.max(0, boardDragLocks - 1);
+        if (boardDragLocks === 0) {
+          document.removeEventListener("touchmove", blockBoardTouchScroll);
+        }
+      }
+      placeholderRef.current?.remove();
+      placeholderRef.current = null;
+      document.body.classList.remove("kanban-dragging");
+      const board = getBoard();
+      if (board) {
+        board.classList.remove("is-drag-locked");
+        board.style.overflowX = "";
+      }
+    };
+  }, []);
+
+  function clearPressTimer() {
+    if (pressTimer.current != null) {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  }
+
+  function lockBoardScroll() {
+    const board = getBoard();
+    if (!board) return;
+    lockedScrollLeft.current = board.scrollLeft;
+    board.classList.add("is-drag-locked");
+    board.style.overflowX = "hidden";
+    if (boardDragLocks === 0) {
+      document.addEventListener("touchmove", blockBoardTouchScroll, {
+        passive: false,
+      });
+    }
+    boardDragLocks += 1;
+  }
+
+  function unlockBoardScroll() {
+    const board = getBoard();
+    if (board) {
+      board.classList.remove("is-drag-locked");
+      board.style.overflowX = "";
+      board.scrollLeft = lockedScrollLeft.current;
+    }
+    boardDragLocks = Math.max(0, boardDragLocks - 1);
+    if (boardDragLocks === 0) {
+      document.removeEventListener("touchmove", blockBoardTouchScroll);
+    }
+  }
+
+  function removePlaceholder() {
+    placeholderRef.current?.remove();
+    placeholderRef.current = null;
+  }
+
+  function clearDropHighlights() {
+    document
+      .querySelectorAll(".kanban-column.is-drop-target")
+      .forEach((node) => node.classList.remove("is-drop-target"));
+  }
+
+  function highlightColumn(columnId: ColumnId | null) {
+    clearDropHighlights();
+    lastOverRef.current = columnId;
+    if (!columnId) return;
+    document
+      .querySelector(`[data-column-id="${columnId}"]`)
+      ?.classList.add("is-drop-target");
+  }
+
+  function beginDrag(pointerId: number, clientX: number, clientY: number) {
+    const article = articleRef.current;
+    const main = mainRef.current;
+    if (!article || !main || draggingRef.current) return;
+
+    const rect = article.getBoundingClientRect();
+    grabOffset.current = {
+      x: clientX - rect.left,
+      y: clientY - rect.top,
+    };
+
+    const placeholder = document.createElement("div");
+    placeholder.className = "lead-card-placeholder";
+    placeholder.style.height = `${rect.height}px`;
+    placeholder.setAttribute("aria-hidden", "true");
+    article.parentElement?.insertBefore(placeholder, article);
+    placeholderRef.current = placeholder;
+
+    didDragRef.current = true;
+    draggingRef.current = true;
+    setDragging(true);
+    document.body.classList.add("kanban-dragging");
+    lockBoardScroll();
+
+    try {
+      main.setPointerCapture(pointerId);
+    } catch {
+      // ignore
+    }
+
+    article.style.width = `${rect.width}px`;
+    article.style.left = `${rect.left}px`;
+    article.style.top = `${rect.top}px`;
+    highlightColumn(columnFromPoint(clientX, clientY));
+  }
+
+  function endDrag(clientX: number, clientY: number) {
+    clearPressTimer();
+    const wasDragging = didDragRef.current;
+    const target =
+      columnFromPoint(clientX, clientY) ?? lastOverRef.current;
+
+    clearDropHighlights();
+    document.body.classList.remove("kanban-dragging");
+    unlockBoardScroll();
+    removePlaceholder();
+
+    const article = articleRef.current;
+    const main = mainRef.current;
+    if (main && pointerIdRef.current != null) {
+      try {
+        main.releasePointerCapture(pointerIdRef.current);
+      } catch {
+        // ignore
+      }
+    }
+    if (article) {
+      article.style.width = "";
+      article.style.left = "";
+      article.style.top = "";
+    }
+
+    pointerIdRef.current = null;
+    draggingRef.current = false;
+    didDragRef.current = false;
+    lastOverRef.current = null;
+    setDragging(false);
+
+    if (wasDragging && target && target !== lead.columnId) {
+      void onMove(lead.id, target);
+    }
+  }
+
+  function onMainPointerDown(event: ReactPointerEvent<HTMLElement>) {
+    if (event.button !== 0) return;
+    // Toque longo no telefone = ligar (tel:). Arrastar só fora do número.
+    if (
+      event.target instanceof Element &&
+      event.target.closest("a.lead-card__phone")
+    ) {
+      return;
+    }
+    pointerIdRef.current = event.pointerId;
+    didDragRef.current = false;
+    draggingRef.current = false;
+    movedTooFarRef.current = false;
+    lastOverRef.current = null;
+    startPoint.current = { x: event.clientX, y: event.clientY };
+    const { pointerId, clientX, clientY } = event;
+    clearPressTimer();
+    pressTimer.current = window.setTimeout(() => {
+      beginDrag(pointerId, clientX, clientY);
+    }, LONG_PRESS_MS);
+  }
+
+  function onMainPointerMove(event: ReactPointerEvent<HTMLElement>) {
+    if (pointerIdRef.current !== event.pointerId) return;
+
+    if (!draggingRef.current) {
+      const dx = event.clientX - startPoint.current.x;
+      const dy = event.clientY - startPoint.current.y;
+      if (Math.hypot(dx, dy) > MOVE_CANCEL_PX) {
+        movedTooFarRef.current = true;
+        clearPressTimer();
+      }
+      return;
+    }
+
+    event.preventDefault();
+    const article = articleRef.current;
+    if (!article) return;
+    article.style.left = `${event.clientX - grabOffset.current.x}px`;
+    article.style.top = `${event.clientY - grabOffset.current.y}px`;
+
+    // Keep board scroll frozen if anything tries to change it.
+    const board = getBoard();
+    if (board && board.scrollLeft !== lockedScrollLeft.current) {
+      board.scrollLeft = lockedScrollLeft.current;
+    }
+
+    const nextColumn = columnFromPoint(event.clientX, event.clientY);
+    if (nextColumn !== lastOverRef.current) {
+      highlightColumn(nextColumn);
+    }
+  }
+
+  function onMainPointerUp(event: ReactPointerEvent<HTMLElement>) {
+    if (pointerIdRef.current !== event.pointerId) return;
+    const wasDragging = didDragRef.current;
+    const movedTooFar = movedTooFarRef.current;
+    endDrag(event.clientX, event.clientY);
+    // Um toque no corpo do card abre o histórico; arraste / deslize não.
+    if (wasDragging || movedTooFar) return;
+    openHistory();
+  }
+
+  function onMainPointerCancel(event: ReactPointerEvent<HTMLElement>) {
+    if (pointerIdRef.current !== event.pointerId) return;
+    endDrag(event.clientX, event.clientY);
+  }
 
   return (
-    <article className="lead-card">
-      <header className="lead-card__header">
-        <div className="lead-card__identity">
+    <article
+      ref={articleRef}
+      className={`lead-card${dragging ? " is-dragging" : ""}`}
+      data-lead-id={lead.id}
+    >
+      <div
+        ref={mainRef}
+        className="lead-card__main"
+        role="button"
+        tabIndex={0}
+        aria-label={`Abrir histórico de ${lead.name}`}
+        onPointerDown={onMainPointerDown}
+        onPointerMove={onMainPointerMove}
+        onPointerUp={onMainPointerUp}
+        onPointerCancel={onMainPointerCancel}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openHistory();
+          }
+        }}
+      >
+        <div className="lead-card__top">
           <span className="lead-card__avatar" aria-hidden="true">
             {initial}
           </span>
           <div className="lead-card__name-block">
-            <h3 className="lead-card__name">{lead.name}</h3>
-            <p className="lead-card__source">{lead.source}</p>
+            <div className="lead-card__name-row">
+              <p className="lead-card__name">{lead.name}</p>
+              <span className="lead-card__id">#{lead.id}</span>
+            </div>
+            {lead.source ? <p className="lead-card__source">{lead.source}</p> : null}
           </div>
         </div>
-        <span className="lead-card__id">#{lead.id}</span>
-      </header>
-
-      {lead.tags.length > 0 ? (
-        <div className="lead-card__tags">
-          {lead.tags.map((tag) => (
-            <span
-              key={`${lead.id}-${tag.label}`}
-              className={`lead-tag lead-tag--${tag.tone}`}
-            >
-              {tag.label}
+        {lead.phone?.trim() ? (
+          <a
+            className="lead-card__phone"
+            href={telUrl(lead.phone)}
+            aria-label={`Ligar para ${lead.name}`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onPointerMove={(event) => event.stopPropagation()}
+            onPointerUp={(event) => event.stopPropagation()}
+            onPointerCancel={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+          >
+            <span className="lead-card__phone-icon">
+              <PhoneIcon />
             </span>
-          ))}
-        </div>
-      ) : null}
-
-      <p className="lead-card__phone">
-        <span className="lead-card__phone-icon">
-          <PhoneIcon />
-        </span>
-        {lead.phone}
-      </p>
-
-      {detailTags.length > 0 ? (
-        <div className="lead-card__tags">
-          {detailTags.map((tag) => (
-            <span key={`${lead.id}-${tag}`} className="lead-tag lead-tag--muted">
-              {tag}
+            <span>{lead.phone}</span>
+          </a>
+        ) : (
+          <p className="lead-card__phone lead-card__phone--empty">
+            <span className="lead-card__phone-icon">
+              <PhoneIcon />
             </span>
-          ))}
-        </div>
-      ) : null}
-
-      {lead.value ? <p className="lead-card__value">{lead.value}</p> : null}
-
-      {lead.note ? (
-        <p className="lead-card__note">
-          <span className="lead-card__note-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="13" height="13">
-              <path
-                fill="currentColor"
-                d="M16.5 6.5v8.8a4.5 4.5 0 1 1-9 0V6.2a2.7 2.7 0 1 1 5.4 0v8.6a.9.9 0 1 1-1.8 0V6.5h-1.5v8.3a2.4 2.4 0 1 0 4.8 0V6.2a4.2 4.2 0 1 0-8.4 0v9.1a6 6 0 1 0 12 0V6.5h-1.5z"
-              />
-            </svg>
-          </span>
-          {lead.note}
-        </p>
-      ) : null}
-
-      {lead.history?.length ? (
-        <div className="lead-card__history">
-          <p className="lead-card__history-title">Histórico</p>
-          <ul>
-            {lead.history.slice(0, 4).map((item) => (
-              <li key={item.id}>{item.summary}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-
+            <span>Sem telefone</span>
+          </p>
+        )}
+      </div>
       <a
         className="lead-card__whatsapp"
         href={whatsappUrl(lead.phone)}
         target="_blank"
         rel="noreferrer"
+        aria-label={`WhatsApp de ${lead.name}`}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
       >
         <WhatsAppIcon />
         WhatsApp

@@ -1,26 +1,35 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { useAgenda } from "../agenda/AgendaContext";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
+import { KANBAN_COLUMNS, type ColumnId } from "../data/kanban";
 import { useLeads } from "../leads/LeadsContext";
+
+/** Impulso do cadastro: hoje, para o lead aparecer no filtro Hoje do CRM. */
+function defaultCadastroImpulsoAt(from = new Date()): Date {
+  const next = new Date(from);
+  next.setSeconds(0, 0);
+  return next;
+}
 
 export function NewClientPage() {
   const { user } = useAuth();
   const { addClient } = useLeads();
-  const { scheduleNextContact } = useAgenda();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [campaign, setCampaign] = useState("");
+  const [columnId, setColumnId] = useState<ColumnId>("novos-leads");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
@@ -29,14 +38,27 @@ export function NewClientPage() {
       return;
     }
 
-    const lead = addClient({ name, phone, campaign });
-    const agendaEvent = scheduleNextContact({
-      leadId: lead.id,
-      name: lead.name,
-      phone: lead.phone,
-      campaign: lead.source,
-    });
-    navigate(`/agenda?destaque=${agendaEvent.id}`, { replace: true });
+    setSaving(true);
+    try {
+      const lead = await addClient({ name, phone, campaign, columnId });
+      // createImpulso também agenda o próximo contato; o startsAt de hoje
+      // faz o card aparecer no filtro de período do Kanban.
+      await api.createImpulso({
+        leadId: lead.id,
+        startsAt: defaultCadastroImpulsoAt().toISOString(),
+        message: "Próximo contato",
+      });
+      navigate(
+        `/inicio?coluna=${encodeURIComponent(columnId)}&periodo=hoje`,
+        { replace: true },
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Não foi possível salvar o cliente.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -93,12 +115,48 @@ export function NewClientPage() {
             value={campaign}
             onChange={(e) => setCampaign(e.target.value)}
           />
+
+          <fieldset className="new-client__stage">
+            <legend className="new-client__stage-label">Etapa do CRM</legend>
+            <div
+              className="new-client__stage-grid"
+              role="radiogroup"
+              aria-label="Etapa do CRM"
+            >
+              {KANBAN_COLUMNS.map((column) => {
+                const selected = columnId === column.id;
+                return (
+                  <button
+                    key={column.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`new-client__stage-btn ${selected ? "is-selected" : ""}`}
+                    style={
+                      selected
+                        ? {
+                            borderColor: column.color,
+                            backgroundColor: column.color,
+                          }
+                        : undefined
+                    }
+                    onClick={() => setColumnId(column.id)}
+                  >
+                    {column.title}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
           {error ? (
             <p className="auth-error" role="alert">
               {error}
             </p>
           ) : null}
-          <PrimaryButton type="submit">Salvar cliente</PrimaryButton>
+          <PrimaryButton type="submit" disabled={saving}>
+            {saving ? "Salvando…" : "Salvar cliente"}
+          </PrimaryButton>
         </form>
       </main>
     </div>

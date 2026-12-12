@@ -4,3 +4,26 @@
 name = "beiramar-crm"
 compatibility_date = "2024-11-01"
 pages_build_output_dir = "dist"
+
+# Banco compartilhado D1
+# Depois de criar o banco no Dashboard, cole o database_id (UUID) abaixo.
+[[d1_databases]]
+binding = "DB"
+database_name = "beiramar-crm"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Fotos/vídeos de imóveis (fora do D1). Local: wrangler grava em .wrangler/state.
+# Remoto: crie o bucket R2 "beiramar-media" e faça o bind MEDIA no Pages.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "beiramar-media"
+
+# Variáveis (também dá para definir no Dashboard → Settings → Environment variables):
+# GERENTE_EMAIL = maicon@beiramarbc.com.br
+# GERENTE_PASSWORD = (senha secreta — marcar como Encrypt / Secret)
+# VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT — Web Push (sino)
+# Locais: arquivo .dev.vars (não commitado). Remoto: Secrets no Dashboard.
+# [vars]
+# GERENTE_EMAIL = "maicon@beiramarbc.com.br"
+# VAPID_PUBLIC_KEY = "..."

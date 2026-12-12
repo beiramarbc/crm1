@@ -18,13 +18,58 @@ export type PropertyTabContent = {
   text: string;
 };
 
+export type PropertyVitrineInfo = {
+  suites: string;
+  vagas: string;
+  areaM2: string;
+  entrada: string;
+  mensais: string;
+  semestrais: string;
+};
+
 export type Property = {
   id: string;
   name: string;
   zone: PropertyZone;
   image: string;
   tabs: PropertyTabContent[];
+  /** Ordem na galeria da zona (menor = mais à esquerda / cima). */
+  sortOrder?: number;
+  /** URL do vídeo teaser (armazenado fora do D1). */
+  teaserVideo?: string;
+  /** Dados exibidos na vitrine. */
+  vitrine?: PropertyVitrineInfo;
 };
+
+export const DEFAULT_VITRINE_INFO: PropertyVitrineInfo = {
+  suites: "3",
+  vagas: "2",
+  areaM2: "120",
+  entrada: "R$ 250 mil",
+  mensais: "R$ 8.900",
+  semestrais: "R$ 45 mil",
+};
+
+export function normalizeVitrineInfo(
+  raw: unknown,
+): PropertyVitrineInfo {
+  const data =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const pick = (key: keyof PropertyVitrineInfo) => {
+    const value = data[key];
+    return typeof value === "string" && value.trim()
+      ? value.trim()
+      : DEFAULT_VITRINE_INFO[key];
+  };
+  return {
+    suites: pick("suites"),
+    vagas: pick("vagas"),
+    areaM2: pick("areaM2"),
+    entrada: pick("entrada"),
+    mensais: pick("mensais"),
+    semestrais: pick("semestrais"),
+  };
+}
 
 export type PropertySectionMeta = {
   id: PropertyZone;
@@ -39,9 +84,9 @@ export const PROPERTY_TAB_DEFS: { id: PropertyTabId; title: string }[] = [
 ];
 
 export const ZONE_LABELS: Record<PropertyZone, string> = {
-  "frente-mar": "Frente mar",
-  "quadra-mar": "Quadra mar",
-  "segunda-quadra": "2a quadra",
+  "frente-mar": "Frente Mar",
+  "quadra-mar": "Quadra Mar",
+  "segunda-quadra": "2ª Quadra",
 };
 
 export const PROPERTY_SECTIONS_META: PropertySectionMeta[] = [
@@ -54,6 +99,10 @@ const SAMPLE_IMAGES = {
   brickell: "/properties/brickell.svg",
   vila: "/properties/vila-lavanda.svg",
   ocean: "/properties/ocean-tower.svg",
+  horizon: "/properties/horizon-bay.svg",
+  atlantico: "/properties/atlantico.svg",
+  nautica: "/properties/nautica.svg",
+  jardins: "/properties/jardins.svg",
 } as const;
 
 function buildTabs(
@@ -115,6 +164,10 @@ export const SAMPLE_PROPERTIES: Property[] = (
   sampleProperty(`${zone}-1`, "Brickell", zone, SAMPLE_IMAGES.brickell),
   sampleProperty(`${zone}-2`, "Vila Lavanda", zone, SAMPLE_IMAGES.vila),
   sampleProperty(`${zone}-3`, "Ocean Tower", zone, SAMPLE_IMAGES.ocean),
+  sampleProperty(`${zone}-4`, "Horizon Bay", zone, SAMPLE_IMAGES.horizon),
+  sampleProperty(`${zone}-5`, "Residencial Atlântico", zone, SAMPLE_IMAGES.atlantico),
+  sampleProperty(`${zone}-6`, "Torre Náutica", zone, SAMPLE_IMAGES.nautica),
+  sampleProperty(`${zone}-7`, "Jardins do Mar", zone, SAMPLE_IMAGES.jardins),
 ]);
 
 export function emptyTabsFromCover(cover: string): PropertyTabContent[] {

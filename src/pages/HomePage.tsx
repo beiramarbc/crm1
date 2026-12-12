@@ -1,51 +1,114 @@
+import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
 import { CrmNavChips } from "../components/CrmNavChips";
+import { ProfileIconButton } from "../components/ProfileIconButton";
+import { ThemeToggleButton } from "../components/ThemeToggleButton";
 import { KanbanBoard } from "../components/kanban/KanbanBoard";
+import { useNotifications } from "../crm/NotificationsContext";
 
 export function HomePage() {
-  const { user, logout } = useAuth();
+  const { user, loading, isGerente } = useAuth();
+  const { notifications, unreadCount, markAllRead } = useNotifications();
+  const [showNotes, setShowNotes] = useState(false);
+
+  if (loading) return null;
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ");
+  const rawName = user.firstName?.trim() || "corretor";
+  const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+  const badgeCount = unreadCount > 0 ? 1 : 0;
 
   return (
-    <div className="crm-shell crm-shell--with-nav">
-      <header className="crm-topbar">
-        <div className="crm-topbar__brand">
-          <span className="crm-topbar__mark" aria-hidden="true">
-            B
-          </span>
-          <div>
-            <p className="crm-topbar__title">Beira Mar BC</p>
-            <p className="crm-topbar__subtitle">
-              Olá, {displayName || "corretor"}
-            </p>
-          </div>
+    <div className="imoveis-shell leads-shell">
+      <header className="imoveis-header">
+        <h1 className="imoveis-header__greeting">Olá, {firstName}</h1>
+        <div className="imoveis-header__actions">
+          {isGerente ? (
+            <Link to="/admin" className="imoveis-icon-btn" aria-label="Admin">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path
+                  d="M4 7.5h16M4 12h16M4 16.5h10"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </Link>
+          ) : null}
+          <ThemeToggleButton />
+          <button
+            type="button"
+            className="imoveis-icon-btn"
+            aria-label="Notificações"
+            aria-expanded={showNotes}
+            onClick={() => {
+              setShowNotes((open) => !open);
+              if (!showNotes) markAllRead();
+            }}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M10 18.5a2 2 0 0 0 4 0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            {badgeCount > 0 ? (
+              <span className="imoveis-icon-btn__badge">
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            ) : null}
+          </button>
+          <ProfileIconButton />
         </div>
-        <button type="button" className="crm-topbar__logout" onClick={logout}>
-          Sair
-        </button>
       </header>
 
-      <main className="crm-main">
-        <div className="crm-main__intro">
-          <CrmNavChips active="kanban" />
-          <div className="crm-main__intro-row">
-            <div>
-              <h1 className="crm-main__heading">Clientes</h1>
-              <p className="crm-main__hint">
-                Deslize para o lado para ver todas as etapas.
-              </p>
-            </div>
-            <Link to="/inicio/novo" className="crm-main__new">
+      {showNotes ? (
+        <div className="imoveis-notes">
+          <h2>Avisos</h2>
+          {notifications.length === 0 ? (
+            <p>Nenhum aviso ainda.</p>
+          ) : (
+            <ul>
+              {notifications.slice(0, 8).map((note) => (
+                <li key={note.id}>
+                  <strong>{note.title}</strong>
+                  <span>{note.body}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+
+      <main className="leads-main">
+        <div className="leads-main__intro">
+          <div className="leads-main__chips-row">
+            <CrmNavChips active="kanban" />
+            <Link to="/inicio/novo" className="leads-main__new">
               Novo cliente
             </Link>
+            <Link to="/inicio/lista" className="leads-main__list">
+              LISTA CLIENTES
+            </Link>
           </div>
+          <BrokerScopeFilter />
         </div>
         <KanbanBoard />
       </main>

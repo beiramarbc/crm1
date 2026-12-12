@@ -1,18 +1,28 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 import {
+  MAX_PROPERTY_MEDIA_BYTES,
+  MAX_PROPERTY_MEDIA_LABEL,
+} from "../data/mediaLimits";
+import {
   PROPERTY_TAB_DEFS,
   ZONE_LABELS,
-  type PropertyMedia,
   type PropertyTabContent,
   type PropertyTabId,
   type PropertyZone,
 } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
+
+type MediaDraft = {
+  kind: "image" | "video";
+  previewUrl: string;
+  file: File;
+};
 
 function isZone(value: string | null): value is PropertyZone {
   return (
@@ -22,13 +32,19 @@ function isZone(value: string | null): value is PropertyZone {
   );
 }
 
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
+function friendlyClientError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : "";
+  if (!raw) {
+    return `Não foi possível salvar. Use arquivos de até ${MAX_PROPERTY_MEDIA_LABEL}.`;
+  }
+  if (/SQL|D1_|SQLITE|TOOBIG|errno|stack/i.test(raw)) {
+    return "Não foi possível salvar o imóvel. Tente novamente.";
+  }
+  return raw;
+}
+
+function revokeDraft(draft: MediaDraft | null | undefined) {
+  if (draft?.previewUrl) URL.revokeObjectURL(draft.previewUrl);
 }
 
 export function NewPropertyPage() {
@@ -40,8 +56,10 @@ export function NewPropertyPage() {
   const zone: PropertyZone = isZone(zoneParam) ? zoneParam : "frente-mar";
 
   const [name, setName] = useState("");
+  const [coverDraft, setCoverDraft] = useState<MediaDraft | null>(null);
+  const [teaserDraft, setTeaserDraft] = useState<MediaDraft | null>(null);
   const [mediaByTab, setMediaByTab] = useState<
-    Partial<Record<PropertyTabId, PropertyMedia>>
+    Partial<Record<PropertyTabId, MediaDraft>>
   >({});
   const [textByTab, setTextByTab] = useState<
     Partial<Record<PropertyTabId, string>>
@@ -49,24 +67,89 @@ export function NewPropertyPage() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const cover = useMemo(
-    () => mediaByTab.empreendimento?.src ?? "",
-    [mediaByTab],
-  );
+  useEffect(() => {
+    return () => {
+      revokeDraft(coverDraft);
+      revokeDraft(teaserDraft);
+      for (const draft of Object.values(mediaByTab)) {
+        revokeDraft(draft);
+      }
+    };
+    // Só limpa object URLs ao desmontar a página.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  async function onFileChange(
+  if (!user.canCreateProperty) {
+    return <Navigate to="/imoveis" replace />;
+  }
+
+  function pickFile(
+    event: ChangeEvent<HTMLInputElement>,
+    options: {
+      accept: "image" | "video";
+      label: string;
+      onPicked: (draft: MediaDraft) => void;
+      previous: MediaDraft | null;
+    },
+  ) {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_PROPERTY_MEDIA_BYTES) {
+      setError(
+        `Arquivo acima de ${MAX_PROPERTY_MEDIA_LABEL}. Escolha outro em ${options.label}.`,
+      );
+      input.value = "";
+      return;
+    }
+    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type.startsWith("video/");
+    if (options.accept === "image" && !isImage) {
+      setError(`Use uma imagem em ${options.label}.`);
+      input.value = "";
+      return;
+    }
+    if (options.accept === "video" && !isVideo) {
+      setError(`Use um vídeo em ${options.label}.`);
+      input.value = "";
+      return;
+    }
+    setError("");
+    revokeDraft(options.previous);
+    options.onPicked({
+      kind: options.accept,
+      previewUrl: URL.createObjectURL(file),
+      file,
+    });
+  }
+
+  async function onTabFileChange(
     tabId: PropertyTabId,
     event: ChangeEvent<HTMLInputElement>,
   ) {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
     if (!file) return;
+    if (file.size > MAX_PROPERTY_MEDIA_BYTES) {
+      const tabTitle =
+        PROPERTY_TAB_DEFS.find((tab) => tab.id === tabId)?.title ?? "esta etapa";
+      setError(
+        `Arquivo acima de ${MAX_PROPERTY_MEDIA_LABEL}. Escolha outro em ${tabTitle}.`,
+      );
+      input.value = "";
+      return;
+    }
+    setError("");
     const kind = file.type.startsWith("video/") ? "video" : "image";
-    const src = await readFileAsDataUrl(file);
-    setMediaByTab((current) => ({ ...current, [tabId]: { kind, src } }));
+    const previewUrl = URL.createObjectURL(file);
+    setMediaByTab((current) => {
+      revokeDraft(current[tabId]);
+      return { ...current, [tabId]: { kind, previewUrl, file } };
+    });
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -77,6 +160,10 @@ export function NewPropertyPage() {
       setError("Informe o nome do imóvel.");
       return;
     }
+    if (!coverDraft) {
+      setError("Escolha a foto de capa do imóvel.");
+      return;
+    }
     if (!mediaByTab.empreendimento) {
       setError("Escolha ao menos a foto ou vídeo do Empreendimento.");
       return;
@@ -84,24 +171,46 @@ export function NewPropertyPage() {
 
     setSaving(true);
     try {
-      const tabs: PropertyTabContent[] = PROPERTY_TAB_DEFS.map((tab) => ({
-        id: tab.id,
-        title: tab.title,
-        media: mediaByTab[tab.id] ?? mediaByTab.empreendimento!,
-        text:
-          textByTab[tab.id]?.trim() ||
-          `Conteúdo de ${tab.title.toLowerCase()} do ${name.trim()}.`,
-      }));
+      const uploaded = new Map<File, { url: string; kind: "image" | "video" }>();
 
-      const created = addProperty({
+      async function ensureUploaded(draft: MediaDraft) {
+        const cached = uploaded.get(draft.file);
+        if (cached) return cached;
+        const { url } = await api.uploadPropertyMedia(draft.file);
+        const next = { url, kind: draft.kind };
+        uploaded.set(draft.file, next);
+        return next;
+      }
+
+      const coverUpload = await ensureUploaded(coverDraft);
+      const teaserUpload = teaserDraft
+        ? await ensureUploaded(teaserDraft)
+        : null;
+
+      const tabs: PropertyTabContent[] = [];
+      for (const tab of PROPERTY_TAB_DEFS) {
+        const draft = mediaByTab[tab.id] ?? mediaByTab.empreendimento!;
+        const media = await ensureUploaded(draft);
+        tabs.push({
+          id: tab.id,
+          title: tab.title,
+          media: { kind: media.kind, src: media.url },
+          text:
+            textByTab[tab.id]?.trim() ||
+            `Conteúdo de ${tab.title.toLowerCase()} do ${name.trim()}.`,
+        });
+      }
+
+      const created = await addProperty({
         name,
         zone,
-        image: cover,
+        image: coverUpload.url,
+        teaserVideo: teaserUpload?.url ?? null,
         tabs,
       });
       navigate(`/imoveis/${created.id}`, { replace: true });
-    } catch {
-      setError("Não foi possível salvar. Tente um arquivo menor.");
+    } catch (err) {
+      setError(friendlyClientError(err));
     } finally {
       setSaving(false);
     }
@@ -140,6 +249,66 @@ export function NewPropertyPage() {
             autoFocus
           />
 
+          <div className="new-property__hero-files">
+            <fieldset className="new-property__hero-file">
+              <legend>Foto de capa</legend>
+              <label className="new-property__file">
+                <span>
+                  {coverDraft ? "Foto selecionada" : "Escolher Arquivo"}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) =>
+                    pickFile(e, {
+                      accept: "image",
+                      label: "Foto de capa",
+                      previous: coverDraft,
+                      onPicked: setCoverDraft,
+                    })
+                  }
+                />
+              </label>
+              <p className="new-property__file-limit">
+                Máx. {MAX_PROPERTY_MEDIA_LABEL} por arquivo (foto)
+              </p>
+              {coverDraft ? (
+                <div className="new-property__preview">
+                  <img src={coverDraft.previewUrl} alt="" />
+                </div>
+              ) : null}
+            </fieldset>
+
+            <fieldset className="new-property__hero-file">
+              <legend>Vídeo teaser</legend>
+              <label className="new-property__file">
+                <span>
+                  {teaserDraft ? "Vídeo selecionado" : "Escolher Arquivo"}
+                </span>
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={(e) =>
+                    pickFile(e, {
+                      accept: "video",
+                      label: "Vídeo teaser",
+                      previous: teaserDraft,
+                      onPicked: setTeaserDraft,
+                    })
+                  }
+                />
+              </label>
+              <p className="new-property__file-limit">
+                Máx. {MAX_PROPERTY_MEDIA_LABEL} por arquivo (vídeo)
+              </p>
+              {teaserDraft ? (
+                <div className="new-property__preview">
+                  <video src={teaserDraft.previewUrl} controls playsInline />
+                </div>
+              ) : null}
+            </fieldset>
+          </div>
+
           {PROPERTY_TAB_DEFS.map((tab) => {
             const media = mediaByTab[tab.id];
             return (
@@ -156,15 +325,18 @@ export function NewPropertyPage() {
                   <input
                     type="file"
                     accept="image/*,video/*"
-                    onChange={(e) => void onFileChange(tab.id, e)}
+                    onChange={(e) => void onTabFileChange(tab.id, e)}
                   />
                 </label>
+                <p className="new-property__file-limit">
+                  Máx. {MAX_PROPERTY_MEDIA_LABEL} por arquivo (foto ou vídeo)
+                </p>
                 {media ? (
                   <div className="new-property__preview">
                     {media.kind === "video" ? (
-                      <video src={media.src} controls playsInline />
+                      <video src={media.previewUrl} controls playsInline />
                     ) : (
-                      <img src={media.src} alt="" />
+                      <img src={media.previewUrl} alt="" />
                     )}
                   </div>
                 ) : null}
@@ -182,6 +354,15 @@ export function NewPropertyPage() {
                         [tab.id]: e.target.value,
                       }))
                     }
+                    onFocus={(e) => {
+                      const el = e.currentTarget;
+                      window.requestAnimationFrame(() => {
+                        el.scrollIntoView({
+                          block: "center",
+                          behavior: "smooth",
+                        });
+                      });
+                    }}
                   />
                 </label>
               </fieldset>
