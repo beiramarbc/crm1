@@ -4510,6 +4510,9 @@ html[data-theme="light"] .imoveis-section__vitrine {
     radial-gradient(ellipse at 88% 8%, rgba(226, 59, 107, 0.1), transparent 40%),
     linear-gradient(180deg, #0b0d12 0%, #12151d 48%, #0b0d12 100%);
   color: #f4f7fb;
+  overflow-x: hidden;
+  max-width: 100vw;
+  box-sizing: border-box;
 }
 
 .admin-header {
@@ -4931,10 +4934,31 @@ html[data-theme="light"] .vitrine-select__zone-title {
   margin-bottom: 1.1rem;
   display: grid;
   gap: 0.9rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .admin-period {
   padding: 0;
+  gap: 0.22rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  flex-shrink: 1;
+  box-sizing: border-box;
+}
+
+.admin-period .period-filter__btn {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 0.42rem 0.1rem;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
 }
 
 .admin-scope {
@@ -4965,6 +4989,8 @@ html[data-theme="light"] .vitrine-select__zone-title {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.55rem;
   align-items: start;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .admin-ring {
@@ -5021,6 +5047,9 @@ html[data-theme="light"] .vitrine-select__zone-title {
   border-radius: 1.25rem;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .admin-chart-card__head {
@@ -5079,6 +5108,8 @@ html[data-theme="light"] .vitrine-select__zone-title {
   overflow-x: auto;
   padding-bottom: 0.15rem;
   min-height: 10.5rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .admin-vbars__group {

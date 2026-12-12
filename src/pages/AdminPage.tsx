@@ -289,9 +289,6 @@ export function AdminPage() {
         <div>
           <p className="admin-header__eyebrow">Beira Mar BC</p>
           <h1 className="admin-header__title">Painel admin</h1>
-          <p className="admin-header__sub">
-            Olá, {user.firstName || "Maicon"}. Controle os corretores e acompanhe o CRM.
-          </p>
         </div>
         <div className="admin-header__actions">
           <ThemeToggleButton />
