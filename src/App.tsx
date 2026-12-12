@@ -6,6 +6,7 @@ import { PresentationsProvider } from "./crm/PresentationsContext";
 import { VitrinesProvider } from "./crm/VitrinesContext";
 import { LeadsProvider } from "./leads/LeadsContext";
 import { AdminLoginPage } from "./pages/AdminLoginPage";
+import { AdminNewBrokerPage } from "./pages/AdminNewBrokerPage";
 import { AdminPage } from "./pages/AdminPage";
 import { AdminSignupPage } from "./pages/AdminSignupPage";
 import { AgendaPage } from "./pages/AgendaPage";
@@ -50,6 +51,10 @@ export default function App() {
                       <Route path="/admin/login" element={<AdminLoginPage />} />
                       <Route path="/admin/cadastro" element={<AdminSignupPage />} />
                       <Route path="/admin" element={<AdminPage />} />
+                      <Route
+                        path="/admin/corretor/novo"
+                        element={<AdminNewBrokerPage />}
+                      />
                       <Route path="/acesso/:token" element={<BrokerAccessPage />} />
                       <Route path="/imoveis" element={<PropertiesHomePage />} />
                       <Route path="/imoveis/novo" element={<NewPropertyPage />} />

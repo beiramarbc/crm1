@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import {
   api,
@@ -6,9 +6,7 @@ import {
   type AdminStats,
 } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { PrimaryButton } from "../components/PrimaryButton";
 import { ProfileIconButton } from "../components/ProfileIconButton";
-import { TextField } from "../components/TextField";
 import { ThemeToggleButton } from "../components/ThemeToggleButton";
 import {
   PERIOD_OPTIONS,
@@ -111,11 +109,6 @@ export function AdminPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [canCreateProperty, setCanCreateProperty] = useState(true);
   const badgeCount = unreadCount > 0 ? 1 : 0;
 
   async function refresh(nextPeriod = period) {
@@ -207,39 +200,6 @@ export function AdminPage() {
   if (!user) return <Navigate to="/admin/login" replace />;
   if (!isGerente) return <Navigate to="/imoveis" replace />;
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setNotice("");
-    setBusy(true);
-    try {
-      const result = await api.createBroker({
-        firstName,
-        lastName,
-        email,
-        phone,
-        canCreateProperty,
-      });
-      setFirstName("");
-      setLastName("");
-      setEmail("");
-      setPhone("");
-      setCanCreateProperty(true);
-      await refresh();
-      setNotice(
-        result.accessUrl
-          ? `Corretor cadastrado. Link de acesso: ${result.accessUrl}`
-          : "Corretor cadastrado.",
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Falha ao cadastrar corretor.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function toggleCreate(broker: AdminBroker) {
     setError("");
     setBusy(true);
@@ -291,9 +251,14 @@ export function AdminPage() {
   return (
     <div className="admin-shell">
       <header className="admin-header">
-        <div>
+        <div className="admin-header__brand">
           <p className="admin-header__eyebrow">Beira Mar BC</p>
-          <h1 className="admin-header__title">Painel admin</h1>
+          <div className="admin-header__title-row">
+            <h1 className="admin-header__title">Painel admin</h1>
+            <Link to="/admin/corretor/novo" className="admin-add-broker">
+              + corretor
+            </Link>
+          </div>
         </div>
         <div className="admin-crm-icons" aria-label="Menu do CRM">
           <Link to="/inicio" className="imoveis-icon-btn" aria-label="Menu">
@@ -489,54 +454,6 @@ export function AdminPage() {
             </div>
           )}
         </div>
-      </section>
-
-      <section className="admin-card">
-        <h2>Cadastrar corretor</h2>
-        <p className="admin-card__hint">
-          O corretor recebe um link de acesso para criar a própria senha.
-        </p>
-        <form className="admin-form" onSubmit={handleCreate}>
-          <div className="admin-form__grid">
-            <TextField
-              id="admin-broker-first"
-              label="Nome"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-            />
-            <TextField
-              id="admin-broker-last"
-              label="Sobrenome"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-            />
-            <TextField
-              id="admin-broker-email"
-              label="E-mail"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <TextField
-              id="admin-broker-phone"
-              label="Telefone"
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </div>
-          <label className="admin-check">
-            <input
-              type="checkbox"
-              checked={canCreateProperty}
-              onChange={(e) => setCanCreateProperty(e.target.checked)}
-            />
-            Pode cadastrar imóvel
-          </label>
-          <PrimaryButton type="submit" disabled={busy}>
-            {busy ? "Salvando…" : "Cadastrar e gerar link"}
-          </PrimaryButton>
-        </form>
       </section>
 
       <section className="admin-card">

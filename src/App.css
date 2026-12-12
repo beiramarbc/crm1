@@ -4528,6 +4528,7 @@ html[data-theme="light"] .imoveis-section__vitrine {
   padding-top: 0.15rem;
 }
 
+.admin-header__brand,
 .admin-header > div:first-child {
   flex: 1 1 auto;
   min-width: 0;
@@ -4541,10 +4542,41 @@ html[data-theme="light"] .imoveis-section__vitrine {
   color: rgba(244, 247, 251, 0.55);
 }
 
+.admin-header__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  margin: 0.2rem 0 0.15rem;
+}
+
 .admin-header__title {
-  margin: 0.2rem 0 0.35rem;
+  margin: 0;
   font-size: clamp(1.6rem, 4vw, 2.1rem);
   letter-spacing: -0.03em;
+}
+
+.admin-add-broker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.85rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(225, 29, 72, 0.45);
+  background: rgba(225, 29, 72, 0.14);
+  color: #fb7185;
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.admin-header--simple .admin-header__actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
 }
 
 .admin-header__sub {
