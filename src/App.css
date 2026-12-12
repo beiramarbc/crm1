@@ -4517,11 +4517,16 @@ html[data-theme="light"] .imoveis-section__vitrine {
 
 .admin-header {
   display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
+  flex-wrap: nowrap;
+  gap: 0.75rem;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 1.25rem;
+}
+
+.admin-header > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .admin-header__eyebrow {
@@ -4551,6 +4556,7 @@ html[data-theme="light"] .imoveis-section__vitrine {
   flex-direction: column;
   align-items: flex-end;
   gap: 0.45rem;
+  flex: 0 0 auto;
 }
 
 .admin-crm-icons {
