@@ -4504,7 +4504,10 @@ html[data-theme="light"] .imoveis-section__vitrine {
 
 .admin-shell {
   min-height: 100dvh;
-  padding: 1.25rem 1.1rem 2.5rem;
+  padding:
+    max(1.7rem, calc(env(safe-area-inset-top, 0px) + 1.35rem))
+    1.1rem
+    max(2.5rem, calc(env(safe-area-inset-bottom, 0px) + 1.5rem));
   background:
     radial-gradient(ellipse at 12% 0%, rgba(47, 124, 246, 0.12), transparent 42%),
     radial-gradient(ellipse at 88% 8%, rgba(226, 59, 107, 0.1), transparent 40%),
@@ -4522,6 +4525,7 @@ html[data-theme="light"] .imoveis-section__vitrine {
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 1.25rem;
+  padding-top: 0.15rem;
 }
 
 .admin-header > div:first-child {
