@@ -4602,15 +4602,15 @@ html[data-theme="light"] .imoveis-section__vitrine {
 }
 
 .admin-crm-icons .imoveis-icon-btn {
-  color: #e11d48;
-  background: rgba(225, 29, 72, 0.12);
-  box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.38);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.42);
 }
 
 .admin-crm-icons .imoveis-icon-btn.is-notify-on {
-  color: #e11d48;
-  background: rgba(225, 29, 72, 0.2);
-  box-shadow: inset 0 0 0 1px rgba(225, 29, 72, 0.5);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
 }
 
 .admin-notes {
@@ -4878,9 +4878,9 @@ html[data-theme="light"] .admin-shell {
 }
 
 html[data-theme="light"] .admin-crm-icons .imoveis-icon-btn {
-  color: #be123c;
-  background: rgba(225, 29, 72, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(190, 18, 60, 0.4);
+  color: #111827;
+  background: rgba(17, 24, 39, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(17, 24, 39, 0.28);
 }
 
 html[data-theme="light"] .admin-header__eyebrow,
