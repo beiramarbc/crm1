@@ -1,4 +1,10 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -22,7 +28,19 @@ type MediaDraft = {
   kind: "image" | "video";
   previewUrl: string;
   file: File;
+  /** URL remota depois do envio (R2); preview local fica na hora. */
+  uploadedUrl?: string;
 };
+
+function detectMediaKind(file: File): "image" | "video" | null {
+  const mime = (file.type || "").toLowerCase();
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("video/")) return "video";
+  const name = (file.name || "").toLowerCase();
+  if (/\.(jpe?g|png|gif|webp|heic|heif|bmp|avif)$/i.test(name)) return "image";
+  if (/\.(mp4|mov|webm|m4v|avi|mkv)$/i.test(name)) return "video";
+  return null;
+}
 
 function isZone(value: string | null): value is PropertyZone {
   return (
@@ -48,7 +66,7 @@ function revokeDraft(draft: MediaDraft | null | undefined) {
 }
 
 export function NewPropertyPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { addProperty } = useProperties();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -66,6 +84,11 @@ export function NewPropertyPage() {
   >({});
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState("");
+  const uploadCacheRef = useRef(
+    new Map<File, Promise<{ url: string; kind: "image" | "video" }>>(),
+  );
+  const uploadQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     return () => {
@@ -79,12 +102,45 @@ export function NewPropertyPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (authLoading) {
+    return (
+      <main className="page page--new-property">
+        <p className="muted">Carregando…</p>
+      </main>
+    );
+  }
+
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
   if (!user.canCreateProperty) {
     return <Navigate to="/imoveis" replace />;
+  }
+
+  function rememberUpload(
+    draft: MediaDraft,
+    markDone: (url: string) => void,
+  ): Promise<{ url: string; kind: "image" | "video" }> {
+    const cached = uploadCacheRef.current.get(draft.file);
+    if (cached) return cached;
+    // Fila: o primeiro sobe na hora; cada próximo só começa depois do anterior.
+    const job = uploadQueueRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        const { url } = await api.uploadPropertyMedia(draft.file);
+        markDone(url);
+        return { url, kind: draft.kind };
+      });
+    uploadCacheRef.current.set(draft.file, job);
+    uploadQueueRef.current = job.then(
+      () => undefined,
+      () => undefined,
+    );
+    job.catch(() => {
+      uploadCacheRef.current.delete(draft.file);
+    });
+    return job;
   }
 
   function pickFile(
@@ -94,6 +150,7 @@ export function NewPropertyPage() {
       label: string;
       onPicked: (draft: MediaDraft) => void;
       previous: MediaDraft | null;
+      markUploaded: (url: string) => void;
     },
   ) {
     const input = event.target;
@@ -106,24 +163,27 @@ export function NewPropertyPage() {
       input.value = "";
       return;
     }
-    const isImage = file.type.startsWith("image/");
-    const isVideo = file.type.startsWith("video/");
-    if (options.accept === "image" && !isImage) {
-      setError(`Use uma imagem em ${options.label}.`);
-      input.value = "";
-      return;
-    }
-    if (options.accept === "video" && !isVideo) {
-      setError(`Use um vídeo em ${options.label}.`);
+    const kind = detectMediaKind(file);
+    if (!kind || kind !== options.accept) {
+      setError(
+        options.accept === "image"
+          ? `Use uma imagem em ${options.label}.`
+          : `Use um vídeo em ${options.label}.`,
+      );
       input.value = "";
       return;
     }
     setError("");
     revokeDraft(options.previous);
-    options.onPicked({
-      kind: options.accept,
+    const draft: MediaDraft = {
+      kind,
       previewUrl: URL.createObjectURL(file),
       file,
+    };
+    // Preview local na hora; envio começa em seguida na fila.
+    options.onPicked(draft);
+    void rememberUpload(draft, options.markUploaded).catch((err) => {
+      setError(friendlyClientError(err));
     });
   }
 
@@ -143,12 +203,27 @@ export function NewPropertyPage() {
       input.value = "";
       return;
     }
+    const kind = detectMediaKind(file);
+    if (!kind) {
+      setError("Use um arquivo de foto ou vídeo.");
+      input.value = "";
+      return;
+    }
     setError("");
-    const kind = file.type.startsWith("video/") ? "video" : "image";
     const previewUrl = URL.createObjectURL(file);
+    const draft: MediaDraft = { kind, previewUrl, file };
     setMediaByTab((current) => {
       revokeDraft(current[tabId]);
-      return { ...current, [tabId]: { kind, previewUrl, file } };
+      return { ...current, [tabId]: draft };
+    });
+    void rememberUpload(draft, (url) => {
+      setMediaByTab((current) => {
+        const existing = current[tabId];
+        if (!existing || existing.file !== file) return current;
+        return { ...current, [tabId]: { ...existing, uploadedUrl: url } };
+      });
+    }).catch((err) => {
+      setError(friendlyClientError(err));
     });
   }
 
@@ -170,26 +245,28 @@ export function NewPropertyPage() {
     }
 
     setSaving(true);
+    setUploadProgress("Enviando arquivos…");
     try {
-      const uploaded = new Map<File, { url: string; kind: "image" | "video" }>();
-
       async function ensureUploaded(draft: MediaDraft) {
-        const cached = uploaded.get(draft.file);
-        if (cached) return cached;
-        const { url } = await api.uploadPropertyMedia(draft.file);
-        const next = { url, kind: draft.kind };
-        uploaded.set(draft.file, next);
-        return next;
+        if (draft.uploadedUrl) {
+          return { url: draft.uploadedUrl, kind: draft.kind };
+        }
+        return rememberUpload(draft, () => undefined);
       }
 
+      // Capa primeiro (abertura rápida); depois teaser e abas, um a um.
+      setUploadProgress("Enviando capa…");
       const coverUpload = await ensureUploaded(coverDraft);
-      const teaserUpload = teaserDraft
-        ? await ensureUploaded(teaserDraft)
-        : null;
+      let teaserUpload: { url: string; kind: "image" | "video" } | null = null;
+      if (teaserDraft) {
+        setUploadProgress("Enviando vídeo teaser…");
+        teaserUpload = await ensureUploaded(teaserDraft);
+      }
 
       const tabs: PropertyTabContent[] = [];
       for (const tab of PROPERTY_TAB_DEFS) {
         const draft = mediaByTab[tab.id] ?? mediaByTab.empreendimento!;
+        setUploadProgress(`Enviando ${tab.title}…`);
         const media = await ensureUploaded(draft);
         tabs.push({
           id: tab.id,
@@ -201,6 +278,7 @@ export function NewPropertyPage() {
         });
       }
 
+      setUploadProgress("Salvando imóvel…");
       const created = await addProperty({
         name,
         zone,
@@ -213,6 +291,7 @@ export function NewPropertyPage() {
       setError(friendlyClientError(err));
     } finally {
       setSaving(false);
+      setUploadProgress("");
     }
   }
 
@@ -258,15 +337,23 @@ export function NewPropertyPage() {
                 </span>
                 <input
                   type="file"
-                  accept="image/*"
-                  onChange={(e) =>
+                  accept="image/*,.heic,.heif"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
                     pickFile(e, {
                       accept: "image",
                       label: "Foto de capa",
                       previous: coverDraft,
                       onPicked: setCoverDraft,
-                    })
-                  }
+                      markUploaded: (url) => {
+                        setCoverDraft((current) =>
+                          current && (!file || current.file === file)
+                            ? { ...current, uploadedUrl: url }
+                            : current,
+                        );
+                      },
+                    });
+                  }}
                 />
               </label>
               <p className="new-property__file-limit">
@@ -287,13 +374,18 @@ export function NewPropertyPage() {
                 </span>
                 <input
                   type="file"
-                  accept="video/*"
+                  accept="video/*,.mov,.mp4,.webm,.m4v"
                   onChange={(e) =>
                     pickFile(e, {
                       accept: "video",
                       label: "Vídeo teaser",
                       previous: teaserDraft,
                       onPicked: setTeaserDraft,
+                      markUploaded: (url) => {
+                        setTeaserDraft((current) =>
+                          current ? { ...current, uploadedUrl: url } : current,
+                        );
+                      },
                     })
                   }
                 />
@@ -324,7 +416,7 @@ export function NewPropertyPage() {
                   </span>
                   <input
                     type="file"
-                    accept="image/*,video/*"
+                    accept="image/*,video/*,.heic,.heif,.mov,.mp4,.webm,.m4v"
                     onChange={(e) => void onTabFileChange(tab.id, e)}
                   />
                 </label>
@@ -375,7 +467,9 @@ export function NewPropertyPage() {
             </p>
           ) : null}
           <PrimaryButton type="submit" disabled={saving}>
-            {saving ? "Salvando…" : "Salvar imóvel"}
+            {saving
+              ? uploadProgress || "Salvando…"
+              : "Salvar imóvel"}
           </PrimaryButton>
         </form>
       </main>

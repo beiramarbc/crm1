@@ -49,13 +49,18 @@ export function validatePropertyMediaFile(
     };
   }
   const mime = (file.type || "").toLowerCase();
-  if (!mime.startsWith("image/") && !mime.startsWith("video/")) {
-    return {
-      ok: false,
-      message: "Use um arquivo de foto ou vídeo.",
-    };
+  if (mime.startsWith("image/") || mime.startsWith("video/")) {
+    return { ok: true };
   }
-  return { ok: true };
+  // iOS às vezes manda type vazio; aceita pela extensão.
+  const name = (file.name || "").toLowerCase();
+  if (/\.(jpe?g|png|gif|webp|heic|heif|bmp|avif|mp4|mov|webm|m4v|avi|mkv)$/i.test(name)) {
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    message: "Use um arquivo de foto ou vídeo.",
+  };
 }
 
 export function newMediaKey(file: File): string {
