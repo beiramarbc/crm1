@@ -1,6 +1,7 @@
 import {
   clearSessionCookie,
   ensureGerenteBootstrap,
+  generateTemporaryPassword,
   getSessionUser,
   hashPassword,
   mapBroker,
@@ -1085,18 +1086,21 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const inviteExpires = new Date();
         inviteExpires.setDate(inviteExpires.getDate() + 14);
         const updatedAt = new Date().toISOString();
+        const temporaryPassword = generateTemporaryPassword();
+        const passwordHash = await hashPassword(temporaryPassword);
         await db
           .prepare(
             `INSERT INTO brokers (
                email, first_name, last_name, phone, password_hash, role,
                can_create_property, invite_token, invite_expires_at, updated_at
-             ) VALUES (?, ?, ?, ?, '', 'corretor', ?, ?, ?, ?)`,
+             ) VALUES (?, ?, ?, ?, ?, 'corretor', ?, ?, ?, ?)`,
           )
           .bind(
             email,
             firstName,
             lastName,
             phone,
+            passwordHash,
             canCreate ? 1 : 0,
             inviteToken,
             inviteExpires.toISOString(),
@@ -1115,7 +1119,15 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .first<BrokerRow>();
         if (!row) return bad("Não foi possível cadastrar o corretor.", 500);
         const broker = mapAdminBroker(row, url.origin);
-        return json({ broker, accessUrl: broker.accessUrl }, 201);
+        return json(
+          {
+            broker,
+            accessUrl: broker.accessUrl,
+            login: email,
+            password: temporaryPassword,
+          },
+          201,
+        );
       }
 
       if (request.method === "PATCH" && id && !action) {
@@ -1256,15 +1268,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const inviteToken = newToken();
         const inviteExpires = new Date();
         inviteExpires.setDate(inviteExpires.getDate() + 14);
+        const temporaryPassword = generateTemporaryPassword();
+        const passwordHash = await hashPassword(temporaryPassword);
         await db
           .prepare(
             `UPDATE brokers
-             SET invite_token = ?, invite_expires_at = ?, updated_at = ?
+             SET invite_token = ?, invite_expires_at = ?, password_hash = ?,
+                 updated_at = ?
              WHERE email = ?`,
           )
           .bind(
             inviteToken,
             inviteExpires.toISOString(),
+            passwordHash,
             new Date().toISOString(),
             email,
           )
@@ -1280,7 +1296,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .first<BrokerRow>();
         if (!row) return bad("Corretor não encontrado.", 404);
         const broker = mapAdminBroker(row, url.origin);
-        return json({ broker, accessUrl: broker.accessUrl ?? `${url.origin}/acesso/${inviteToken}` });
+        return json({
+          broker,
+          accessUrl:
+            broker.accessUrl ?? `${url.origin}/acesso/${inviteToken}`,
+          login: email,
+          password: temporaryPassword,
+        });
       }
     }
 
@@ -1312,10 +1334,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
 
       if (request.method === "POST") {
-        const body = await readJson<{ password?: string }>(request);
+        const body = await readJson<{ email?: string; password?: string }>(
+          request,
+        );
+        const email = body?.email?.trim().toLowerCase() ?? "";
         const password = body?.password ?? "";
-        if (password.length < 6) {
-          return bad("A senha precisa ter pelo menos 6 caracteres.");
+        if (!email || !password) {
+          return bad("Confirme o login e a senha enviados pelo administrador.");
         }
         const row = await db
           .prepare(
@@ -1335,20 +1360,21 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         ) {
           return bad("Este link de acesso expirou. Peça um novo ao administrador.", 410);
         }
-        const passwordHash = await hashPassword(password);
-        const updatedAt = new Date().toISOString();
-        await db
-          .prepare(
-            `UPDATE brokers
-             SET password_hash = ?, invite_token = NULL, invite_expires_at = NULL,
-                 updated_at = ?
-             WHERE email = ?`,
-          )
-          .bind(passwordHash, updatedAt, row.email)
-          .run();
+        if (row.email !== email) {
+          return bad("Confirme o login enviado pelo administrador.", 401);
+        }
+        if (!row.password_hash) {
+          return bad(
+            "Este acesso ainda não tem senha. Peça um novo cadastro ao administrador.",
+            401,
+          );
+        }
+        const ok = await verifyPassword(password, row.password_hash);
+        if (!ok) return bad("Login ou senha incorretos.", 401);
 
         const token = newToken();
         const expires = sessionExpiry();
+        const updatedAt = new Date().toISOString();
         await db
           .prepare(
             `INSERT INTO sessions (token, broker_email, expires_at, created_at)
@@ -1358,14 +1384,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .run();
 
         return json(
-          {
-            user: mapBroker({
-              ...row,
-              password_hash: passwordHash,
-              invite_token: null,
-              invite_expires_at: null,
-            }),
-          },
+          { user: mapBroker(row) },
           200,
           { "set-cookie": sessionCookie(token, expires, secureCookie) },
         );

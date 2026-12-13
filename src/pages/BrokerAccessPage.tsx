@@ -1,19 +1,18 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
-import { useAuth } from "../auth/AuthContext";
 import { AuthShell } from "../components/AuthShell";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 
 export function BrokerAccessPage() {
   const { token = "" } = useParams();
-  const { user, loading: authLoading } = useAuth();
   const [info, setInfo] = useState<{
     email: string;
     firstName: string;
     lastName: string;
   } | null>(null);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -24,7 +23,10 @@ export function BrokerAccessPage() {
     (async () => {
       try {
         const data = await api.getInvite(token);
-        if (!cancelled) setInfo(data);
+        if (!cancelled) {
+          setInfo(data);
+          setEmail(data.email);
+        }
       } catch (err) {
         if (!cancelled) {
           setBootError(
@@ -38,25 +40,22 @@ export function BrokerAccessPage() {
     };
   }, [token]);
 
-  if (authLoading) return null;
-  if (user) return <Navigate to="/imoveis" replace />;
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (password.length < 6) {
-      setError("A senha precisa ter pelo menos 6 caracteres.");
+    if (!email.trim() || !password) {
+      setError("Confirme o login e a senha enviados pelo administrador.");
       return;
     }
     setLoading(true);
     try {
-      await api.acceptInvite(token, password);
-      window.location.assign("/imoveis");
+      await api.acceptInvite(token, email, password);
+      window.location.assign("/perfil");
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Não foi possível ativar o acesso.",
+          : "Não foi possível entrar. Confira login e senha.",
       );
     } finally {
       setLoading(false);
@@ -65,35 +64,47 @@ export function BrokerAccessPage() {
 
   return (
     <AuthShell
-      mode="signup"
-      title="Ativar acesso"
-      backTo="/login"
+      mode="login"
+      title="Login"
       footer={
         <p className="auth-linkline">
-          Já ativou? <Link to="/login">Entrar</Link>
+          Já tem acesso? <Link to="/login">Entrar</Link>
         </p>
       }
     >
       {bootError ? (
         <p className="auth-error">{bootError}</p>
       ) : !info ? (
-        <p className="auth-linkline">Carregando convite…</p>
+        <p className="auth-linkline">Carregando acesso…</p>
       ) : (
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <p className="auth-linkline" style={{ marginTop: 0 }}>
-            Olá, {info.firstName}. Defina sua senha para {info.email}.
+            Olá, {info.firstName}. Confirme o login e a senha enviados pelo
+            administrador.
           </p>
           <TextField
+            id="access-email"
+            label="Login"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <TextField
             id="access-password"
-            label="Nova senha"
+            label="Senha"
             type="password"
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            autoComplete="new-password"
           />
-          {error ? <p className="auth-error">{error}</p> : null}
+          {error ? (
+            <p className="auth-error" role="alert">
+              {error}
+            </p>
+          ) : null}
           <PrimaryButton type="submit" disabled={loading}>
-            {loading ? "Ativando…" : "Ativar e entrar"}
+            {loading ? "Entrando…" : "Entrar"}
           </PrimaryButton>
         </form>
       )}

@@ -2966,7 +2966,8 @@ a.lead-history__phone:active {
 
 .presentation-result__link {
   display: block;
-  word-break: break-all;
+  word-break: break-word;
+  white-space: pre-wrap;
   background: #f2f4f7;
   border-radius: 0.7rem;
   padding: 0.75rem;

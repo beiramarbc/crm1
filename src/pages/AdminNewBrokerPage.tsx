@@ -41,6 +41,8 @@ export function AdminNewBrokerPage() {
   const [createdLink, setCreatedLink] = useState("");
   const [createdName, setCreatedName] = useState("");
   const [createdPhone, setCreatedPhone] = useState("");
+  const [createdLogin, setCreatedLogin] = useState("");
+  const [createdPassword, setCreatedPassword] = useState("");
 
   if (authLoading) return null;
   if (!user) return <Navigate to="/admin/login" replace />;
@@ -52,6 +54,8 @@ export function AdminNewBrokerPage() {
     setCreatedLink("");
     setCreatedName("");
     setCreatedPhone("");
+    setCreatedLogin("");
+    setCreatedPassword("");
     setFirstName("");
     setLastName("");
     setEmail("");
@@ -79,6 +83,8 @@ export function AdminNewBrokerPage() {
       setCreatedLink(link);
       setCreatedName(fullName);
       setCreatedPhone(phone.trim());
+      setCreatedLogin(result.login || email.trim().toLowerCase());
+      setCreatedPassword(result.password || "");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Falha ao cadastrar corretor.",
@@ -88,10 +94,17 @@ export function AdminNewBrokerPage() {
     }
   }
 
+  const shareMessage = [
+    `Olá${createdName ? ` ${createdName}` : ""}! Seu acesso ao CRM Beira Mar BC:`,
+    `Login: ${createdLogin}`,
+    `Senha: ${createdPassword}`,
+    `Link: ${createdLink}`,
+  ].join("\n");
+
   async function copyLink() {
-    if (!createdLink) return;
+    if (!shareMessage) return;
     try {
-      await navigator.clipboard?.writeText(createdLink);
+      await navigator.clipboard?.writeText(shareMessage);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -100,9 +113,7 @@ export function AdminNewBrokerPage() {
 
   const whatsAppShareHref =
     createdLink && createdPhone.replace(/\D/g, "")
-      ? `${whatsappUrl(createdPhone)}?text=${encodeURIComponent(
-          `Olá${createdName ? ` ${createdName}` : ""}! Seu acesso ao CRM Beira Mar BC: ${createdLink}`,
-        )}`
+      ? `${whatsappUrl(createdPhone)}?text=${encodeURIComponent(shareMessage)}`
       : "";
 
   return (
@@ -133,10 +144,10 @@ export function AdminNewBrokerPage() {
           <div className="presentation-result">
             <h2>Link de acesso pronto</h2>
             <p>
-              Envie este link no WhatsApp do corretor para ele criar a própria
-              senha e entrar no CRM.
+              Envie login, senha e o link no WhatsApp do corretor. No primeiro
+              acesso ele confirma esses dados na tela de login.
             </p>
-            <code className="presentation-result__link">{createdLink}</code>
+            <code className="presentation-result__link">{shareMessage}</code>
             {error ? (
               <p className="auth-error" role="alert">
                 {error}
@@ -177,7 +188,8 @@ export function AdminNewBrokerPage() {
       ) : (
         <section className="admin-card">
           <p className="admin-card__hint">
-            O corretor recebe um link de acesso para criar a própria senha.
+            O corretor recebe login, senha e um link para confirmar o primeiro
+            acesso.
           </p>
           <form className="admin-form" onSubmit={handleCreate}>
             <div className="admin-form__grid">

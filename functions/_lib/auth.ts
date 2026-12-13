@@ -151,6 +151,13 @@ export function newToken(): string {
   return bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
 }
 
+/** Senha temporária enviada ao corretor no WhatsApp (sem 0/O/1/l). */
+export function generateTemporaryPassword(length = 10): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return [...bytes].map((byte) => alphabet[byte % alphabet.length]).join("");
+}
+
 export function sessionExpiry(from = new Date()): Date {
   const expires = new Date(from);
   expires.setDate(expires.getDate() + SESSION_DAYS);

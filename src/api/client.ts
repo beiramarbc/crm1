@@ -137,7 +137,12 @@ export const api = {
     email: string;
     phone: string;
     canCreateProperty?: boolean;
-  }): Promise<{ broker: AdminBroker; accessUrl: string }> {
+  }): Promise<{
+    broker: AdminBroker;
+    accessUrl: string;
+    login: string;
+    password: string;
+  }> {
     return request("brokers", {
       method: "POST",
       body: JSON.stringify(input),
@@ -165,7 +170,12 @@ export const api = {
     });
   },
 
-  inviteBroker(email: string): Promise<{ broker: AdminBroker; accessUrl: string }> {
+  inviteBroker(email: string): Promise<{
+    broker: AdminBroker;
+    accessUrl: string;
+    login: string;
+    password: string;
+  }> {
     return request(`brokers/${encodeURIComponent(email)}/invite`, {
       method: "POST",
       body: "{}",
@@ -182,11 +192,12 @@ export const api = {
 
   acceptInvite(
     token: string,
+    email: string,
     password: string,
   ): Promise<{ user: AuthUser }> {
     return request(`invite/${encodeURIComponent(token)}`, {
       method: "POST",
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ email, password }),
     });
   },
 
