@@ -96,13 +96,13 @@ export const PROPERTY_SECTIONS_META: PropertySectionMeta[] = [
 ];
 
 const SAMPLE_IMAGES = {
-  brickell: "/properties/brickell.svg",
-  vila: "/properties/vila-lavanda.svg",
-  ocean: "/properties/ocean-tower.svg",
-  horizon: "/properties/horizon-bay.svg",
-  atlantico: "/properties/atlantico.svg",
-  nautica: "/properties/nautica.svg",
-  jardins: "/properties/jardins.svg",
+  brickell: "/properties/brickell.jpg",
+  vila: "/properties/vila-lavanda.jpg",
+  ocean: "/properties/ocean-tower.jpg",
+  horizon: "/properties/horizon-bay.jpg",
+  atlantico: "/properties/atlantico.jpg",
+  nautica: "/properties/nautica.jpg",
+  jardins: "/properties/jardins.jpg",
 } as const;
 
 function buildTabs(
