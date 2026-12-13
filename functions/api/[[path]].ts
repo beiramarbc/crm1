@@ -719,17 +719,6 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           const dt = new Date(Date.UTC(y, m - 1, d + days));
           return dt.toISOString().slice(0, 10);
         };
-        const startDay =
-          period === "amanha" ? addDaysStr(todayStr, 1) : todayStr;
-        const endDay =
-          period === "hoje" || period === "amanha"
-            ? startDay
-            : addDaysStr(
-                todayStr,
-                period === "7" ? 7 : period === "30" ? 30 : 60,
-              );
-        const startIso = `${startDay}T00:00:00.000-03:00`;
-        const endIso = `${endDay}T23:59:59.999-03:00`;
 
         const brokers = await db
           .prepare(
@@ -769,15 +758,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           )
           .all<{ token: string; email: string; createdAt: string }>();
 
-        const inWindow = (iso: string) => {
-          const t = new Date(iso).getTime();
-          if (Number.isNaN(t)) return false;
-          return t >= new Date(startIso).getTime() && t <= new Date(endIso).getTime();
-        };
+        const leadRows = leads.results ?? [];
+        const impulsoRows = impulsos.results ?? [];
+        const presentationRows = presentations.results ?? [];
+        const vitrineRows = vitrines.results ?? [];
+        const brokerRows = brokers.results ?? [];
 
-        // Próximo impulso da agenda (a partir de hoje), mesma ideia do CRM.
         const upcomingByLead = new Map<number, string>();
-        for (const row of impulsos.results ?? []) {
+        for (const row of impulsoRows) {
           if (typeof row.leadId !== "number") continue;
           if (row.startsAt < `${todayStr}T00:00:00.000-03:00`) continue;
           const current = upcomingByLead.get(row.leadId);
@@ -786,50 +774,120 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           }
         }
 
-        const leadVisible = (leadId: number) => {
-          const next = upcomingByLead.get(leadId);
-          if (!next) return period === "hoje";
-          return inWindow(next);
+        const windowFor = (p: string) => {
+          const startDay =
+            p === "amanha" ? addDaysStr(todayStr, 1) : todayStr;
+          const endDay =
+            p === "hoje" || p === "amanha"
+              ? startDay
+              : addDaysStr(
+                  todayStr,
+                  p === "7" ? 7 : p === "30" ? 30 : 60,
+                );
+          return {
+            startDay,
+            endDay,
+            startIso: `${startDay}T00:00:00.000-03:00`,
+            endIso: `${endDay}T23:59:59.999-03:00`,
+          };
         };
 
-        const brokerRows = brokers.results ?? [];
-        const byBroker = brokerRows.map((b) => {
-          const email = b.email;
-          const name = `${b.first_name} ${b.last_name}`.trim() || email;
-          const novosClientes = (leads.results ?? []).filter(
-            (lead) => lead.email === email && leadVisible(lead.id),
+        const computeForPeriod = (p: string) => {
+          const { startDay, endDay, startIso, endIso } = windowFor(p);
+          const inWindow = (iso: string) => {
+            const t = new Date(iso).getTime();
+            if (Number.isNaN(t)) return false;
+            return t >= new Date(startIso).getTime() && t <= new Date(endIso).getTime();
+          };
+          const leadVisible = (leadId: number) => {
+            const next = upcomingByLead.get(leadId);
+            if (!next) return p === "hoje";
+            return inWindow(next);
+          };
+          const byBroker = brokerRows.map((b) => {
+            const email = b.email;
+            const name = `${b.first_name} ${b.last_name}`.trim() || email;
+            const novosClientes = leadRows.filter(
+              (lead) => lead.email === email && leadVisible(lead.id),
+            ).length;
+            const impulsosGerados = impulsoRows.filter(
+              (row) => row.email === email && inWindow(row.startsAt),
+            ).length;
+            const linksRastreaveis =
+              presentationRows.filter(
+                (row) => row.email === email && inWindow(row.createdAt),
+              ).length +
+              vitrineRows.filter(
+                (row) => row.email === email && inWindow(row.createdAt),
+              ).length;
+            return {
+              email,
+              name,
+              novosClientes,
+              impulsosGerados,
+              linksRastreaveis,
+            };
+          });
+          const novosClientes = leadRows.filter((lead) =>
+            leadVisible(lead.id),
           ).length;
-          const impulsosGerados = (impulsos.results ?? []).filter(
-            (row) => row.email === email && inWindow(row.startsAt),
+          const impulsosGerados = impulsoRows.filter((row) =>
+            inWindow(row.startsAt),
           ).length;
           const linksRastreaveis =
-            (presentations.results ?? []).filter(
-              (row) => row.email === email && inWindow(row.createdAt),
-            ).length +
-            (vitrines.results ?? []).filter(
-              (row) => row.email === email && inWindow(row.createdAt),
-            ).length;
-          return { email, name, novosClientes, impulsosGerados, linksRastreaveis };
+            presentationRows.filter((row) => inWindow(row.createdAt)).length +
+            vitrineRows.filter((row) => inWindow(row.createdAt)).length;
+          return {
+            startDay,
+            endDay,
+            byBroker,
+            totals: { novosClientes, impulsosGerados, linksRastreaveis },
+          };
+        };
+
+        const selected = computeForPeriod(period);
+        const evolutionPeriods = [
+          { id: "hoje", label: "Dia" },
+          { id: "7", label: "7 dias" },
+          { id: "30", label: "30 dias" },
+          { id: "60", label: "60 dias" },
+        ] as const;
+        const computed = Object.fromEntries(
+          evolutionPeriods.map((item) => [item.id, computeForPeriod(item.id)]),
+        ) as Record<
+          string,
+          ReturnType<typeof computeForPeriod>
+        >;
+        const evolution = brokerRows.map((b) => {
+          const email = b.email;
+          const name = `${b.first_name} ${b.last_name}`.trim() || email;
+          return {
+            email,
+            name,
+            points: evolutionPeriods.map((item) => {
+              const row = computed[item.id].byBroker.find(
+                (broker) => broker.email === email,
+              );
+              return {
+                period: item.id,
+                label: item.label,
+                novosClientes: row?.novosClientes ?? 0,
+                impulsosGerados: row?.impulsosGerados ?? 0,
+                linksRastreaveis: row?.linksRastreaveis ?? 0,
+              };
+            }),
+          };
         });
 
-        const novosClientes = (leads.results ?? []).filter((lead) =>
-          leadVisible(lead.id),
-        ).length;
-        const impulsosGerados = (impulsos.results ?? []).filter((row) =>
-          inWindow(row.startsAt),
-        ).length;
-        const linksRastreaveis =
-          (presentations.results ?? []).filter((row) => inWindow(row.createdAt))
-            .length +
-          (vitrines.results ?? []).filter((row) => inWindow(row.createdAt)).length;
-
+        const { novosClientes, impulsosGerados, linksRastreaveis } =
+          selected.totals;
         const peak = Math.max(novosClientes, impulsosGerados, linksRastreaveis, 1);
         const pct = (n: number) => Math.round((n / peak) * 100);
 
         return json({
           period,
-          startDay,
-          endDay,
+          startDay: selected.startDay,
+          endDay: selected.endDay,
           indicators: {
             novosClientes: { count: novosClientes, percent: pct(novosClientes) },
             impulsosGerados: {
@@ -841,7 +899,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
               percent: pct(linksRastreaveis),
             },
           },
-          byBroker,
+          byBroker: selected.byBroker,
+          evolution,
         });
       }
     }

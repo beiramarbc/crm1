@@ -5207,66 +5207,56 @@ html[data-theme="light"] .vitrine-select__zone-title {
   background: linear-gradient(180deg, #5b8cff, #b45cff);
 }
 
-.admin-vbars {
-  display: flex;
-  gap: 0.65rem;
-  align-items: end;
-  overflow-x: auto;
-  padding-bottom: 0.15rem;
-  min-height: 10.5rem;
+.admin-evo-list {
+  display: grid;
+  gap: 0.95rem;
   max-width: 100%;
   min-width: 0;
 }
 
-.admin-vbars__group {
-  flex: 0 0 auto;
-  width: 3.4rem;
-  display: grid;
-  gap: 0.4rem;
-  justify-items: center;
+.admin-evo {
+  margin: 0;
 }
 
-.admin-vbars__cols {
-  height: 8.5rem;
-  display: flex;
-  align-items: end;
-  gap: 0.22rem;
+.admin-evo__name {
+  margin: 0 0 0.35rem;
+  font-size: 0.88rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  word-break: break-word;
 }
 
-.admin-vbars__bar {
-  width: 0.72rem;
-  border-radius: 999px 999px 0.35rem 0.35rem;
-  min-height: 0.5rem;
+.admin-evo__svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
-.admin-vbars__bar--a {
-  background: linear-gradient(180deg, #ff4d8d, #ff8a3d);
+.admin-evo__grid {
+  stroke: rgba(244, 247, 251, 0.1);
+  stroke-width: 1;
 }
 
-.admin-vbars__bar--b {
-  background: linear-gradient(180deg, #2fe0c2, #2f7cf6);
-}
-
-.admin-vbars__bar--c {
-  background: linear-gradient(180deg, #5b8cff, #b45cff);
-}
-
-.admin-vbars__label {
-  font-size: 0.68rem;
-  color: rgba(244, 247, 251, 0.7);
-  max-width: 3.4rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
+.admin-evo__tick,
+.admin-evo__axis {
+  fill: rgba(244, 247, 251, 0.62);
+  font-size: 10px;
 }
 
 html[data-theme="light"] .admin-scope__label,
 html[data-theme="light"] .admin-ring__label,
 html[data-theme="light"] .admin-ring__center span,
-html[data-theme="light"] .admin-chart-legend,
-html[data-theme="light"] .admin-vbars__label {
+html[data-theme="light"] .admin-chart-legend {
   color: rgba(17, 24, 39, 0.62);
+}
+
+html[data-theme="light"] .admin-evo__grid {
+  stroke: rgba(15, 23, 42, 0.1);
+}
+
+html[data-theme="light"] .admin-evo__tick,
+html[data-theme="light"] .admin-evo__axis {
+  fill: rgba(17, 24, 39, 0.55);
 }
 
 html[data-theme="light"] .admin-scope__select,

@@ -30,6 +30,17 @@ export type AdminStats = {
     impulsosGerados: number;
     linksRastreaveis: number;
   }>;
+  evolution: Array<{
+    email: string;
+    name: string;
+    points: Array<{
+      period: string;
+      label: string;
+      novosClientes: number;
+      impulsosGerados: number;
+      linksRastreaveis: number;
+    }>;
+  }>;
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

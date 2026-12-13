@@ -32,6 +32,101 @@ const RING_METRICS = [
   },
 ];
 
+const EVOLUTION_SERIES = [
+  { key: "novosClientes" as const, color: "#ff4d8d" },
+  { key: "impulsosGerados" as const, color: "#2fe0c2" },
+  { key: "linksRastreaveis" as const, color: "#5b8cff" },
+];
+
+function BrokerEvolutionChart({
+  name,
+  points,
+  peak,
+}: {
+  name: string;
+  points: NonNullable<AdminStats["evolution"]>[number]["points"];
+  peak: number;
+}) {
+  const width = 320;
+  const height = 132;
+  const padL = 28;
+  const padR = 10;
+  const padT = 10;
+  const padB = 26;
+  const innerW = width - padL - padR;
+  const innerH = height - padT - padB;
+  const max = Math.max(1, peak);
+  const n = Math.max(1, points.length);
+  const xAt = (i: number) =>
+    padL + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+  const yAt = (v: number) => padT + innerH - (v / max) * innerH;
+  const poly = (key: (typeof EVOLUTION_SERIES)[number]["key"]) =>
+    points
+      .map((point, i) => `${xAt(i)},${yAt(point[key])}`)
+      .join(" ");
+
+  return (
+    <figure className="admin-evo">
+      <figcaption className="admin-evo__name">{name}</figcaption>
+      <svg
+        className="admin-evo__svg"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`Evolução de ${name}: clientes, impulsos e links em Dia, 7, 30 e 60 dias`}
+      >
+        {[0, 0.5, 1].map((frac) => {
+          const y = padT + innerH * (1 - frac);
+          return (
+            <line
+              key={frac}
+              x1={padL}
+              x2={width - padR}
+              y1={y}
+              y2={y}
+              className="admin-evo__grid"
+            />
+          );
+        })}
+        {EVOLUTION_SERIES.map((series) => (
+          <g key={series.key}>
+            <polyline
+              fill="none"
+              stroke={series.color}
+              strokeWidth="2.4"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              points={poly(series.key)}
+            />
+            {points.map((point, i) => (
+              <circle
+                key={`${series.key}-${point.period}`}
+                cx={xAt(i)}
+                cy={yAt(point[series.key])}
+                r="3.2"
+                fill={series.color}
+              />
+            ))}
+          </g>
+        ))}
+        {points.map((point, i) => (
+          <text
+            key={point.period}
+            x={xAt(i)}
+            y={height - 6}
+            textAnchor="middle"
+            className="admin-evo__tick"
+          >
+            {point.label}
+          </text>
+        ))}
+        <text x={4} y={padT + 4} className="admin-evo__axis">
+          {max}
+        </text>
+      </svg>
+    </figure>
+  );
+}
+
 function RingMetric({
   percent,
   count,
@@ -176,16 +271,24 @@ export function AdminPage() {
     };
   }, [stats, brokerScope, scopedRows]);
 
-  const barPeak = useMemo(() => {
+  const evolutionRows = useMemo(() => {
+    const rows = stats?.evolution ?? [];
+    if (brokerScope === "todos") return rows;
+    return rows.filter((row) => row.email === brokerScope);
+  }, [stats, brokerScope]);
+
+  const evolutionPeak = useMemo(() => {
     return Math.max(
       1,
-      ...scopedRows.flatMap((row) => [
-        row.novosClientes,
-        row.impulsosGerados,
-        row.linksRastreaveis,
-      ]),
+      ...evolutionRows.flatMap((row) =>
+        row.points.flatMap((point) => [
+          point.novosClientes,
+          point.impulsosGerados,
+          point.linksRastreaveis,
+        ]),
+      ),
     );
-  }, [scopedRows]);
+  }, [evolutionRows]);
 
   const scopeLabel =
     brokerScope === "todos"
@@ -357,48 +460,17 @@ export function AdminPage() {
               </li>
             </ul>
           </div>
-          {scopedRows.length === 0 ? (
+          {evolutionRows.length === 0 ? (
             <p className="admin-empty">Nenhum corretor para comparar ainda.</p>
           ) : (
-            <div className="admin-vbars" role="img" aria-label="Gráfico por corretor">
-              {scopedRows.map((row) => (
-                <div key={row.email} className="admin-vbars__group">
-                  <div className="admin-vbars__cols">
-                    <div
-                      className="admin-vbars__bar admin-vbars__bar--a"
-                      style={{
-                        height: `${Math.max(
-                          8,
-                          Math.round((row.novosClientes / barPeak) * 100),
-                        )}%`,
-                      }}
-                      title={`Novos clientes: ${row.novosClientes}`}
-                    />
-                    <div
-                      className="admin-vbars__bar admin-vbars__bar--b"
-                      style={{
-                        height: `${Math.max(
-                          8,
-                          Math.round((row.impulsosGerados / barPeak) * 100),
-                        )}%`,
-                      }}
-                      title={`Impulsos: ${row.impulsosGerados}`}
-                    />
-                    <div
-                      className="admin-vbars__bar admin-vbars__bar--c"
-                      style={{
-                        height: `${Math.max(
-                          8,
-                          Math.round((row.linksRastreaveis / barPeak) * 100),
-                        )}%`,
-                      }}
-                      title={`Links: ${row.linksRastreaveis}`}
-                    />
-                  </div>
-                  <span className="admin-vbars__label">
-                    {row.name.split(" ")[0] || row.name}
-                  </span>
-                </div>
+            <div className="admin-evo-list" aria-label="Evolução por corretor">
+              {evolutionRows.map((row) => (
+                <BrokerEvolutionChart
+                  key={row.email}
+                  name={row.name}
+                  points={row.points}
+                  peak={evolutionPeak}
+                />
               ))}
             </div>
           )}
