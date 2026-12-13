@@ -4675,6 +4675,15 @@ html[data-theme="light"] .imoveis-section__vitrine {
   font-size: 1.05rem;
 }
 
+.admin-card .presentation-result {
+  margin: 0;
+}
+
+.admin-card .presentation-result h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
 .admin-card__hint {
   margin: 0 0 1rem;
   color: rgba(244, 247, 251, 0.62);
@@ -4757,6 +4766,7 @@ html[data-theme="light"] .imoveis-section__vitrine {
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
   margin-top: 0.75rem;
   min-height: 2.75rem;
   padding: 0.65rem 1rem;
@@ -4765,8 +4775,11 @@ html[data-theme="light"] .imoveis-section__vitrine {
   background: rgba(244, 247, 251, 0.05);
   color: inherit;
   text-decoration: none;
+  font: inherit;
   font-size: 0.95rem;
   font-weight: 650;
+  cursor: pointer;
+  box-sizing: border-box;
 }
 
 .admin-mini-btn {
