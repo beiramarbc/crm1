@@ -273,8 +273,28 @@ export function AdminPage() {
 
   const evolutionRows = useMemo(() => {
     const rows = stats?.evolution ?? [];
-    if (brokerScope === "todos") return rows;
-    return rows.filter((row) => row.email === brokerScope);
+    const scoped =
+      brokerScope === "todos"
+        ? rows
+        : rows.filter((row) => row.email === brokerScope);
+    const activity = (
+      row: NonNullable<AdminStats["evolution"]>[number],
+    ) => {
+      const wide =
+        row.points.find((point) => point.period === "60") ??
+        row.points[row.points.length - 1];
+      if (!wide) return 0;
+      return (
+        wide.novosClientes + wide.impulsosGerados + wide.linksRastreaveis
+      );
+    };
+    return [...scoped]
+      .sort((a, b) => {
+        const delta = activity(b) - activity(a);
+        if (delta !== 0) return delta;
+        return a.name.localeCompare(b.name, "pt-BR");
+      })
+      .slice(0, 3);
   }, [stats, brokerScope]);
 
   const evolutionPeak = useMemo(() => {
