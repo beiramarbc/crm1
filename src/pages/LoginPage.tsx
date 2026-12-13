@@ -53,7 +53,7 @@ export function LoginPage() {
       title="Login"
       footer={
         <p className="auth-linkline">
-          Corretor novo? <Link to="/cadastro">Cadastre-se</Link>
+          Corretor novo? Peça o link de acesso ao administrador.
           <br />
           <Link to="/admin/login">Sou administrador</Link>
         </p>

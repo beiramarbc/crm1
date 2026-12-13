@@ -454,65 +454,10 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       }
 
       if (id === "signup" && request.method === "POST") {
-        const body = await readJson<{
-          firstName?: string;
-          lastName?: string;
-          email?: string;
-          phone?: string;
-          password?: string;
-        }>(request);
-        const email = body?.email?.trim().toLowerCase();
-        const password = body?.password ?? "";
-        const firstName = body?.firstName?.trim() ?? "";
-        const lastName = body?.lastName?.trim() ?? "";
-        const phone = body?.phone?.trim() ?? "";
-        if (!email || !password || !firstName || !phone) {
-          return bad("Preencha nome, telefone, e-mail e senha.");
-        }
-        if (password.length < 6) {
-          return bad("A senha precisa ter pelo menos 6 caracteres.");
-        }
-
-        const existing = await db
-          .prepare(`SELECT email FROM brokers WHERE email = ?`)
-          .bind(email)
-          .first();
-        if (existing) return bad("Este e-mail já está cadastrado.", 409);
-
-        const passwordHash = await hashPassword(password);
-        const updatedAt = new Date().toISOString();
-        await db
-          .prepare(
-            `INSERT INTO brokers (email, first_name, last_name, phone, password_hash, role, can_create_property, updated_at)
-             VALUES (?, ?, ?, ?, ?, 'corretor', 1, ?)`,
-          )
-          .bind(email, firstName, lastName, phone, passwordHash, updatedAt)
-          .run();
-
-        const token = newToken();
-        const expires = sessionExpiry();
-        await db
-          .prepare(
-            `INSERT INTO sessions (token, broker_email, expires_at, created_at)
-             VALUES (?, ?, ?, ?)`,
-          )
-          .bind(token, email, expires.toISOString(), updatedAt)
-          .run();
-
-        return json(
-          {
-            user: {
-              email,
-              firstName,
-              lastName,
-              phone,
-              role: "corretor" as const,
-              personality: "",
-              canCreateProperty: true,
-            },
-          },
-          201,
-          { "set-cookie": sessionCookie(token, expires, secureCookie) },
+        // Cadastro público fechado: corretor entra só pelo convite do admin.
+        return bad(
+          "Cadastro aberto desativado. Peça ao administrador o link de acesso.",
+          403,
         );
       }
     }
@@ -520,6 +465,21 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     // ——— Admin (cadastro/login separados do corretor) ———
     if (resource === "admin") {
       if (id === "signup" && request.method === "POST") {
+        // Bootstrap único: só cria admin se ainda não existir nenhum com senha.
+        const activeAdmin = await db
+          .prepare(
+            `SELECT email FROM brokers
+             WHERE role = 'gerente' AND password_hash != ''
+             LIMIT 1`,
+          )
+          .first<{ email: string }>();
+        if (activeAdmin) {
+          return bad(
+            "Já existe um administrador. Use o login admin.",
+            409,
+          );
+        }
+
         const body = await readJson<{
           firstName?: string;
           lastName?: string;
@@ -539,39 +499,6 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           return bad("A senha precisa ter pelo menos 6 caracteres.");
         }
 
-        const canonicalAdmin = (env.GERENTE_EMAIL || "maicon@beiramarbc.com.br")
-          .trim()
-          .toLowerCase();
-        const activeAdmin = await db
-          .prepare(
-            `SELECT email FROM brokers
-             WHERE role = 'gerente' AND password_hash != ''
-             LIMIT 1`,
-          )
-          .first<{ email: string }>();
-        if (activeAdmin && activeAdmin.email !== email) {
-          // Cadastro do admin oficial remove gerentes de teste que bloqueiam o Maicon.
-          if (email !== canonicalAdmin) {
-            return bad(
-              "Já existe um administrador cadastrado. Use o login admin.",
-              409,
-            );
-          }
-          await db
-            .prepare(
-              `DELETE FROM sessions
-               WHERE broker_email IN (
-                 SELECT email FROM brokers WHERE role = 'gerente' AND email != ?
-               )`,
-            )
-            .bind(email)
-            .run();
-          await db
-            .prepare(`DELETE FROM brokers WHERE role = 'gerente' AND email != ?`)
-            .bind(email)
-            .run();
-        }
-
         const existing = await db
           .prepare(
             `SELECT email, first_name, last_name, phone, password_hash, role,
@@ -588,15 +515,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             409,
           );
         }
-        // Só o admin oficial pode regravar a própria senha no cadastro.
-        // Outros e-mails continuam bloqueados se já existir gerente.
-        if (
-          existing?.password_hash &&
-          existing.role === "gerente" &&
-          email !== canonicalAdmin
-        ) {
+        if (existing?.password_hash && existing.role === "gerente") {
           return bad(
-            "Administrador já cadastrado. Use o login admin.",
+            "Já existe um administrador. Use o login admin.",
             409,
           );
         }
@@ -604,13 +525,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const passwordHash = await hashPassword(password);
         const updatedAt = new Date().toISOString();
         if (existing) {
+          // Conta gerente sem senha (bootstrap incompleto): completa uma vez.
           await db
             .prepare(
               `UPDATE brokers
                SET first_name = ?, last_name = ?, phone = ?, password_hash = ?,
                    role = 'gerente', can_create_property = 1,
                    invite_token = NULL, invite_expires_at = NULL, updated_at = ?
-               WHERE email = ?`,
+               WHERE email = ? AND (password_hash = '' OR password_hash IS NULL)`,
             )
             .bind(firstName, lastName, phone, passwordHash, updatedAt, email)
             .run();
@@ -626,6 +548,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             .run();
         }
 
+        // Confirma que não surgiu outro admin nesse meio-tempo e que a senha foi gravada.
+        const row = await db
+          .prepare(
+            `SELECT email, first_name, last_name, phone, password_hash, role,
+                    photo_data, photo_mime, personality, can_create_property,
+                    invite_token, invite_expires_at
+             FROM brokers WHERE email = ?`,
+          )
+          .bind(email)
+          .first<BrokerRow>();
+        if (!row?.password_hash || row.role !== "gerente") {
+          return bad("Não foi possível criar o administrador.", 500);
+        }
+
         const token = newToken();
         const expires = sessionExpiry();
         await db
@@ -636,16 +572,6 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .bind(token, email, expires.toISOString(), updatedAt)
           .run();
 
-        const row = await db
-          .prepare(
-            `SELECT email, first_name, last_name, phone, password_hash, role,
-                    photo_data, photo_mime, personality, can_create_property,
-                    invite_token, invite_expires_at
-             FROM brokers WHERE email = ?`,
-          )
-          .bind(email)
-          .first<BrokerRow>();
-        if (!row) return bad("Não foi possível criar o administrador.", 500);
         return json(
           { user: mapBroker(row) },
           201,
@@ -1474,6 +1400,12 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (request.method === "PUT" && id === "reorder") {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
+        if (!user.canCreateProperty) {
+          return bad(
+            "Seu acesso não permite reordenar imóveis. Fale com o administrador.",
+            403,
+          );
+        }
         const body = await readJson<{
           zone?: string;
           orderedIds?: string[];

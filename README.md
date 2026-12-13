@@ -11,7 +11,7 @@ Login real (e-mail + senha), banco compartilhado **Cloudflare D1**, imóveis, le
 | **Corretor** | Catálogo de imóveis (todos); **só** os próprios leads e a própria agenda |
 | **Cliente** (`/p/...`) | Apresentação pública, **sem login** |
 
-Cadastro pelo app cria conta de **Corretor**. A conta de **Gerente** é criada com as variáveis de ambiente (veja abaixo).
+Corretor entra só pelo **convite do admin** (`/admin/corretor/novo` → link `/acesso/...`). Cadastro público de corretor está fechado. A conta de **Gerente** é criada no primeiro `/admin/cadastro` (só enquanto ainda não existe admin) ou com as variáveis de ambiente (veja abaixo).
 
 ## Como rodar no computador
 
@@ -73,14 +73,14 @@ Ou no Dashboard: D1 → `beiramar-crm` → **Console** e cole o SQL de `migratio
 3. Salve e faça um **Retry deployment** / novo deploy.
 4. Entre no site em **/login** com esse e-mail e senha (papel **Gerente**).
 
-Corretores: usam **/cadastro** e depois **/login**.
+Corretores: o admin cadastra em **/admin/corretor/novo** e envia o link **/acesso/...** (login + senha definidos pelo admin).
 
 ## Rotas do app
 
 | Endereço | Tela |
 |---|---|
 | `/login` | Entrar (Gerente ou Corretor) |
-| `/cadastro` | Cadastro de Corretor |
+| `/cadastro` | Cadastro aberto desativado (use o convite do admin) |
 | `/imoveis` | Home de imóveis |
 | `/imoveis/novo` | Cadastrar imóvel |
 | `/imoveis/:id` | Ficha do imóvel |

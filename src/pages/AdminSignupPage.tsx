@@ -63,7 +63,7 @@ export function AdminSignupPage() {
         <p className="auth-linkline">
           Já tem conta admin? <Link to="/admin/login">Entrar</Link>
           <br />
-          <Link to="/cadastro">Sou corretor</Link>
+          <Link to="/login">Sou corretor</Link>
         </p>
       }
     >
