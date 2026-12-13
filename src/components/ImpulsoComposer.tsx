@@ -120,21 +120,6 @@ export function ImpulsoComposer({
     return value.toISOString();
   })();
 
-  async function handlePastePresentationLink() {
-    setError(null);
-    try {
-      const text = await navigator.clipboard.readText();
-      const trimmed = text.trim();
-      if (!trimmed) {
-        setError("Área de transferência vazia");
-        return;
-      }
-      setPresentationLink(trimmed);
-    } catch {
-      setError("Não foi possível colar. Cole o link manualmente no campo.");
-    }
-  }
-
   function onPickPhoto(file: File | null) {
     if (!file) return;
     setMediaKind("photo");
@@ -302,15 +287,8 @@ export function ImpulsoComposer({
           className="impulso-card__link"
           value={presentationLink}
           onChange={(event) => setPresentationLink(event.target.value)}
-          placeholder="https://…/p/…"
+          placeholder="cole aqui o link da apresentação"
         />
-        <button
-          type="button"
-          className="impulso-card__paste"
-          onClick={() => void handlePastePresentationLink()}
-        >
-          Colar link da apresentação rastreável
-        </button>
 
         {error ? <p className="impulso-card__error">{error}</p> : null}
 

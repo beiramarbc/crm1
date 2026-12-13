@@ -3830,7 +3830,6 @@ a.lead-history__phone:active {
 }
 
 .impulso-card__attach-btn,
-.impulso-card__paste,
 .impulso-card__save {
   border: none;
   border-radius: 0.7rem;
@@ -3857,13 +3856,6 @@ a.lead-history__phone:active {
   margin: 0;
   font-size: 0.75rem;
   color: #667085;
-}
-
-.impulso-card__paste {
-  background: #111;
-  color: #fff;
-  padding: 0.75rem 0.85rem;
-  font-size: 0.82rem;
 }
 
 .impulso-card__save {
