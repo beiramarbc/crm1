@@ -37,6 +37,7 @@ export function AdminNewBrokerPage() {
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
   const [canCreateProperty, setCanCreateProperty] = useState(true);
   const [createdLink, setCreatedLink] = useState("");
   const [createdName, setCreatedName] = useState("");
@@ -60,6 +61,7 @@ export function AdminNewBrokerPage() {
     setLastName("");
     setEmail("");
     setPhone("");
+    setPassword("");
     setCanCreateProperty(true);
   }
 
@@ -74,6 +76,7 @@ export function AdminNewBrokerPage() {
         lastName,
         email,
         phone,
+        password,
         canCreateProperty,
       });
       const link = result.accessUrl
@@ -84,7 +87,7 @@ export function AdminNewBrokerPage() {
       setCreatedName(fullName);
       setCreatedPhone(phone.trim());
       setCreatedLogin(result.login || email.trim().toLowerCase());
-      setCreatedPassword(result.password || "");
+      setCreatedPassword(result.password || password);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Falha ao cadastrar corretor.",
@@ -188,8 +191,8 @@ export function AdminNewBrokerPage() {
       ) : (
         <section className="admin-card">
           <p className="admin-card__hint">
-            O corretor recebe login, senha e um link para confirmar o primeiro
-            acesso.
+            Defina a senha do corretor. Login, senha e o link vão juntos no
+            WhatsApp e no copiar.
           </p>
           <form className="admin-form" onSubmit={handleCreate}>
             <div className="admin-form__grid">
@@ -218,6 +221,14 @@ export function AdminNewBrokerPage() {
                 type="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
+              />
+              <TextField
+                id="admin-broker-password"
+                label="Senha"
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
               />
             </div>
             <label className="admin-check">

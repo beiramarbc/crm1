@@ -1063,18 +1063,23 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           lastName?: string;
           email?: string;
           phone?: string;
+          password?: string;
           canCreateProperty?: boolean;
         }>(request);
         const email = body?.email?.trim().toLowerCase();
         const firstName = body?.firstName?.trim() ?? "";
         const lastName = body?.lastName?.trim() ?? "";
         const phone = body?.phone?.trim() ?? "";
+        const password = body?.password ?? "";
         const canCreate =
           body?.canCreateProperty === undefined
             ? true
             : Boolean(body.canCreateProperty);
-        if (!email || !firstName || !phone) {
-          return bad("Preencha nome, telefone e e-mail do corretor.");
+        if (!email || !firstName || !phone || !password) {
+          return bad("Preencha nome, telefone, e-mail e senha do corretor.");
+        }
+        if (password.length < 6) {
+          return bad("A senha precisa ter pelo menos 6 caracteres.");
         }
         const existing = await db
           .prepare(`SELECT email FROM brokers WHERE email = ?`)
@@ -1086,8 +1091,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const inviteExpires = new Date();
         inviteExpires.setDate(inviteExpires.getDate() + 14);
         const updatedAt = new Date().toISOString();
-        const temporaryPassword = generateTemporaryPassword();
-        const passwordHash = await hashPassword(temporaryPassword);
+        const passwordHash = await hashPassword(password);
         await db
           .prepare(
             `INSERT INTO brokers (
@@ -1124,7 +1128,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             broker,
             accessUrl: broker.accessUrl,
             login: email,
-            password: temporaryPassword,
+            password,
           },
           201,
         );

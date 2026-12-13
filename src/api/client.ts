@@ -136,6 +136,7 @@ export const api = {
     lastName?: string;
     email: string;
     phone: string;
+    password: string;
     canCreateProperty?: boolean;
   }): Promise<{
     broker: AdminBroker;
