@@ -5257,6 +5257,10 @@ html[data-theme="light"] .vitrine-select__zone-title {
   font-size: 10px;
 }
 
+.admin-evo__axis {
+  font-size: 7px;
+}
+
 html[data-theme="light"] .admin-scope__label,
 html[data-theme="light"] .admin-ring__label,
 html[data-theme="light"] .admin-ring__center span,

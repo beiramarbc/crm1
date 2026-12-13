@@ -38,28 +38,32 @@ const EVOLUTION_SERIES = [
   { key: "linksRastreaveis" as const, color: "#5b8cff" },
 ];
 
+const EVOLUTION_AXIS_MAX = 20;
+
 function BrokerEvolutionChart({
   name,
   points,
-  peak,
 }: {
   name: string;
   points: NonNullable<AdminStats["evolution"]>[number]["points"];
-  peak: number;
 }) {
   const width = 320;
-  const height = 132;
-  const padL = 28;
-  const padR = 10;
-  const padT = 10;
-  const padB = 26;
+  const height = 248;
+  const padL = 22;
+  const padR = 22;
+  const padT = 8;
+  const padB = 24;
   const innerW = width - padL - padR;
   const innerH = height - padT - padB;
-  const max = Math.max(1, peak);
+  const axisTicks = Array.from(
+    { length: EVOLUTION_AXIS_MAX },
+    (_, i) => i + 1,
+  );
   const n = Math.max(1, points.length);
   const xAt = (i: number) =>
     padL + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
-  const yAt = (v: number) => padT + innerH - (v / max) * innerH;
+  const yAt = (v: number) =>
+    padT + innerH - (Math.min(v, EVOLUTION_AXIS_MAX) / EVOLUTION_AXIS_MAX) * innerH;
   const poly = (key: (typeof EVOLUTION_SERIES)[number]["key"]) =>
     points
       .map((point, i) => `${xAt(i)},${yAt(point[key])}`)
@@ -74,11 +78,11 @@ function BrokerEvolutionChart({
         role="img"
         aria-label={`Evolução de ${name}: clientes, impulsos e links em Dia, 7, 30 e 60 dias`}
       >
-        {[0, 0.5, 1].map((frac) => {
-          const y = padT + innerH * (1 - frac);
+        {axisTicks.map((tick) => {
+          const y = yAt(tick);
           return (
             <line
-              key={frac}
+              key={`grid-${tick}`}
               x1={padL}
               x2={width - padR}
               y1={y}
@@ -119,9 +123,29 @@ function BrokerEvolutionChart({
             {point.label}
           </text>
         ))}
-        <text x={4} y={padT + 4} className="admin-evo__axis">
-          {max}
-        </text>
+        {axisTicks.map((tick) => {
+          const y = yAt(tick) + 3;
+          return (
+            <g key={`axis-${tick}`}>
+              <text
+                x={padL - 4}
+                y={y}
+                textAnchor="end"
+                className="admin-evo__axis"
+              >
+                {tick}
+              </text>
+              <text
+                x={width - padR + 4}
+                y={y}
+                textAnchor="start"
+                className="admin-evo__axis"
+              >
+                {tick}
+              </text>
+            </g>
+          );
+        })}
       </svg>
     </figure>
   );
@@ -296,19 +320,6 @@ export function AdminPage() {
       })
       .slice(0, 3);
   }, [stats, brokerScope]);
-
-  const evolutionPeak = useMemo(() => {
-    return Math.max(
-      1,
-      ...evolutionRows.flatMap((row) =>
-        row.points.flatMap((point) => [
-          point.novosClientes,
-          point.impulsosGerados,
-          point.linksRastreaveis,
-        ]),
-      ),
-    );
-  }, [evolutionRows]);
 
   const scopeLabel =
     brokerScope === "todos"
@@ -489,7 +500,6 @@ export function AdminPage() {
                   key={row.email}
                   name={row.name}
                   points={row.points}
-                  peak={evolutionPeak}
                 />
               ))}
             </div>
