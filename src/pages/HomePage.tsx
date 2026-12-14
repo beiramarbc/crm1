@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAgenda } from "../agenda/AgendaContext";
-import { formatCrmAviso, upcomingBrokerAvisos } from "../agenda/crmAvisos";
+import { upcomingBrokerAvisos } from "../agenda/crmAvisos";
 import { useBrokerMarks } from "../agenda/useBrokerMarks";
 import { useAuth } from "../auth/AuthContext";
+import { AvisosPanel } from "../components/AvisosPanel";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
 import { CrmNavChips } from "../components/CrmNavChips";
@@ -14,10 +15,9 @@ import { useNotifications } from "../crm/NotificationsContext";
 
 export function HomePage() {
   const { user, loading, isGerente } = useAuth();
-  const { events, brokerFilter } = useAgenda();
+  const { events } = useAgenda();
   const brokerMarks = useBrokerMarks();
   const { unreadCount, markAllRead } = useNotifications();
-  const [showNotes, setShowNotes] = useState(false);
   const avisos = useMemo(() => upcomingBrokerAvisos(events), [events]);
 
   if (loading) return null;
@@ -53,11 +53,7 @@ export function HomePage() {
             type="button"
             className="imoveis-icon-btn"
             aria-label="Notificações"
-            aria-expanded={showNotes}
-            onClick={() => {
-              setShowNotes((open) => !open);
-              if (!showNotes) markAllRead();
-            }}
+            onClick={() => markAllRead()}
           >
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
               <path
@@ -85,37 +81,16 @@ export function HomePage() {
         </div>
       </header>
 
-      {showNotes ? (
-        <div className="imoveis-notes">
-          <h2>Avisos</h2>
-          {avisos.length === 0 ? (
-            <p>Nenhum aviso ainda.</p>
-          ) : (
-            <ul>
-              {avisos.map((event) => {
-                const email = event.brokerEmail?.trim().toLowerCase() ?? "";
-                const mark = email ? brokerMarks[email] : undefined;
-                const tone =
-                  isGerente && !brokerFilter ? mark?.tone ?? null : null;
-                const line = formatCrmAviso(
-                  event,
-                  isGerente ? mark?.name : undefined,
-                );
-                return (
-                  <li
-                    key={event.id}
-                    className={tone ? `imoveis-notes__tone--${tone}` : undefined}
-                  >
-                    <span className="imoveis-notes__item imoveis-notes__item--row">
-                      {line}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      <div id="crm-avisos">
+        <AvisosPanel
+          events={avisos}
+          toneFor={(event) => {
+            if (!isGerente) return null;
+            const email = event.brokerEmail?.trim().toLowerCase() ?? "";
+            return email ? brokerMarks[email]?.tone ?? null : null;
+          }}
+        />
+      </div>
 
       <main className="leads-main">
         <div className="leads-main__intro">

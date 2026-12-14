@@ -1,5 +1,8 @@
+import { useMemo } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useAgenda } from "../agenda/AgendaContext";
+import { upcomingBrokerAvisos } from "../agenda/crmAvisos";
+import { useBrokerMarks } from "../agenda/useBrokerMarks";
 import { useAuth } from "../auth/AuthContext";
 import { AvisosPanel } from "../components/AvisosPanel";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
@@ -37,6 +40,8 @@ export function PropertiesHomePage() {
   const { user, loading: authLoading, isGerente } = useAuth();
   const { sections, propertiesByZone } = useProperties();
   const { events } = useAgenda();
+  const brokerMarks = useBrokerMarks();
+  const avisos = useMemo(() => upcomingBrokerAvisos(events), [events]);
   const {
     unreadCount,
     markAllRead,
@@ -121,7 +126,14 @@ export function PropertiesHomePage() {
       </header>
 
       <div id="imoveis-avisos">
-        <AvisosPanel events={events} />
+        <AvisosPanel
+          events={avisos}
+          toneFor={(event) => {
+            if (!isGerente) return null;
+            const email = event.brokerEmail?.trim().toLowerCase() ?? "";
+            return email ? brokerMarks[email]?.tone ?? null : null;
+          }}
+        />
       </div>
 
       <main className="imoveis-main">
