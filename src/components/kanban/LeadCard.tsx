@@ -6,6 +6,7 @@ import { telUrl, whatsappUrl } from "../../data/kanban";
 type LeadCardProps = {
   lead: Lead;
   boardPeriod?: string;
+  brokerPhotoUrl?: string;
   onMove: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
 
@@ -60,7 +61,12 @@ function blockBoardTouchScroll(event: TouchEvent) {
   }
 }
 
-export function LeadCard({ lead, boardPeriod, onMove }: LeadCardProps) {
+export function LeadCard({
+  lead,
+  boardPeriod,
+  brokerPhotoUrl,
+  onMove,
+}: LeadCardProps) {
   const navigate = useNavigate();
 
   function openHistory() {
@@ -83,7 +89,13 @@ export function LeadCard({ lead, boardPeriod, onMove }: LeadCardProps) {
   const lockedScrollLeft = useRef(0);
   const movedTooFarRef = useRef(false);
   const [dragging, setDragging] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
   const initial = lead.name.trim().charAt(0).toUpperCase() || "?";
+  const showPhoto = Boolean(brokerPhotoUrl) && !photoFailed;
+
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [brokerPhotoUrl]);
 
   useEffect(() => {
     return () => {
@@ -328,7 +340,15 @@ export function LeadCard({ lead, boardPeriod, onMove }: LeadCardProps) {
       >
         <div className="lead-card__top">
           <span className="lead-card__avatar" aria-hidden="true">
-            {initial}
+            {showPhoto ? (
+              <img
+                src={brokerPhotoUrl}
+                alt=""
+                onError={() => setPhotoFailed(true)}
+              />
+            ) : (
+              initial
+            )}
           </span>
           <div className="lead-card__name-block">
             <div className="lead-card__name-row">

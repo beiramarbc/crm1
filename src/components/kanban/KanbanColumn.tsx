@@ -11,6 +11,7 @@ type KanbanColumnProps = {
   leads: Lead[];
   impulsoCount: number;
   boardPeriod?: string;
+  brokerPhotos?: Record<string, string>;
   onMoveLead: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
 
@@ -19,6 +20,7 @@ export function KanbanColumn({
   leads,
   impulsoCount,
   boardPeriod,
+  brokerPhotos,
   onMoveLead,
 }: KanbanColumnProps) {
   const count = leads.length;
@@ -52,6 +54,11 @@ export function KanbanColumn({
               key={lead.id}
               lead={lead}
               boardPeriod={boardPeriod}
+              brokerPhotoUrl={
+                lead.brokerEmail
+                  ? brokerPhotos?.[lead.brokerEmail.toLowerCase()]
+                  : undefined
+              }
               onMove={onMoveLead}
             />
           ))

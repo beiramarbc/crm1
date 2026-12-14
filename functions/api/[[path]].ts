@@ -863,11 +863,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (id === "photo" && request.method === "GET") {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
+        const requested = url.searchParams.get("v")?.trim().toLowerCase() ?? "";
+        const email =
+          isGerente(user) && requested.includes("@") ? requested : user.email;
         const row = await db
           .prepare(
             `SELECT photo_data, photo_mime FROM brokers WHERE email = ?`,
           )
-          .bind(user.email)
+          .bind(email)
           .first<{ photo_data: string | null; photo_mime: string | null }>();
         if (!row?.photo_data || !row.photo_mime) {
           return bad("Foto não encontrada", 404);
