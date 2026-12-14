@@ -165,6 +165,13 @@ function newId(prefix: string): string {
   return `${prefix}-${hex}`;
 }
 
+/** O cadastro automático antigo usava "Próximo contato". O texto oficial é "Novo cliente". */
+function normalizeCadastroImpulsoMessage(message: string): string {
+  const trimmed = message.trim();
+  if (trimmed === "Próximo contato") return "Novo cliente";
+  return trimmed;
+}
+
 function mapLead(row: LeadRow, history: HistoryRow[] = []) {
   const temperature =
     row.temperature === "quente" ||
@@ -2824,7 +2831,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         let eventTitle = "";
         let ownerEmail = user.email;
 
-        const message = body.message.trim();
+        const message = normalizeCadastroImpulsoMessage(body.message);
         eventTitle =
           message.length > 40 ? `${message.slice(0, 37)}…` : message;
 
@@ -2968,8 +2975,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           presentationLink?: string | null;
         }>(request);
         const startsAt = body?.startsAt?.trim() || row.starts_at;
-        const message = body?.message?.trim() || row.message;
-        if (!message) return bad("Informe a mensagem do impulso");
+        const rawMessage = body?.message?.trim() || row.message;
+        if (!rawMessage.trim()) return bad("Informe a mensagem do impulso");
+        const message = normalizeCadastroImpulsoMessage(rawMessage);
         const presentationLink =
           body?.presentationLink === undefined
             ? row.presentation_link
