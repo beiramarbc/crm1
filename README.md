@@ -38,31 +38,29 @@ npm run preview:cf
    - **Build output directory:** `dist`
 5. **Save and Deploy**.
 
-### 2) Criar o banco D1
+### 2) Criar o banco D1 e o R2
 
-1. No Dashboard: **Workers & Pages** → **D1** → **Create database**.
-2. Nome: **`beiramar-crm`** → Create.
-3. Abra o banco → copie o **Database ID** (UUID).
-4. No repositório, cole esse UUID em `wrangler.toml` no campo `database_id` (e faça merge/deploy), **ou** siga o bind só pelo Dashboard (passo 3).
+1. No Dashboard: **Workers & Pages** → **D1** → banco **`beiramarbc-crm`**.
+2. Abra o banco → copie o **Database ID** (UUID) e cole em `wrangler.toml` no campo `database_id`.
+3. R2 → bucket **`beiramarbc-midia`** (fotos e vídeos).
 
-### 3) Ligar o D1 no projeto Pages
+### 3) Ligar D1 e R2 no projeto Pages
 
-1. **Workers & Pages** → projeto **`beiramar-crm`** (ou o nome do Pages).
-2. **Settings** → **Bindings** (ou Functions → D1 database bindings).
-3. **Add binding**:
-   - Variable name / Binding: **`DB`**
-   - D1 database: **`beiramar-crm`**
-4. Salve.
+1. **Workers & Pages** → projeto Pages do CRM.
+2. **Settings** → **Bindings**.
+3. **Add** D1: Variable/Binding **`DB`** → banco **`beiramarbc-crm`**.
+4. **Add** R2: Variable/Binding **`MEDIA`** → bucket **`beiramarbc-midia`**.
+5. Salve.
 
-### 4) Rodar a migration (tabelas + imóveis de exemplo)
+### 4) Rodar a migration (tabelas)
 
 No computador (com Wrangler logado na conta Cloudflare):
 
 ```bash
-npx wrangler d1 migrations apply beiramar-crm --remote
+npx wrangler d1 migrations apply beiramarbc-crm --remote
 ```
 
-Ou no Dashboard: D1 → `beiramar-crm` → **Console** e cole o SQL de `migrations/0001_init.sql`.
+Ou no Dashboard: D1 → `beiramarbc-crm` → **Console** e rode os SQL de `migrations/`.
 
 ### 5) Senha do Gerente (segredo — não cole no chat)
 
