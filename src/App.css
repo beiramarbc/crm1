@@ -1660,7 +1660,7 @@ body.imoveis-gallery-dragging {
 }
 
 .imoveis-notes li.imoveis-notes__tone--vinicius .imoveis-notes__item {
-  color: #14b8a6;
+  color: #22c55e;
 }
 
 .imoveis-notes li.imoveis-notes__tone--suellen .imoveis-notes__item {
@@ -3677,7 +3677,7 @@ a.lead-history__phone:active {
 
 .agenda-chip.agenda-chip--vinicius,
 .agenda-daygrid__event.agenda-daygrid__event--vinicius {
-  background: #14b8a6;
+  background: #22c55e;
   color: #041016;
 }
 
