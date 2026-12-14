@@ -144,7 +144,7 @@ export function BrokerBottomNav(props: BrokerBottomNavProps) {
             <circle cx="12" cy="12" r="2.6" fill="currentColor" />
           </svg>
         </span>
-        <span className="broker-nav__label">Leads</span>
+        <span className="broker-nav__label">CRM</span>
       </Link>
     </nav>
   );
