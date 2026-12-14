@@ -4186,9 +4186,20 @@ html[data-theme="dark"] .broker-profile__file {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.85rem 1rem 0.65rem;
+  padding:
+    max(0.85rem, calc(env(safe-area-inset-top, 0px) + 0.55rem))
+    max(1rem, env(safe-area-inset-right, 0px))
+    0.65rem
+    max(1rem, env(safe-area-inset-left, 0px));
   background: #05090c;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.vitrine-top__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
 }
 
 .vitrine-logo {
@@ -4320,7 +4331,11 @@ html[data-theme="dark"] .broker-profile__file {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  padding: 0.55rem 1rem 1.25rem;
+  padding:
+    0.55rem
+    max(1rem, env(safe-area-inset-right, 0px))
+    max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.85rem))
+    max(1rem, env(safe-area-inset-left, 0px));
   min-height: 0;
   touch-action: pan-y;
   user-select: none;

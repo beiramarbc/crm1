@@ -255,12 +255,33 @@ export function VitrineShowcase({
   return (
     <div className="vitrine-shell">
       <header className="vitrine-top">
-        <div className="vitrine-logo" aria-label="Beira Mar BC">
-          <LogoMark />
-          <span className="vitrine-logo__text">
-            BEIRA MAR BC
-            <small>IMOBILIÁRIA</small>
-          </span>
+        <div className="vitrine-top__brand">
+          {onBack ? (
+            <button
+              type="button"
+              className="vitrine-icon-btn"
+              aria-label="Voltar"
+              onClick={onBack}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path
+                  d="M15.5 5.5 9 12l6.5 6.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          ) : null}
+          <div className="vitrine-logo" aria-label="Beira Mar BC">
+            <LogoMark />
+            <span className="vitrine-logo__text">
+              BEIRA MAR BC
+              <small>IMOBILIÁRIA</small>
+            </span>
+          </div>
         </div>
         <div className="vitrine-top__actions">
           <button
