@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAgenda, type AgendaEvent } from "../agenda/AgendaContext";
+import { toneForBrokerName, type BrokerTone } from "../agenda/brokerColors";
+import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
@@ -68,8 +70,9 @@ function buildMonthCells(cursor: Date): Date[] {
 }
 
 export function AgendaPage() {
-  const { user, loading: authLoading } = useAuth();
-  const { events, eventsOnDay, refresh } = useAgenda();
+  const { user, loading: authLoading, isGerente } = useAuth();
+  const { events, eventsOnDay, refresh, brokerFilter } = useAgenda();
+  const [brokerTone, setBrokerTone] = useState<Record<string, BrokerTone>>({});
   const { unreadCount, notifications, markAllRead } = useNotifications();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -107,6 +110,31 @@ export function AgendaPage() {
       setDayFocus(null);
     }
   }, [viewParam]);
+
+  useEffect(() => {
+    if (!isGerente) {
+      setBrokerTone({});
+      return;
+    }
+    let cancelled = false;
+    void api
+      .listBrokers()
+      .then((rows) => {
+        if (cancelled) return;
+        const next: Record<string, BrokerTone> = {};
+        for (const row of rows) {
+          const tone = toneForBrokerName(row.firstName);
+          if (tone) next[row.email.toLowerCase()] = tone;
+        }
+        setBrokerTone(next);
+      })
+      .catch(() => {
+        if (!cancelled) setBrokerTone({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isGerente]);
 
   const today = startOfDay(new Date());
   const monthCells = useMemo(() => buildMonthCells(cursor), [cursor]);
@@ -148,12 +176,20 @@ export function AgendaPage() {
     });
   }
 
+  function toneOf(event: AgendaEvent): BrokerTone | null {
+    if (!isGerente || brokerFilter) return null;
+    const email = event.brokerEmail?.trim().toLowerCase();
+    if (!email) return null;
+    return brokerTone[email] ?? null;
+  }
+
   function renderEventChip(event: AgendaEvent, compact = true) {
     const highlighted = event.id === highlightId;
+    const tone = toneOf(event);
     return (
       <div
         key={event.id}
-        className={`agenda-chip ${highlighted ? "is-highlight" : ""}`}
+        className={`agenda-chip${tone ? ` agenda-chip--${tone}` : ""}${highlighted ? " is-highlight" : ""}`}
         title={`${event.title} · ${formatHour(event.startsAt)}`}
       >
         {compact
@@ -319,11 +355,17 @@ export function AgendaPage() {
                   >
                     <span className="agenda-daygrid__hour">{label}</span>
                     <span className="agenda-daygrid__slot">
-                      {slotEvents.map((event) => (
-                        <span key={event.id} className="agenda-daygrid__event">
-                          {event.title}
-                        </span>
-                      ))}
+                      {slotEvents.map((event) => {
+                        const tone = toneOf(event);
+                        return (
+                          <span
+                            key={event.id}
+                            className={`agenda-daygrid__event${tone ? ` agenda-daygrid__event--${tone}` : ""}`}
+                          >
+                            {event.title}
+                          </span>
+                        );
+                      })}
                     </span>
                   </button>
                 );

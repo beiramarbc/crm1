@@ -3663,6 +3663,24 @@ a.lead-history__phone:active {
   color: #041016;
 }
 
+.agenda-chip.agenda-chip--vinicius,
+.agenda-daygrid__event.agenda-daygrid__event--vinicius {
+  background: #14b8a6;
+  color: #041016;
+}
+
+.agenda-chip.agenda-chip--suellen,
+.agenda-daygrid__event.agenda-daygrid__event--suellen {
+  background: #f472b6;
+  color: #3b1024;
+}
+
+.agenda-chip.agenda-chip--bruno,
+.agenda-daygrid__event.agenda-daygrid__event--bruno {
+  background: #3b82f6;
+  color: #fff;
+}
+
 .agenda-more {
   font-size: 0.58rem;
   color: rgba(238, 243, 248, 0.6);
