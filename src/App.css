@@ -4115,8 +4115,7 @@ html[data-theme="light"] .agenda-views button.is-active {
   color: #fff;
 }
 
-html[data-theme="light"] .agenda-weekdays,
-html[data-theme="light"] .agenda-daygrid__hour {
+html[data-theme="light"] .agenda-weekdays {
   color: rgba(11, 28, 34, 0.55);
 }
 
@@ -4124,12 +4123,27 @@ html[data-theme="light"] .agenda-cell.is-outside {
   opacity: 0.45;
 }
 
+html[data-theme="light"] .agenda-dayview__label {
+  color: #0b1c22;
+}
+
+html[data-theme="light"] .agenda-daygrid {
+  background: #ffffff;
+  color: #0b1c22;
+}
+
 html[data-theme="light"] .agenda-daygrid__row {
-  border-bottom-color: rgba(11, 47, 54, 0.1);
+  color: #0b1c22;
+  border-bottom-color: rgba(11, 28, 34, 0.16);
+}
+
+html[data-theme="light"] .agenda-daygrid__row:active {
+  background: rgba(11, 28, 34, 0.05);
 }
 
 html[data-theme="light"] .agenda-daygrid__hour {
-  border-right-color: rgba(11, 47, 54, 0.12);
+  color: #0b1c22;
+  border-right-color: rgba(11, 28, 34, 0.45);
 }
 
 html[data-theme="light"] .ficha-shell:not(.ficha-shell--client):not(.ficha-shell--public) {
