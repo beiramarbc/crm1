@@ -268,6 +268,7 @@ export const api = {
     phone: string;
     campaign: string;
     columnId?: string;
+    brokerEmail?: string | null;
   }): Promise<Lead> {
     return request("leads", {
       method: "POST",
@@ -338,7 +339,7 @@ export const api = {
     });
   },
 
-  listImpulsos(leadId?: number): Promise<
+  listImpulsos(leadId?: number, brokerEmail?: string | null): Promise<
     Array<{
       id: string;
       leadId?: number;
@@ -352,8 +353,11 @@ export const api = {
       createdAt: string;
     }>
   > {
-    const query =
-      typeof leadId === "number" ? `impulsos?leadId=${leadId}` : "impulsos";
+    const params = new URLSearchParams();
+    if (typeof leadId === "number") params.set("leadId", String(leadId));
+    if (brokerEmail) params.set("broker", brokerEmail);
+    const qs = params.toString();
+    const query = qs ? `impulsos?${qs}` : "impulsos";
     return request(query);
   },
 

@@ -25,7 +25,7 @@ type ImpulsoRow = {
 const PERIOD_IDS = new Set<PeriodId>(PERIOD_OPTIONS.map((option) => option.id));
 
 export function KanbanBoard() {
-  const { leads, leadsByColumn, moveLead } = useLeads();
+  const { leads, leadsByColumn, moveLead, brokerFilter } = useLeads();
   const [params] = useSearchParams();
   const boardRef = useRef<HTMLDivElement>(null);
   const rawPeriod = params.get("periodo");
@@ -55,7 +55,7 @@ export function KanbanBoard() {
   useEffect(() => {
     let cancelled = false;
     void api
-      .listImpulsos()
+      .listImpulsos(undefined, brokerFilter)
       .then((rows) => {
         if (cancelled) return;
         setImpulsos(
@@ -74,7 +74,7 @@ export function KanbanBoard() {
     return () => {
       cancelled = true;
     };
-  }, [leads]);
+  }, [leads, brokerFilter]);
 
   const nextImpulsoByLead = useMemo(() => {
     const byLead = new Map<number, ImpulsoRow[]>();

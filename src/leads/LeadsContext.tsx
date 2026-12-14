@@ -106,7 +106,13 @@ export function LeadsProvider({ children }: { children: ReactNode }) {
         return leads.find((lead) => lead.id === id);
       },
       async addClient({ name, phone, campaign, columnId = "novos-leads" }) {
-        const next = await api.createLead({ name, phone, campaign, columnId });
+        const next = await api.createLead({
+          name,
+          phone,
+          campaign,
+          columnId,
+          brokerEmail: brokerFilter,
+        });
         setLeads((current) => [next, ...current.filter((l) => l.id !== next.id)]);
         return next;
       },
