@@ -10,7 +10,7 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "beiramarbc-crm"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "ed36f50a-1cbe-41fa-abd2-13136c771efd"
 migrations_dir = "migrations"
 
 # Fotos/vídeos de imóveis (fora do D1). Local: wrangler grava em .wrangler/state.
