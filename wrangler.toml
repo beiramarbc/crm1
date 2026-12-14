@@ -1,6 +1,29 @@
 # Cloudflare Pages — Beira Mar BC CRM
 # Build: npm run build
 # Output directory: dist
-name = "beiramar-crm"
+name = "beiramarbc-crm"
 compatibility_date = "2024-11-01"
 pages_build_output_dir = "dist"
+
+# Banco compartilhado D1 (nome real na conta Cloudflare)
+# Cole o Database ID (UUID) do banco beiramarbc-crm abaixo.
+[[d1_databases]]
+binding = "DB"
+database_name = "beiramarbc-crm"
+database_id = "ed36f50a-1cbe-41fa-abd2-13136c771efd"
+migrations_dir = "migrations"
+
+# Fotos/vídeos de imóveis (fora do D1). Local: wrangler grava em .wrangler/state.
+# Remoto: bucket R2 "beiramarbc-midia" com bind MEDIA no Pages.
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "beiramarbc-midia"
+
+# Variáveis (também dá para definir no Dashboard → Settings → Environment variables):
+# GERENTE_EMAIL = maicon@beiramarbc.com.br
+# GERENTE_PASSWORD = (senha secreta — marcar como Encrypt / Secret)
+# VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT — Web Push (sino)
+# Locais: arquivo .dev.vars (não commitado). Remoto: Secrets no Dashboard.
+# [vars]
+# GERENTE_EMAIL = "maicon@beiramarbc.com.br"
+# VAPID_PUBLIC_KEY = "..."

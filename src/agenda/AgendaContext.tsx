@@ -1,13 +1,18 @@
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { api } from "../api/client";
+import { useAuth } from "../auth/AuthContext";
 
 export type AgendaEvent = {
   id: string;
+  brokerEmail?: string;
   leadId: number;
   title: string;
   phone: string;
@@ -17,32 +22,20 @@ export type AgendaEvent = {
 
 type AgendaContextValue = {
   events: AgendaEvent[];
+  loading: boolean;
+  brokerFilter: string | null;
+  setBrokerFilter: (email: string | null) => void;
   scheduleNextContact: (input: {
     leadId: number;
     name: string;
     phone: string;
     campaign: string;
-  }) => AgendaEvent;
+  }) => Promise<AgendaEvent>;
   eventsOnDay: (day: Date) => AgendaEvent[];
+  refresh: () => Promise<void>;
 };
 
-const STORAGE_KEY = "beiramar-crm-agenda";
-
 const AgendaContext = createContext<AgendaContextValue | null>(null);
-
-function readStored(): AgendaEvent[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    return JSON.parse(raw) as AgendaEvent[];
-  } catch {
-    return [];
-  }
-}
-
-function persist(events: AgendaEvent[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
-}
 
 /** Próximo contato: amanhã às 14h (horário local). */
 export function defaultNextContactAt(from = new Date()): Date {
@@ -61,32 +54,68 @@ function sameDay(a: Date, b: Date): boolean {
 }
 
 export function AgendaProvider({ children }: { children: ReactNode }) {
-  const [events, setEvents] = useState<AgendaEvent[]>(() => readStored());
+  const { user, isGerente } = useAuth();
+  const [events, setEvents] = useState<AgendaEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [brokerFilter, setBrokerFilter] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (!user) {
+      setEvents([]);
+      return;
+    }
+    const rows = await api.listAgenda(isGerente ? brokerFilter : null);
+    setEvents(rows);
+  }, [user, isGerente, brokerFilter]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!user) {
+        setEvents([]);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      try {
+        await refresh();
+      } catch {
+        if (!cancelled) setEvents([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, refresh]);
 
   const value = useMemo<AgendaContextValue>(
     () => ({
       events,
-      scheduleNextContact({ leadId, name, phone, campaign }) {
-        const event: AgendaEvent = {
-          id: `evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      loading,
+      brokerFilter,
+      setBrokerFilter,
+      async scheduleNextContact({ leadId, name, phone, campaign }) {
+        const event = await api.createAgendaEvent({
           leadId,
-          title: name.trim(),
-          phone: phone.trim(),
-          campaign: campaign.trim(),
+          name,
+          phone,
+          campaign,
           startsAt: defaultNextContactAt().toISOString(),
-        };
-        setEvents((current) => {
-          const updated = [event, ...current];
-          persist(updated);
-          return updated;
         });
+        setEvents((current) => [
+          event,
+          ...current.filter((e) => e.id !== event.id),
+        ]);
         return event;
       },
       eventsOnDay(day) {
         return events.filter((item) => sameDay(new Date(item.startsAt), day));
       },
+      refresh,
     }),
-    [events],
+    [events, loading, brokerFilter, refresh],
   );
 
   return (

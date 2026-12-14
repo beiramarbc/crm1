@@ -1,17 +1,34 @@
-import type { KanbanColumn as Column, Lead } from "../../data/kanban";
-import { contactLabel } from "../../data/kanban";
+import type {
+  ColumnId,
+  KanbanColumn as Column,
+  Lead,
+} from "../../data/kanban";
+import { impulsoLabel } from "../../data/kanban";
 import { LeadCard } from "./LeadCard";
 
 type KanbanColumnProps = {
   column: Column;
   leads: Lead[];
+  impulsoCount: number;
+  boardPeriod?: string;
+  onMoveLead: (leadId: number, columnId: ColumnId) => Promise<void>;
 };
 
-export function KanbanColumn({ column, leads }: KanbanColumnProps) {
+export function KanbanColumn({
+  column,
+  leads,
+  impulsoCount,
+  boardPeriod,
+  onMoveLead,
+}: KanbanColumnProps) {
   const count = leads.length;
 
   return (
-    <section className="kanban-column" aria-labelledby={`col-${column.id}`}>
+    <section
+      className="kanban-column"
+      data-column-id={column.id}
+      aria-labelledby={`col-${column.id}`}
+    >
       <header
         className="kanban-column__header"
         style={{ backgroundColor: column.color }}
@@ -23,14 +40,21 @@ export function KanbanColumn({ column, leads }: KanbanColumnProps) {
           </h2>
           <span className="kanban-column__count">{count}</span>
         </div>
-        <p className="kanban-column__subtitle">{contactLabel(count)}</p>
+        <p className="kanban-column__subtitle">{impulsoLabel(impulsoCount)}</p>
       </header>
 
       <div className="kanban-column__body">
         {leads.length === 0 ? (
           <p className="kanban-column__empty">Nenhum contato nesta etapa.</p>
         ) : (
-          leads.map((lead) => <LeadCard key={lead.id} lead={lead} />)
+          leads.map((lead) => (
+            <LeadCard
+              key={lead.id}
+              lead={lead}
+              boardPeriod={boardPeriod}
+              onMove={onMoveLead}
+            />
+          ))
         )}
       </div>
     </section>

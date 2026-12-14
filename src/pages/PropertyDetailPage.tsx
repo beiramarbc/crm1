@@ -1,24 +1,86 @@
-import { useMemo, useState } from "react";
+import {
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import type { PropertyTabId } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
 
+const SWIPE_THRESHOLD_PX = 48;
+
 export function PropertyDetailPage() {
   const { propertyId = "" } = useParams();
   const { user } = useAuth();
-  const { getProperty } = useProperties();
+  const { getProperty, loading: propertiesLoading } = useProperties();
   const property = getProperty(propertyId);
   const [tabId, setTabId] = useState<PropertyTabId>("empreendimento");
+  const swipeRef = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    swiped: boolean;
+  } | null>(null);
 
   const activeTab = useMemo(
     () => property?.tabs.find((tab) => tab.id === tabId) ?? property?.tabs[0],
     [property, tabId],
   );
 
+  function goTab(delta: number) {
+    if (!property || property.tabs.length < 2) return;
+    const currentIndex = property.tabs.findIndex((tab) => tab.id === tabId);
+    const base = currentIndex >= 0 ? currentIndex : 0;
+    const next =
+      (base + delta + property.tabs.length) % property.tabs.length;
+    setTabId(property.tabs[next].id);
+  }
+
+  function onSwipePointerDown(event: ReactPointerEvent<HTMLElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("a, button, .ficha-tabs")) return;
+    swipeRef.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      swiped: false,
+    };
+  }
+
+  function onSwipePointerMove(event: ReactPointerEvent<HTMLElement>) {
+    const start = swipeRef.current;
+    if (!start || start.pointerId !== event.pointerId || start.swiped) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_THRESHOLD_PX) return;
+    if (Math.abs(dx) <= Math.abs(dy)) return;
+    // Esquerda = próxima aba; direita = aba anterior.
+    start.swiped = true;
+    goTab(dx < 0 ? 1 : -1);
+  }
+
+  function onSwipePointerEnd(event: ReactPointerEvent<HTMLElement>) {
+    const start = swipeRef.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    swipeRef.current = null;
+  }
+
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (propertiesLoading && !property) {
+    return (
+      <div className="ficha-shell">
+        <p className="ficha-content__text" style={{ padding: "2rem" }}>
+          Carregando imóvel…
+        </p>
+      </div>
+    );
   }
 
   if (!property || !activeTab) {
@@ -34,6 +96,10 @@ export function PropertyDetailPage() {
             ? { backgroundImage: `url(${activeTab.media.src})` }
             : undefined
         }
+        onPointerDown={onSwipePointerDown}
+        onPointerMove={onSwipePointerMove}
+        onPointerUp={onSwipePointerEnd}
+        onPointerCancel={onSwipePointerEnd}
       >
         {activeTab.media.kind === "video" ? (
           <video

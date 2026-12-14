@@ -1,0 +1,17 @@
+{
+  "name": "Beira Mar BC — CRM",
+  "short_name": "Beira Mar BC",
+  "description": "CRM Beira Mar BC Imobiliária",
+  "start_url": "/imoveis",
+  "display": "standalone",
+  "background_color": "#0b2f36",
+  "theme_color": "#0b2f36",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

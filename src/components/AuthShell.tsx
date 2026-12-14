@@ -7,9 +7,18 @@ type AuthShellProps = {
   title: string;
   children: ReactNode;
   footer: ReactNode;
+  backTo?: string;
+  badge?: string;
 };
 
-export function AuthShell({ mode, title, children, footer }: AuthShellProps) {
+export function AuthShell({
+  mode,
+  title,
+  children,
+  footer,
+  backTo = "/login",
+  badge,
+}: AuthShellProps) {
   return (
     <div className={`auth-shell auth-shell--${mode}`}>
       <div className="auth-shell__header" aria-hidden={mode === "signup"}>
@@ -17,10 +26,11 @@ export function AuthShell({ mode, title, children, footer }: AuthShellProps) {
         {mode === "login" ? (
           <div className="auth-shell__brand">
             <BrandLogo />
+            {badge ? <p className="auth-shell__badge">{badge}</p> : null}
           </div>
         ) : (
           <div className="auth-shell__topbar">
-            <Link to="/login" className="auth-shell__back" aria-label="Voltar">
+            <Link to={backTo} className="auth-shell__back" aria-label="Voltar">
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
                 <path
                   d="M15.5 5.5 9 12l6.5 6.5"
