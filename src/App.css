@@ -3977,6 +3977,18 @@ html[data-theme="light"] .imoveis-notes li span {
   color: #0b1c22 !important;
 }
 
+html[data-theme="light"] .imoveis-notes li.imoveis-notes__tone--vinicius .imoveis-notes__item {
+  color: #16a34a !important;
+}
+
+html[data-theme="light"] .imoveis-notes li.imoveis-notes__tone--suellen .imoveis-notes__item {
+  color: #db2777 !important;
+}
+
+html[data-theme="light"] .imoveis-notes li.imoveis-notes__tone--bruno .imoveis-notes__item {
+  color: #2563eb !important;
+}
+
 html[data-theme="light"] .imoveis-notes p,
 html[data-theme="light"] .imoveis-notes__task,
 html[data-theme="light"] .imoveis-notes li {
