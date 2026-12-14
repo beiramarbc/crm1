@@ -43,6 +43,47 @@ export type AdminStats = {
   }>;
 };
 
+async function putMediaPart(
+  key: string,
+  uploadId: string,
+  partNumber: number,
+  chunk: Blob,
+): Promise<{ partNumber: number; etag: string }> {
+  const url =
+    `/api/media/uploads/${encodeURIComponent(key)}/parts/${partNumber}` +
+    `?uploadId=${encodeURIComponent(uploadId)}`;
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "content-type": "application/octet-stream" },
+        body: chunk,
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        partNumber?: number;
+        etag?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.etag) {
+        lastError = new Error(
+          data.error || `Não foi possível enviar o arquivo (${response.status}).`,
+        );
+        if (response.status < 500) break;
+        continue;
+      }
+      return { partNumber: data.partNumber ?? partNumber, etag: data.etag };
+    } catch (error) {
+      lastError =
+        error instanceof Error
+          ? error
+          : new Error("Não foi possível enviar o arquivo. Tente novamente.");
+    }
+  }
+  throw lastError ?? new Error("Não foi possível enviar o arquivo. Tente novamente.");
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     credentials: "include",
@@ -211,26 +252,60 @@ export const api = {
   },
 
   async uploadPropertyMedia(file: File): Promise<{ url: string }> {
-    const form = new FormData();
-    form.append("file", file);
-    const response = await fetch("/api/media", {
+    const started = await request<{
+      key: string;
+      uploadId: string;
+      partSize: number;
+    }>("media/uploads", {
       method: "POST",
-      credentials: "include",
-      body: form,
+      body: JSON.stringify({
+        fileName: file.name,
+        contentType: file.type || "",
+        size: file.size,
+      }),
     });
-    const data = (await response.json().catch(() => ({}))) as {
-      url?: string;
-      error?: string;
-    };
-    if (!response.ok) {
-      throw new Error(
-        data.error || `Não foi possível enviar o arquivo (${response.status}).`,
+    const partSize =
+      started.partSize > 0 && started.partSize <= 8 * 1024 * 1024
+        ? started.partSize
+        : 8 * 1024 * 1024;
+    const parts: Array<{ partNumber: number; etag: string }> = [];
+    const total = Math.max(1, Math.ceil(file.size / partSize));
+    try {
+      for (let index = 0; index < total; index += 1) {
+        const start = index * partSize;
+        const chunk = file.slice(start, Math.min(file.size, start + partSize));
+        const partNumber = index + 1;
+        const uploaded = await putMediaPart(
+          started.key,
+          started.uploadId,
+          partNumber,
+          chunk,
+        );
+        parts.push(uploaded);
+      }
+      const done = await request<{ url: string }>(
+        `media/uploads/${encodeURIComponent(started.key)}/complete`,
+        {
+          method: "POST",
+          body: JSON.stringify({ uploadId: started.uploadId, parts }),
+        },
       );
+      if (!done.url) {
+        throw new Error("Não foi possível enviar o arquivo. Tente novamente.");
+      }
+      return done;
+    } catch (error) {
+      await fetch(
+        `/api/media/uploads/${encodeURIComponent(started.key)}/abort`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ uploadId: started.uploadId }),
+        },
+      ).catch(() => undefined);
+      throw error;
     }
-    if (!data.url) {
-      throw new Error("Não foi possível enviar o arquivo. Tente novamente.");
-    }
-    return { url: data.url };
   },
 
   createProperty(input: {

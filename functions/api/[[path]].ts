@@ -20,6 +20,7 @@ import {
   newMediaKey,
   validatePropertyMediaFile,
 } from "../_lib/mediaStore";
+import { handleChunkedPropertyMedia } from "../_lib/propertyMediaUpload";
 import {
   getVapidKeys,
   notifyBroker,
@@ -1359,6 +1360,18 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     // ——— Property media (R2 / disco local do demo; só o endereço vai no D1) ———
     if (resource === "media") {
+      if (id === "uploads") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!env.MEDIA) {
+          return bad(
+            "Armazenamento de mídia não configurado. Contate o suporte.",
+            503,
+          );
+        }
+        return handleChunkedPropertyMedia(request, env.MEDIA, segments);
+      }
+
       if (request.method === "POST" && !id) {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;

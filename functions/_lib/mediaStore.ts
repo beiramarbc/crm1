@@ -36,40 +36,75 @@ export function extensionForMime(mime: string, fileName: string): string {
   return mime.startsWith("video/") ? ".mp4" : ".bin";
 }
 
-export function validatePropertyMediaFile(
-  file: File,
-): { ok: true } | { ok: false; message: string } {
-  if (!file || file.size <= 0) {
+const MEDIA_NAME_RE =
+  /\.(jpe?g|png|gif|webp|heic|heif|bmp|avif|mp4|mov|webm|m4v|avi|mkv)$/i;
+
+export function validatePropertyMediaDescriptor(input: {
+  size: number;
+  type: string;
+  name: string;
+}): { ok: true } | { ok: false; message: string } {
+  if (!Number.isFinite(input.size) || input.size <= 0) {
     return { ok: false, message: "Envie um arquivo de foto ou vídeo." };
   }
-  if (file.size > MAX_PROPERTY_MEDIA_BYTES) {
+  if (input.size > MAX_PROPERTY_MEDIA_BYTES) {
     return {
       ok: false,
       message: `Arquivo acima de ${MAX_PROPERTY_MEDIA_LABEL}. Escolha outro.`,
     };
   }
-  const mime = (file.type || "").toLowerCase();
+  const mime = (input.type || "").toLowerCase();
   if (mime.startsWith("image/") || mime.startsWith("video/")) {
     return { ok: true };
   }
   // iOS às vezes manda type vazio; aceita pela extensão.
-  const name = (file.name || "").toLowerCase();
-  if (/\.(jpe?g|png|gif|webp|heic|heif|bmp|avif|mp4|mov|webm|m4v|avi|mkv)$/i.test(name)) {
-    return { ok: true };
-  }
+  if (MEDIA_NAME_RE.test(input.name || "")) return { ok: true };
   return {
     ok: false,
     message: "Use um arquivo de foto ou vídeo.",
   };
 }
 
-export function newMediaKey(file: File): string {
-  const ext = extensionForMime(file.type || "", file.name || "");
+export function validatePropertyMediaFile(
+  file: File,
+): { ok: true } | { ok: false; message: string } {
+  if (!file) {
+    return { ok: false, message: "Envie um arquivo de foto ou vídeo." };
+  }
+  return validatePropertyMediaDescriptor({
+    size: file.size,
+    type: file.type || "",
+    name: file.name || "",
+  });
+}
+
+export function newMediaKeyFromName(fileName: string, mime: string): string {
+  const ext = extensionForMime(mime, fileName);
   const id =
     typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
       : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   return `p-${id}${ext}`;
+}
+
+export function newMediaKey(file: File): string {
+  return newMediaKeyFromName(file.name || "", file.type || "");
+}
+
+export function contentTypeForMedia(fileName: string, mime: string): string {
+  const normalized = (mime || "").toLowerCase();
+  if (normalized.startsWith("image/") || normalized.startsWith("video/")) {
+    return normalized;
+  }
+  const ext = extensionForMime("", fileName);
+  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
+  if (ext === ".png") return "image/png";
+  if (ext === ".webp") return "image/webp";
+  if (ext === ".gif") return "image/gif";
+  if (ext === ".mp4" || ext === ".m4v") return "video/mp4";
+  if (ext === ".webm") return "video/webm";
+  if (ext === ".mov") return "video/quicktime";
+  return "application/octet-stream";
 }
 
 /** Mensagens técnicas (D1/SQLite/Workers) → texto para o corretor. */
