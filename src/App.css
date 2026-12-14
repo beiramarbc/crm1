@@ -1659,6 +1659,18 @@ body.imoveis-gallery-dragging {
   color: rgba(244, 251, 253, 0.62) !important;
 }
 
+.imoveis-notes li.imoveis-notes__tone--vinicius .imoveis-notes__item {
+  color: #14b8a6;
+}
+
+.imoveis-notes li.imoveis-notes__tone--suellen .imoveis-notes__item {
+  color: #f472b6;
+}
+
+.imoveis-notes li.imoveis-notes__tone--bruno .imoveis-notes__item {
+  color: #60a5fa;
+}
+
 .imoveis-tile {
   text-decoration: none;
   color: inherit;

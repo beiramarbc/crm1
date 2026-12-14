@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAgenda, type AgendaEvent } from "../agenda/AgendaContext";
-import { toneForBrokerName, type BrokerTone } from "../agenda/brokerColors";
-import { api } from "../api/client";
+import type { BrokerTone } from "../agenda/brokerColors";
+import { useBrokerMarks } from "../agenda/useBrokerMarks";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
@@ -72,7 +72,7 @@ function buildMonthCells(cursor: Date): Date[] {
 export function AgendaPage() {
   const { user, loading: authLoading, isGerente } = useAuth();
   const { events, eventsOnDay, refresh, brokerFilter } = useAgenda();
-  const [brokerTone, setBrokerTone] = useState<Record<string, BrokerTone>>({});
+  const brokerMarks = useBrokerMarks();
   const { unreadCount, notifications, markAllRead } = useNotifications();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -110,31 +110,6 @@ export function AgendaPage() {
       setDayFocus(null);
     }
   }, [viewParam]);
-
-  useEffect(() => {
-    if (!isGerente) {
-      setBrokerTone({});
-      return;
-    }
-    let cancelled = false;
-    void api
-      .listBrokers()
-      .then((rows) => {
-        if (cancelled) return;
-        const next: Record<string, BrokerTone> = {};
-        for (const row of rows) {
-          const tone = toneForBrokerName(row.firstName);
-          if (tone) next[row.email.toLowerCase()] = tone;
-        }
-        setBrokerTone(next);
-      })
-      .catch(() => {
-        if (!cancelled) setBrokerTone({});
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isGerente]);
 
   const today = startOfDay(new Date());
   const monthCells = useMemo(() => buildMonthCells(cursor), [cursor]);
@@ -180,7 +155,7 @@ export function AgendaPage() {
     if (!isGerente || brokerFilter) return null;
     const email = event.brokerEmail?.trim().toLowerCase();
     if (!email) return null;
-    return brokerTone[email] ?? null;
+    return brokerMarks[email]?.tone ?? null;
   }
 
   function renderEventChip(event: AgendaEvent, compact = true) {

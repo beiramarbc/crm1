@@ -1,5 +1,8 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { useAgenda } from "../agenda/AgendaContext";
+import { formatCrmAviso, upcomingBrokerAvisos } from "../agenda/crmAvisos";
+import { useBrokerMarks } from "../agenda/useBrokerMarks";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
@@ -11,8 +14,11 @@ import { useNotifications } from "../crm/NotificationsContext";
 
 export function HomePage() {
   const { user, loading, isGerente } = useAuth();
-  const { notifications, unreadCount, markAllRead } = useNotifications();
+  const { events, brokerFilter } = useAgenda();
+  const brokerMarks = useBrokerMarks();
+  const { unreadCount, markAllRead } = useNotifications();
   const [showNotes, setShowNotes] = useState(false);
+  const avisos = useMemo(() => upcomingBrokerAvisos(events), [events]);
 
   if (loading) return null;
 
@@ -82,16 +88,30 @@ export function HomePage() {
       {showNotes ? (
         <div className="imoveis-notes">
           <h2>Avisos</h2>
-          {notifications.length === 0 ? (
+          {avisos.length === 0 ? (
             <p>Nenhum aviso ainda.</p>
           ) : (
             <ul>
-              {notifications.slice(0, 8).map((note) => (
-                <li key={note.id}>
-                  <strong>{note.title}</strong>
-                  <span>{note.body}</span>
-                </li>
-              ))}
+              {avisos.map((event) => {
+                const email = event.brokerEmail?.trim().toLowerCase() ?? "";
+                const mark = email ? brokerMarks[email] : undefined;
+                const tone =
+                  isGerente && !brokerFilter ? mark?.tone ?? null : null;
+                const line = formatCrmAviso(
+                  event,
+                  isGerente ? mark?.name : undefined,
+                );
+                return (
+                  <li
+                    key={event.id}
+                    className={tone ? `imoveis-notes__tone--${tone}` : undefined}
+                  >
+                    <span className="imoveis-notes__item imoveis-notes__item--row">
+                      {line}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
