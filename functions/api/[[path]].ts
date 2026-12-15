@@ -36,6 +36,7 @@ type Env = {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  CRON_SECRET?: string;
 };
 
 type LeadRow = {
@@ -2996,13 +2997,25 @@ export const onRequest: PagesFunction<Env> = async (context) => {
             ? row.presentation_link
             : body.presentationLink?.trim() || null;
 
+        const timeChanged = startsAt !== row.starts_at;
+        const shareRecord =
+          Boolean(presentationLink) ||
+          message.startsWith("Apresentação compartilhada:") ||
+          message.startsWith("Vitrine compartilhada:");
         await db
           .prepare(
             `UPDATE impulsos
-             SET starts_at = ?, message = ?, presentation_link = ?
+             SET starts_at = ?, message = ?, presentation_link = ?,
+                 notified_at = CASE WHEN ? = 1 THEN NULL ELSE notified_at END
              WHERE id = ?`,
           )
-          .bind(startsAt, message, presentationLink, id)
+          .bind(
+            startsAt,
+            message,
+            presentationLink,
+            timeChanged && !shareRecord ? 1 : 0,
+            id,
+          )
           .run();
 
         if (row.agenda_event_id) {
@@ -3078,6 +3091,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     // ——— Push / notificações do celular ———
     if (resource === "push") {
+      if (id === "cron" && request.method === "POST") {
+        const secret = env.CRON_SECRET?.trim();
+        const header = request.headers.get("authorization") ?? "";
+        if (!secret || header !== `Bearer ${secret}`) {
+          return bad("Não autorizado", 401);
+        }
+        const fired = await tickDueImpulsos(db, env);
+        return json({ ok: true, fired });
+      }
+
       if (id === "vapid-public-key" && request.method === "GET") {
         const vapid = getVapidKeys(env);
         if (!vapid) {

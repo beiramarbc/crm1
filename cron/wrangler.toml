@@ -1,0 +1,10 @@
+name = "beiramarbc-crm-cron"
+main = "index.ts"
+compatibility_date = "2024-11-01"
+account_id = "6c3be5cf54e4ca4562bf54b21b702a13"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+CRM_CRON_URL = "https://beiramarbc-crm.pages.dev/api/push/cron"

@@ -155,6 +155,53 @@ export async function enablePushFromBell(): Promise<EnablePushResult> {
   return { ok: true, permission: "granted" };
 }
 
+function sameKey(current: BufferSource | null, publicKey: string): boolean {
+  if (!current) return false;
+  const bytes =
+    current instanceof ArrayBuffer
+      ? new Uint8Array(current)
+      : new Uint8Array(current.buffer, current.byteOffset, current.byteLength);
+  const expected = urlBase64ToUint8Array(publicKey);
+  if (bytes.length !== expected.length) return false;
+  for (let i = 0; i < bytes.length; i += 1) {
+    if (bytes[i] !== expected[i]) return false;
+  }
+  return true;
+}
+
+/** Garante a inscrição remota de quem já autorizou o sino, sem pedir de novo. */
+export async function ensureRemotePushSubscription(): Promise<void> {
+  if (!isPushPreferenceOn()) return;
+  if (
+    typeof Notification === "undefined" ||
+    Notification.permission !== "granted"
+  ) {
+    return;
+  }
+  const registration = await ensureServiceWorker();
+  if (!registration || !("pushManager" in registration)) return;
+  const publicKey = await fetchVapidPublicKey();
+  if (!publicKey) return;
+
+  try {
+    let sub = await registration.pushManager.getSubscription();
+    const currentKey = sub?.options?.applicationServerKey ?? null;
+    if (sub && !sameKey(currentKey, publicKey)) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) {
+      sub = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+      });
+    }
+    await saveSubscription(sub);
+  } catch {
+    /* Sem inscrição remota o aviso local continua enquanto o app está aberto. */
+  }
+}
+
 async function ackOutbox(ids: string[]) {
   if (!ids.length) return;
   await fetch("/api/push/ack", {
