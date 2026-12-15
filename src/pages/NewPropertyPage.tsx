@@ -9,6 +9,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { PaymentFields } from "../components/PaymentConditionBoard";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 import {
@@ -16,8 +17,11 @@ import {
   MAX_PROPERTY_MEDIA_LABEL,
 } from "../data/mediaLimits";
 import {
+  EMPTY_PAYMENT,
   PROPERTY_TAB_DEFS,
   ZONE_LABELS,
+  paymentSummary,
+  type PropertyPayment,
   type PropertyTabContent,
   type PropertyTabId,
   type PropertyZone,
@@ -82,6 +86,7 @@ export function NewPropertyPage() {
   const [textByTab, setTextByTab] = useState<
     Partial<Record<PropertyTabId, string>>
   >({});
+  const [payment, setPayment] = useState<PropertyPayment>(EMPTY_PAYMENT);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
@@ -268,13 +273,16 @@ export function NewPropertyPage() {
         const draft = mediaByTab[tab.id] ?? mediaByTab.empreendimento!;
         setUploadProgress(`Enviando ${tab.title}…`);
         const media = await ensureUploaded(draft);
+        const summary = paymentSummary(payment);
         tabs.push({
           id: tab.id,
           title: tab.title,
           media: { kind: media.kind, src: media.url },
           text:
-            textByTab[tab.id]?.trim() ||
-            `Conteúdo de ${tab.title.toLowerCase()} do ${name.trim()}.`,
+            tab.id === "condicao"
+              ? summary || `Condição de pagamento do ${name.trim()}.`
+              : textByTab[tab.id]?.trim() ||
+                `Conteúdo de ${tab.title.toLowerCase()} do ${name.trim()}.`,
         });
       }
 
@@ -285,6 +293,7 @@ export function NewPropertyPage() {
         image: coverUpload.url,
         teaserVideo: teaserUpload?.url ?? null,
         tabs,
+        payment,
       });
       navigate(`/imoveis/${created.id}`, { replace: true });
     } catch (err) {
@@ -432,43 +441,47 @@ export function NewPropertyPage() {
                     )}
                   </div>
                 ) : null}
-                <label className="field" htmlFor={`text-${tab.id}`}>
-                  <span className="field__label">Texto (opcional)</span>
-                  <textarea
-                    id={`text-${tab.id}`}
-                    className="field__input new-property__textarea"
-                    rows={3}
-                    placeholder={`Breve texto de ${tab.title.toLowerCase()}`}
-                    value={textByTab[tab.id] ?? ""}
-                    onChange={(e) =>
-                      setTextByTab((current) => ({
-                        ...current,
-                        [tab.id]: e.target.value,
-                      }))
-                    }
-                    onFocus={(e) => {
-                      const el = e.currentTarget;
-                      const scroller = el.closest(".new-property");
-                      if (!(scroller instanceof HTMLElement)) return;
-                      window.setTimeout(() => {
-                        const field = el.getBoundingClientRect();
-                        const box = scroller.getBoundingClientRect();
-                        const margin = 12;
-                        if (field.bottom > box.bottom - margin) {
-                          scroller.scrollBy({
-                            top: field.bottom - (box.bottom - margin),
-                            behavior: "smooth",
-                          });
-                        } else if (field.top < box.top + margin) {
-                          scroller.scrollBy({
-                            top: field.top - (box.top + margin),
-                            behavior: "smooth",
-                          });
-                        }
-                      }, 280);
-                    }}
-                  />
-                </label>
+                {tab.id === "condicao" ? (
+                  <PaymentFields value={payment} onChange={setPayment} />
+                ) : (
+                  <label className="field" htmlFor={`text-${tab.id}`}>
+                    <span className="field__label">Texto (opcional)</span>
+                    <textarea
+                      id={`text-${tab.id}`}
+                      className="field__input new-property__textarea"
+                      rows={3}
+                      placeholder={`Breve texto de ${tab.title.toLowerCase()}`}
+                      value={textByTab[tab.id] ?? ""}
+                      onChange={(e) =>
+                        setTextByTab((current) => ({
+                          ...current,
+                          [tab.id]: e.target.value,
+                        }))
+                      }
+                      onFocus={(e) => {
+                        const el = e.currentTarget;
+                        const scroller = el.closest(".new-property");
+                        if (!(scroller instanceof HTMLElement)) return;
+                        window.setTimeout(() => {
+                          const field = el.getBoundingClientRect();
+                          const box = scroller.getBoundingClientRect();
+                          const margin = 12;
+                          if (field.bottom > box.bottom - margin) {
+                            scroller.scrollBy({
+                              top: field.bottom - (box.bottom - margin),
+                              behavior: "smooth",
+                            });
+                          } else if (field.top < box.top + margin) {
+                            scroller.scrollBy({
+                              top: field.top - (box.top + margin),
+                              behavior: "smooth",
+                            });
+                          }
+                        }, 280);
+                      }}
+                    />
+                  </label>
+                )}
               </fieldset>
             );
           })}

@@ -9,6 +9,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { PaymentFields } from "../components/PaymentConditionBoard";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { TextField } from "../components/TextField";
 import {
@@ -16,8 +17,13 @@ import {
   MAX_PROPERTY_MEDIA_LABEL,
 } from "../data/mediaLimits";
 import {
+  EMPTY_PAYMENT,
   PROPERTY_TAB_DEFS,
   ZONE_LABELS,
+  paymentFromProperty,
+  paymentHasText,
+  paymentSummary,
+  type PropertyPayment,
   type PropertyTabContent,
   type PropertyTabId,
 } from "../data/properties";
@@ -110,6 +116,8 @@ export function EditPropertyPage() {
   const [textByTab, setTextByTab] = useState<
     Partial<Record<PropertyTabId, string>>
   >({});
+  const [payment, setPayment] = useState<PropertyPayment>(EMPTY_PAYMENT);
+  const [paymentWasSet, setPaymentWasSet] = useState(false);
   const [seededId, setSeededId] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -149,6 +157,9 @@ export function EditPropertyPage() {
     }
     setMediaByTab(nextMedia);
     setTextByTab(nextText);
+    const saved = paymentFromProperty(property);
+    setPayment(saved ?? EMPTY_PAYMENT);
+    setPaymentWasSet(Boolean(saved));
     setSeededId(property.id);
   }, [property, seededId]);
 
@@ -336,13 +347,16 @@ export function EditPropertyPage() {
           setError(`Escolha a foto ou o vídeo de ${tab.title}.`);
           return;
         }
+        const summary = paymentSummary(payment);
         tabs.push({
           id: tab.id,
           title: tab.title,
           media: { kind: media.kind, src: media.url },
           text:
-            textByTab[tab.id]?.trim() ||
-            `Conteúdo de ${tab.title.toLowerCase()} do ${name.trim()}.`,
+            tab.id === "condicao" && (paymentWasSet || paymentHasText(payment))
+              ? summary || `Condição de pagamento do ${name.trim()}.`
+              : textByTab[tab.id]?.trim() ||
+                `Conteúdo de ${tab.title.toLowerCase()} do ${name.trim()}.`,
         });
       }
 
@@ -352,6 +366,8 @@ export function EditPropertyPage() {
         image: coverUpload.url,
         teaserVideo: teaserUrl,
         tabs,
+        payment:
+          paymentWasSet || paymentHasText(payment) ? payment : undefined,
       });
       navigate(`/imoveis/zona/${editing.zone}`, { replace: true });
     } catch (err) {
@@ -533,22 +549,26 @@ export function EditPropertyPage() {
                     }
                   />
                 ) : null}
-                <label className="field" htmlFor={`text-${tab.id}`}>
-                  <span className="field__label">Texto (opcional)</span>
-                  <textarea
-                    id={`text-${tab.id}`}
-                    className="field__input new-property__textarea"
-                    rows={3}
-                    placeholder={`Breve texto de ${tab.title.toLowerCase()}`}
-                    value={textByTab[tab.id] ?? ""}
-                    onChange={(e) =>
-                      setTextByTab((current) => ({
-                        ...current,
-                        [tab.id]: e.target.value,
-                      }))
-                    }
-                  />
-                </label>
+                {tab.id === "condicao" ? (
+                  <PaymentFields value={payment} onChange={setPayment} />
+                ) : (
+                  <label className="field" htmlFor={`text-${tab.id}`}>
+                    <span className="field__label">Texto (opcional)</span>
+                    <textarea
+                      id={`text-${tab.id}`}
+                      className="field__input new-property__textarea"
+                      rows={3}
+                      placeholder={`Breve texto de ${tab.title.toLowerCase()}`}
+                      value={textByTab[tab.id] ?? ""}
+                      onChange={(e) =>
+                        setTextByTab((current) => ({
+                          ...current,
+                          [tab.id]: e.target.value,
+                        }))
+                      }
+                    />
+                  </label>
+                )}
               </fieldset>
             );
           })}

@@ -5,10 +5,12 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { PaymentConditionBoard } from "./PaymentConditionBoard";
 import {
   DEFAULT_VITRINE_INFO,
   PROPERTY_SECTIONS_META,
   normalizeVitrineInfo,
+  paymentFromProperty,
   type Property,
   type PropertyZone,
 } from "../data/properties";
@@ -163,6 +165,7 @@ export function VitrineShowcase({
 
   const active = zoneProperties[index] ?? null;
   const info = normalizeVitrineInfo(active?.vitrine ?? DEFAULT_VITRINE_INFO);
+  const payment = active ? paymentFromProperty(active) : null;
 
   useEffect(() => {
     onActivePropertyChange?.(active);
@@ -395,31 +398,41 @@ export function VitrineShowcase({
               )}
             </button>
 
-            <div className="vitrine-meta">
-              <h1 className="vitrine-meta__name">{active.name}</h1>
-              <p className="vitrine-meta__specs">
-                <span>{info.suites} suítes</span>
-                <span aria-hidden="true">·</span>
-                <span>{info.vagas} vagas</span>
-                <span aria-hidden="true">·</span>
-                <span>{info.areaM2} m²</span>
-              </p>
-            </div>
+            {payment ? (
+              <PaymentConditionBoard
+                title={active.name}
+                payment={payment}
+                variant="panel"
+              />
+            ) : (
+              <>
+                <div className="vitrine-meta">
+                  <h1 className="vitrine-meta__name">{active.name}</h1>
+                  <p className="vitrine-meta__specs">
+                    <span>{info.suites} suítes</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{info.vagas} vagas</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{info.areaM2} m²</span>
+                  </p>
+                </div>
 
-            <div className="vitrine-bands" aria-label="Condições">
-              <div className="vitrine-band">
-                <span>Entrada</span>
-                <strong>{info.entrada}</strong>
-              </div>
-              <div className="vitrine-band">
-                <span>Mensais</span>
-                <strong>{info.mensais}</strong>
-              </div>
-              <div className="vitrine-band">
-                <span>Semestrais</span>
-                <strong>{info.semestrais}</strong>
-              </div>
-            </div>
+                <div className="vitrine-bands" aria-label="Condições">
+                  <div className="vitrine-band">
+                    <span>Entrada</span>
+                    <strong>{info.entrada}</strong>
+                  </div>
+                  <div className="vitrine-band">
+                    <span>Mensais</span>
+                    <strong>{info.mensais}</strong>
+                  </div>
+                  <div className="vitrine-band">
+                    <span>Semestrais</span>
+                    <strong>{info.semestrais}</strong>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="vitrine-pager">
               <button

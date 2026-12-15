@@ -12,6 +12,7 @@ import { useAuth } from "../auth/AuthContext";
 import {
   PROPERTY_SECTIONS_META,
   type Property,
+  type PropertyPayment,
   type PropertySectionMeta,
   type PropertyTabContent,
   type PropertyZone,
@@ -23,6 +24,7 @@ type NewPropertyInput = {
   image: string;
   teaserVideo?: string | null;
   tabs: PropertyTabContent[];
+  payment?: PropertyPayment;
 };
 
 type UpdatePropertyInput = {
@@ -30,6 +32,7 @@ type UpdatePropertyInput = {
   image: string;
   teaserVideo?: string | null;
   tabs: PropertyTabContent[];
+  payment?: PropertyPayment;
 };
 
 type PropertiesContextValue = {

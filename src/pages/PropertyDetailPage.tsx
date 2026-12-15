@@ -8,6 +8,7 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { FichaHeroVideo } from "../components/FichaHeroVideo";
+import { FichaPaymentSlot } from "../components/PaymentConditionBoard";
 import type { PropertyTabId } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
 
@@ -146,10 +147,16 @@ export function PropertyDetailPage() {
           </div>
         </header>
 
-        <div className="ficha-content">
-          <p className="ficha-content__eyebrow">{property.name}</p>
-          <p className="ficha-content__text">{activeTab.text}</p>
-        </div>
+        <FichaPaymentSlot
+          property={property}
+          tabId={activeTab.id}
+          fallback={
+            <div className="ficha-content">
+              <p className="ficha-content__eyebrow">{property.name}</p>
+              <p className="ficha-content__text">{activeTab.text}</p>
+            </div>
+          }
+        />
       </div>
 
       <BrokerBottomNav

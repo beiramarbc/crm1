@@ -5,6 +5,7 @@ import type { VitrineSession, VitrineVisit } from "../crm/VitrinesContext";
 import type { Lead, LeadHistoryEntry } from "../data/kanban";
 import type {
   Property,
+  PropertyPayment,
   PropertyTabContent,
   PropertyZone,
 } from "../data/properties";
@@ -314,6 +315,7 @@ export const api = {
     image: string;
     teaserVideo?: string | null;
     tabs: PropertyTabContent[];
+    payment?: PropertyPayment;
   }): Promise<Property> {
     return request("properties", {
       method: "POST",
@@ -328,6 +330,7 @@ export const api = {
       image: string;
       teaserVideo?: string | null;
       tabs: PropertyTabContent[];
+      payment?: PropertyPayment;
     },
   ): Promise<Property> {
     return request(`properties/${encodeURIComponent(id)}`, {

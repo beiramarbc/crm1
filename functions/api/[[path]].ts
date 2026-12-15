@@ -207,6 +207,56 @@ function mapLead(row: LeadRow, history: HistoryRow[] = []) {
   };
 }
 
+function clipPaymentText(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, 160) : "";
+}
+
+type PaymentInput = {
+  dados: string;
+  entrada: string;
+  mensais: string;
+  reforcos: string;
+  valorFinal: string;
+};
+
+function readPayment(raw: unknown): PaymentInput | null {
+  if (!raw || typeof raw !== "object") return null;
+  const data = raw as Record<string, unknown>;
+  return {
+    dados: clipPaymentText(data.dados),
+    entrada: clipPaymentText(data.entrada),
+    mensais: clipPaymentText(data.mensais),
+    reforcos: clipPaymentText(data.reforcos),
+    valorFinal: clipPaymentText(data.valorFinal),
+  };
+}
+
+function vitrineJsonWithPayment(
+  payment: PaymentInput,
+  previousRaw?: string | null,
+): string {
+  const previous =
+    previousRaw && previousRaw.trim()
+      ? (safeJson(previousRaw, {}) as Record<string, unknown>)
+      : {};
+  const keep = (key: string, fallback: string) => {
+    const value = previous[key];
+    return typeof value === "string" && value.trim() ? value.trim() : fallback;
+  };
+  return JSON.stringify({
+    suites: keep("suites", "3"),
+    vagas: keep("vagas", "2"),
+    areaM2: keep("areaM2", "120"),
+    semestrais: keep("semestrais", "R$ 45 mil"),
+    entrada: payment.entrada,
+    mensais: payment.mensais,
+    dados: payment.dados,
+    reforcos: payment.reforcos,
+    valorFinal: payment.valorFinal,
+    paymentSet: true,
+  });
+}
+
 function normalizeVitrineInfo(raw: unknown) {
   const defaults = {
     suites: "3",
@@ -218,6 +268,7 @@ function normalizeVitrineInfo(raw: unknown) {
   };
   const data =
     raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const paymentSet = data.paymentSet === true;
   const pick = (key: keyof typeof defaults) => {
     const value = data[key];
     return typeof value === "string" && value.trim()
@@ -228,9 +279,13 @@ function normalizeVitrineInfo(raw: unknown) {
     suites: pick("suites"),
     vagas: pick("vagas"),
     areaM2: pick("areaM2"),
-    entrada: pick("entrada"),
-    mensais: pick("mensais"),
+    entrada: paymentSet ? clipPaymentText(data.entrada) : pick("entrada"),
+    mensais: paymentSet ? clipPaymentText(data.mensais) : pick("mensais"),
     semestrais: pick("semestrais"),
+    dados: clipPaymentText(data.dados),
+    reforcos: clipPaymentText(data.reforcos),
+    valorFinal: clipPaymentText(data.valorFinal),
+    paymentSet,
   };
 }
 
@@ -1546,6 +1601,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           zone?: string;
           image?: string;
           teaserVideo?: string | null;
+          payment?: unknown;
           tabs?: Array<{
             id?: string;
             title?: string;
@@ -1612,14 +1668,17 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .bind(body.zone)
           .first<{ next_order: number }>();
         const sortOrder = Number(nextOrderRow?.next_order ?? 0);
-        const vitrineJson = JSON.stringify({
-          suites: "3",
-          vagas: "2",
-          areaM2: "120",
-          entrada: "R$ 250 mil",
-          mensais: "R$ 8.900",
-          semestrais: "R$ 45 mil",
-        });
+        const payment = readPayment(body.payment);
+        const vitrineJson = payment
+          ? vitrineJsonWithPayment(payment)
+          : JSON.stringify({
+              suites: "3",
+              vagas: "2",
+              areaM2: "120",
+              entrada: "R$ 250 mil",
+              mensais: "R$ 8.900",
+              semestrais: "R$ 45 mil",
+            });
         try {
           await db
             .prepare(
@@ -1669,6 +1728,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           name?: string;
           image?: string;
           teaserVideo?: string | null;
+          payment?: unknown;
           tabs?: Array<{
             id?: string;
             title?: string;
@@ -1725,21 +1785,48 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           }
         }
         const tabsJson = JSON.stringify(body.tabs);
+        const payment = readPayment(body.payment);
+        let vitrineJson: string | null = null;
+        if (payment) {
+          const current = await db
+            .prepare(`SELECT vitrine_json FROM properties WHERE id = ?`)
+            .bind(id)
+            .first<{ vitrine_json: string | null }>();
+          vitrineJson = vitrineJsonWithPayment(payment, current?.vitrine_json);
+        }
         try {
-          await db
-            .prepare(
-              `UPDATE properties
-               SET name = ?, image = ?, tabs_json = ?, teaser_video = ?
-               WHERE id = ?`,
-            )
-            .bind(
-              body.name.trim(),
-              body.image,
-              tabsJson,
-              teaserVideo || null,
-              id,
-            )
-            .run();
+          if (vitrineJson) {
+            await db
+              .prepare(
+                `UPDATE properties
+                 SET name = ?, image = ?, tabs_json = ?, teaser_video = ?, vitrine_json = ?
+                 WHERE id = ?`,
+              )
+              .bind(
+                body.name.trim(),
+                body.image,
+                tabsJson,
+                teaserVideo || null,
+                vitrineJson,
+                id,
+              )
+              .run();
+          } else {
+            await db
+              .prepare(
+                `UPDATE properties
+                 SET name = ?, image = ?, tabs_json = ?, teaser_video = ?
+                 WHERE id = ?`,
+              )
+              .bind(
+                body.name.trim(),
+                body.image,
+                tabsJson,
+                teaserVideo || null,
+                id,
+              )
+              .run();
+          }
         } catch (error) {
           return bad(friendlyServerError(error), 500);
         }

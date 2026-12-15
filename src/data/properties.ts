@@ -25,7 +25,47 @@ export type PropertyVitrineInfo = {
   entrada: string;
   mensais: string;
   semestrais: string;
+  /** Linha DADOS preenchida pelo corretor. */
+  dados?: string;
+  /** Bloco REFORÇOS. */
+  reforcos?: string;
+  /** Bloco VALOR FINAL. */
+  valorFinal?: string;
+  /** true quando o cadastro gravou a condição de pagamento. */
+  paymentSet?: boolean;
 };
+
+export type PropertyPayment = {
+  dados: string;
+  entrada: string;
+  mensais: string;
+  reforcos: string;
+  valorFinal: string;
+};
+
+export const EMPTY_PAYMENT: PropertyPayment = {
+  dados: "",
+  entrada: "",
+  mensais: "",
+  reforcos: "",
+  valorFinal: "",
+};
+
+export const PAYMENT_FIELD_DEFS: {
+  key: keyof PropertyPayment;
+  label: string;
+  placeholder: string;
+}[] = [
+  {
+    key: "dados",
+    label: "DADOS",
+    placeholder: "Ex.: 3 suítes · 2 vagas · 142 m²",
+  },
+  { key: "entrada", label: "ENTRADA", placeholder: "Ex.: R$ 250 mil" },
+  { key: "mensais", label: "MENSAIS", placeholder: "Ex.: 48x R$ 8.900" },
+  { key: "reforcos", label: "REFORÇOS", placeholder: "Ex.: 4x R$ 45 mil" },
+  { key: "valorFinal", label: "VALOR FINAL", placeholder: "Ex.: R$ 1.890.000" },
+];
 
 export type Property = {
   id: string;
@@ -50,12 +90,17 @@ export const DEFAULT_VITRINE_INFO: PropertyVitrineInfo = {
   semestrais: "R$ 45 mil",
 };
 
+function clipPaymentText(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, 160) : "";
+}
+
 export function normalizeVitrineInfo(
   raw: unknown,
 ): PropertyVitrineInfo {
   const data =
     raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const pick = (key: keyof PropertyVitrineInfo) => {
+  const paymentSet = data.paymentSet === true;
+  const pick = (key: "suites" | "vagas" | "areaM2" | "entrada" | "mensais" | "semestrais") => {
     const value = data[key];
     return typeof value === "string" && value.trim()
       ? value.trim()
@@ -65,10 +110,43 @@ export function normalizeVitrineInfo(
     suites: pick("suites"),
     vagas: pick("vagas"),
     areaM2: pick("areaM2"),
-    entrada: pick("entrada"),
-    mensais: pick("mensais"),
+    entrada: paymentSet ? clipPaymentText(data.entrada) : pick("entrada"),
+    mensais: paymentSet ? clipPaymentText(data.mensais) : pick("mensais"),
     semestrais: pick("semestrais"),
+    dados: clipPaymentText(data.dados),
+    reforcos: clipPaymentText(data.reforcos),
+    valorFinal: clipPaymentText(data.valorFinal),
+    paymentSet,
   };
+}
+
+export function paymentFromProperty(property: {
+  vitrine?: PropertyVitrineInfo | null;
+}): PropertyPayment | null {
+  const info = property.vitrine;
+  if (!info?.paymentSet) return null;
+  return {
+    dados: info.dados?.trim() ?? "",
+    entrada: info.entrada?.trim() ?? "",
+    mensais: info.mensais?.trim() ?? "",
+    reforcos: info.reforcos?.trim() ?? "",
+    valorFinal: info.valorFinal?.trim() ?? "",
+  };
+}
+
+export function paymentSummary(payment: PropertyPayment): string {
+  const lines = [
+    payment.dados.trim() ? `DADOS: ${payment.dados.trim()}` : "",
+    payment.entrada.trim() ? `ENTRADA: ${payment.entrada.trim()}` : "",
+    payment.mensais.trim() ? `MENSAIS: ${payment.mensais.trim()}` : "",
+    payment.reforcos.trim() ? `REFORÇOS: ${payment.reforcos.trim()}` : "",
+    payment.valorFinal.trim() ? `VALOR FINAL: ${payment.valorFinal.trim()}` : "",
+  ].filter(Boolean);
+  return lines.join("\n");
+}
+
+export function paymentHasText(payment: PropertyPayment): boolean {
+  return Object.values(payment).some((value) => value.trim().length > 0);
 }
 
 export type PropertySectionMeta = {

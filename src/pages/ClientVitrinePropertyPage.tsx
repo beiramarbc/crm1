@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FichaHeroVideo } from "../components/FichaHeroVideo";
+import { FichaPaymentSlot } from "../components/PaymentConditionBoard";
 import { useVitrines, type VitrineSession } from "../crm/VitrinesContext";
 import { whatsappUrl } from "../data/kanban";
 import type { Property, PropertyTabId } from "../data/properties";
@@ -178,9 +179,15 @@ export function ClientVitrinePropertyPage() {
             ))}
           </div>
         </header>
-        <div className="ficha-content">
-          <p className="ficha-content__eyebrow">{property.name}</p>
-        </div>
+        <FichaPaymentSlot
+          property={property}
+          tabId={activeTab.id}
+          fallback={
+            <div className="ficha-content">
+              <p className="ficha-content__eyebrow">{property.name}</p>
+            </div>
+          }
+        />
       </div>
 
       <nav className="client-nav" aria-label="Ações do cliente">

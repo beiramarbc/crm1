@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { FichaHeroVideo } from "../components/FichaHeroVideo";
+import { FichaPaymentSlot } from "../components/PaymentConditionBoard";
 import {
   usePresentations,
   type PresentationSession,
@@ -122,9 +123,15 @@ export function ClientPresentationVitrinePropertyPage() {
             ))}
           </div>
         </header>
-        <div className="ficha-content">
-          <p className="ficha-content__eyebrow">{property.name}</p>
-        </div>
+        <FichaPaymentSlot
+          property={property}
+          tabId={activeTab.id}
+          fallback={
+            <div className="ficha-content">
+              <p className="ficha-content__eyebrow">{property.name}</p>
+            </div>
+          }
+        />
       </div>
 
       <nav className="client-nav" aria-label="Ações do cliente">
