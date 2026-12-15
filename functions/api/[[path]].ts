@@ -1401,15 +1401,33 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return json({ url: `/api/media/${key}` }, 201);
       }
 
-      if (request.method === "GET" && id && !action) {
+      if (
+        (request.method === "GET" || request.method === "HEAD") &&
+        id &&
+        !action
+      ) {
         if (!isMediaObjectKey(id) || !env.MEDIA) {
           return bad("Arquivo não encontrado.", 404);
+        }
+        // HEAD só devolve o tamanho. O vídeo da apresentação conta os bytes
+        // contra esse número; respostas antigas em cache não trazem o cabeçalho.
+        if (request.method === "HEAD") {
+          const head = await env.MEDIA.head(id);
+          if (!head) return bad("Arquivo não encontrado.", 404);
+          const headers = new Headers();
+          head.writeHttpMetadata(headers);
+          headers.set("etag", head.httpEtag);
+          headers.set("content-length", String(head.size));
+          headers.set("x-media-size", String(head.size));
+          headers.set("cache-control", "no-store");
+          return new Response(null, { status: 200, headers });
         }
         const object = await env.MEDIA.get(id);
         if (!object) return bad("Arquivo não encontrado.", 404);
         const headers = new Headers();
         object.writeHttpMetadata(headers);
         headers.set("etag", object.httpEtag);
+        headers.set("x-media-size", String(object.size));
         headers.set(
           "cache-control",
           "public, max-age=31536000, immutable",
