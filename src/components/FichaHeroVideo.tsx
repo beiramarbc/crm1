@@ -4,17 +4,50 @@ type Props = {
   src: string;
 };
 
+/** Porcentagem já bufferizada, sempre de 1 a 100. */
+function loadedPercent(video: HTMLVideoElement): number {
+  const duration = video.duration;
+  if (!Number.isFinite(duration) || duration <= 0 || video.buffered.length === 0) {
+    return 1;
+  }
+  let end = 0;
+  for (let i = 0; i < video.buffered.length; i += 1) {
+    end = Math.max(end, video.buffered.end(i));
+  }
+  return Math.min(100, Math.max(1, Math.round((end / duration) * 100)));
+}
+
 /**
- * Vídeo da ficha: play girando no centro enquanto carrega,
- * barra embaixo para avançar e voltar, e velocidade 1x ou 2x.
+ * Vídeo da ficha: no centro, a porcentagem já carregada enquanto o arquivo
+ * chega. O botão some quando o vídeo começa. Embaixo, avançar, voltar e 1x/2x.
  */
 export function FichaHeroVideo({ src }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const startedRef = useRef(false);
   const [waiting, setWaiting] = useState(true);
+  const [loaded, setLoaded] = useState(1);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
   const [rate, setRate] = useState<1 | 2>(1);
+
+  useEffect(() => {
+    startedRef.current = false;
+    setWaiting(true);
+    setLoaded(1);
+    setDuration(0);
+    setCurrent(0);
+  }, [src]);
+
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => {
+      const video = videoRef.current;
+      if (!video || startedRef.current) return;
+      const next = loadedPercent(video);
+      setLoaded((prev) => (prev === next ? prev : next));
+    }, 120);
+    return () => window.clearInterval(timer);
+  }, [waiting, src]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -36,6 +69,7 @@ export function FichaHeroVideo({ src }: Props) {
     const video = videoRef.current;
     if (!video) return;
     if (!video.paused && video.currentTime > 0) hideWaiting();
+    if (!startedRef.current) setLoaded(loadedPercent(video));
     setCurrent(video.currentTime || 0);
     if (Number.isFinite(video.duration) && video.duration > 0) {
       setDuration(video.duration);
@@ -75,6 +109,7 @@ export function FichaHeroVideo({ src }: Props) {
         playsInline
         preload="auto"
         onLoadStart={showWaiting}
+        onProgress={onTime}
         onWaiting={showWaiting}
         onStalled={showWaiting}
         onPlaying={hideWaiting}
@@ -88,14 +123,10 @@ export function FichaHeroVideo({ src }: Props) {
           type="button"
           className="ficha-video-wait"
           onClick={startPlayback}
-          aria-label="Vídeo carregando"
+          aria-label={`Vídeo carregando, ${loaded} por cento`}
         >
           <span className="ficha-video-wait__ring" aria-hidden="true" />
-          <span className="ficha-video-wait__icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="28" height="28">
-              <path d="M9 7.2v9.6L17.2 12 9 7.2z" fill="currentColor" />
-            </svg>
-          </span>
+          <span className="ficha-video-wait__pct">{loaded}%</span>
         </button>
       ) : null}
       <div className="ficha-video-dock">

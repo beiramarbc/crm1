@@ -1895,13 +1895,19 @@ body.imoveis-gallery-dragging {
   animation: ficha-video-spin 0.85s linear infinite;
 }
 
-.ficha-video-wait__icon {
+.ficha-video-wait__pct {
   position: absolute;
   inset: 0.55rem;
   display: grid;
   place-items: center;
   border-radius: 999px;
   background: rgba(8, 16, 20, 0.55);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 @keyframes ficha-video-spin {
