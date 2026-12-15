@@ -1008,18 +1008,18 @@ body.kanban-dragging .kanban-board,
 }
 
 .imoveis-shell {
+  /* A agenda passa da altura visível e a barra cola no fim. 100dvh
+     deixava o CRM e as galerias curtos, com a faixa branca embaixo. */
   min-height: 100dvh;
-  height: 100dvh;
-  overflow: hidden;
+  min-height: calc(100lvh + env(safe-area-inset-bottom, 0px));
+  height: calc(100lvh + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-  /* Reserva justa para a barra fixa, sem desperdiçar a área útil do main */
-  padding-bottom: calc(5.05rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 5.5rem;
   color: #f4fbfd;
   background:
     radial-gradient(circle at top right, rgba(56, 178, 172, 0.18), transparent 35%),
     linear-gradient(180deg, #0b2f36 0%, #071c22 48%, #051519 100%);
-  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
 }
 
 html.keyboard-open .imoveis-shell {
@@ -4416,6 +4416,7 @@ html[data-theme="dark"] .broker-profile__file {
 /* ——— Vitrine ——— */
 .vitrine-shell {
   min-height: 100dvh;
+  min-height: calc(100lvh + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   background: #071016;
@@ -5540,11 +5541,6 @@ html[data-theme="light"] .admin-ring__track {
 /* iPhone: 100dvh abre mais curto que a tela e deixa uma faixa clara
    abaixo da barra. -webkit-fill-available preenche a altura visível. */
 @supports (-webkit-touch-callout: none) {
-  .imoveis-shell {
-    min-height: -webkit-fill-available;
-    height: -webkit-fill-available;
-  }
-
   .ficha-shell {
     min-height: -webkit-fill-available;
     height: auto;
@@ -5554,7 +5550,6 @@ html[data-theme="light"] .admin-ring__track {
   .agenda-shell,
   .admin-shell,
   .crm-shell,
-  .vitrine-shell,
   .auth-shell {
     min-height: -webkit-fill-available;
   }
