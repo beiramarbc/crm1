@@ -448,12 +448,24 @@ export function NewPropertyPage() {
                     }
                     onFocus={(e) => {
                       const el = e.currentTarget;
-                      window.requestAnimationFrame(() => {
-                        el.scrollIntoView({
-                          block: "center",
-                          behavior: "smooth",
-                        });
-                      });
+                      const scroller = el.closest(".new-property");
+                      if (!(scroller instanceof HTMLElement)) return;
+                      window.setTimeout(() => {
+                        const field = el.getBoundingClientRect();
+                        const box = scroller.getBoundingClientRect();
+                        const margin = 12;
+                        if (field.bottom > box.bottom - margin) {
+                          scroller.scrollBy({
+                            top: field.bottom - (box.bottom - margin),
+                            behavior: "smooth",
+                          });
+                        } else if (field.top < box.top + margin) {
+                          scroller.scrollBy({
+                            top: field.top - (box.top + margin),
+                            behavior: "smooth",
+                          });
+                        }
+                      }, 280);
                     }}
                   />
                 </label>

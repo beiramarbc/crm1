@@ -2201,6 +2201,14 @@ html.keyboard-open .new-property {
 .new-property__textarea {
   resize: vertical;
   min-height: 4.5rem;
+  /* 16px evita o zoom automático do iPhone, que cortava a tela ao digitar. */
+  font-size: 16px;
+  line-height: 1.4;
+  font-family: inherit;
+}
+
+.new-property__form .new-property__textarea:focus {
+  transform: none;
 }
 
 .lead-history {
