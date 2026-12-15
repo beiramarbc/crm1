@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { FichaHeroVideo } from "../components/FichaHeroVideo";
 import { useVitrines, type VitrineSession } from "../crm/VitrinesContext";
 import { whatsappUrl } from "../data/kanban";
 import type { Property, PropertyTabId } from "../data/properties";
@@ -141,15 +142,7 @@ export function ClientVitrinePropertyPage() {
         }
       >
         {activeTab.media.kind === "video" ? (
-          <video
-            className="ficha-hero__video"
-            src={activeTab.media.src}
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-          />
+          <FichaHeroVideo key={activeTab.media.src} src={activeTab.media.src} />
         ) : null}
         <div className="ficha-hero__shade" />
         <header className="ficha-top">

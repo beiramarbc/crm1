@@ -1802,6 +1802,132 @@ body.imoveis-gallery-dragging {
   pointer-events: none;
 }
 
+.ficha-video-wait {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 4.6rem;
+  height: 4.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.ficha-video-wait__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 3px solid rgba(255, 255, 255, 0.28);
+  border-top-color: #fff;
+  animation: ficha-video-spin 0.85s linear infinite;
+}
+
+.ficha-video-wait__icon {
+  position: absolute;
+  inset: 0.55rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(8, 16, 20, 0.55);
+}
+
+@keyframes ficha-video-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ficha-video-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.75rem;
+  background: rgba(4, 17, 22, 0.92);
+}
+
+.ficha-hero:has(.ficha-video-dock) .ficha-content {
+  padding-bottom: 3.15rem;
+}
+
+.ficha-video-seek {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.ficha-video-seek input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 0.35rem;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #b89a6a var(--ficha-seek, 0%),
+    rgba(255, 255, 255, 0.35) var(--ficha-seek, 0%)
+  );
+  cursor: pointer;
+  touch-action: none;
+}
+
+.ficha-video-seek input[type="range"]:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ficha-video-seek input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(184, 154, 106, 0.85);
+}
+
+.ficha-video-seek input[type="range"]::-moz-range-thumb {
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(184, 154, 106, 0.85);
+}
+
+.ficha-video-rate {
+  flex: 0 0 auto;
+  min-width: 2.6rem;
+  height: 2rem;
+  padding: 0 0.55rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ficha-video-rate[aria-pressed="true"] {
+  background: #b89a6a;
+  border-color: #b89a6a;
+  color: #1a140c;
+}
+
 .ficha-hero__shade {
   position: absolute;
   inset: 0;

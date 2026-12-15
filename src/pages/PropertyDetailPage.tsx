@@ -7,6 +7,7 @@ import {
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { FichaHeroVideo } from "../components/FichaHeroVideo";
 import type { PropertyTabId } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
 
@@ -42,7 +43,7 @@ export function PropertyDetailPage() {
   function onSwipePointerDown(event: ReactPointerEvent<HTMLElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest("a, button, .ficha-tabs")) return;
+    if (target?.closest("a, button, .ficha-tabs, .ficha-video-dock")) return;
     swipeRef.current = {
       pointerId: event.pointerId,
       x: event.clientX,
@@ -112,14 +113,7 @@ export function PropertyDetailPage() {
         onPointerCancel={onSwipePointerEnd}
       >
         {activeTab.media.kind === "video" ? (
-          <video
-            className="ficha-hero__video"
-            src={activeTab.media.src}
-            autoPlay
-            muted
-            loop
-            playsInline
-          />
+          <FichaHeroVideo key={activeTab.media.src} src={activeTab.media.src} />
         ) : null}
         <div className="ficha-hero__shade" />
 

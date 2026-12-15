@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { FichaHeroVideo } from "../components/FichaHeroVideo";
 import {
   usePresentations,
   type PresentationSession,
@@ -86,15 +87,7 @@ export function ClientPresentationVitrinePropertyPage() {
         }
       >
         {activeTab.media.kind === "video" ? (
-          <video
-            className="ficha-hero__video"
-            src={activeTab.media.src}
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-          />
+          <FichaHeroVideo key={activeTab.media.src} src={activeTab.media.src} />
         ) : null}
         <div className="ficha-hero__shade" />
         <header className="ficha-top">

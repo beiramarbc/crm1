@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { FichaHeroVideo } from "../components/FichaHeroVideo";
 import { usePresentations } from "../crm/PresentationsContext";
 import { whatsappUrl } from "../data/kanban";
 import type { Property } from "../data/properties";
@@ -142,15 +143,7 @@ export function ClientPresentationPage() {
         }
       >
         {activeTab.media.kind === "video" ? (
-          <video
-            className="ficha-hero__video"
-            src={activeTab.media.src}
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-          />
+          <FichaHeroVideo key={activeTab.media.src} src={activeTab.media.src} />
         ) : null}
         <div className="ficha-hero__shade" />
         <header className="ficha-top ficha-top--client">
