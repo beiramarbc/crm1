@@ -1637,6 +1637,104 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           201,
         );
       }
+
+      if (request.method === "PATCH" && id && id !== "reorder") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!user.canCreateProperty) {
+          return bad(
+            "Seu acesso não permite editar imóveis. Fale com o administrador.",
+            403,
+          );
+        }
+        const body = await readJson<{
+          name?: string;
+          image?: string;
+          teaserVideo?: string | null;
+          tabs?: Array<{
+            id?: string;
+            title?: string;
+            text?: string;
+            media?: { kind?: string; src?: string };
+          }>;
+        }>(request);
+        if (!body?.name?.trim() || !body.image || !body.tabs?.length) {
+          return bad("Dados do imóvel incompletos");
+        }
+        if (body.image.startsWith("data:")) {
+          return bad("Envie a foto de capa pelo campo de arquivo.");
+        }
+        if (!isPropertyMediaUrl(body.image) && !body.image.startsWith("/properties/")) {
+          return bad(
+            "Foto de capa inválida. Escolha novamente a imagem (máx. " +
+              MAX_PROPERTY_MEDIA_LABEL +
+              ").",
+          );
+        }
+        const teaserVideo =
+          typeof body.teaserVideo === "string" ? body.teaserVideo.trim() : "";
+        if (teaserVideo) {
+          if (teaserVideo.startsWith("data:")) {
+            return bad("Envie o vídeo teaser pelo campo de arquivo.");
+          }
+          if (
+            !isPropertyMediaUrl(teaserVideo) &&
+            !teaserVideo.startsWith("/properties/")
+          ) {
+            return bad(
+              "Vídeo teaser inválido. Escolha novamente o arquivo (máx. " +
+                MAX_PROPERTY_MEDIA_LABEL +
+                ").",
+            );
+          }
+        }
+        for (const tab of body.tabs) {
+          const src = tab?.media?.src;
+          if (!src) {
+            return bad(
+              `Falta a foto ou o vídeo${tab.title ? ` em ${tab.title}` : ""}.`,
+            );
+          }
+          if (src.startsWith("data:")) {
+            return bad(
+              `Envie o arquivo pelo campo de ${tab.title || "cada etapa"}, sem conteúdo embutido.`,
+            );
+          }
+          if (!isPropertyMediaUrl(src) && !src.startsWith("/properties/")) {
+            return bad(
+              `Arquivo inválido${tab.title ? ` em ${tab.title}` : ""}. Escolha outro (máx. ${MAX_PROPERTY_MEDIA_LABEL}).`,
+            );
+          }
+        }
+        const tabsJson = JSON.stringify(body.tabs);
+        try {
+          await db
+            .prepare(
+              `UPDATE properties
+               SET name = ?, image = ?, tabs_json = ?, teaser_video = ?
+               WHERE id = ?`,
+            )
+            .bind(
+              body.name.trim(),
+              body.image,
+              tabsJson,
+              teaserVideo || null,
+              id,
+            )
+            .run();
+        } catch (error) {
+          return bad(friendlyServerError(error), 500);
+        }
+        const updated = await db
+          .prepare(
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video, vitrine_json
+             FROM properties WHERE id = ?`,
+          )
+          .bind(id)
+          .first<PropertyRow>();
+        if (!updated) return bad("Imóvel não encontrado", 404);
+        return json(mapProperty(updated));
+      }
     }
 
     // ——— Leads ———

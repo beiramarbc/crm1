@@ -25,6 +25,13 @@ type NewPropertyInput = {
   tabs: PropertyTabContent[];
 };
 
+type UpdatePropertyInput = {
+  name: string;
+  image: string;
+  teaserVideo?: string | null;
+  tabs: PropertyTabContent[];
+};
+
 type PropertiesContextValue = {
   properties: Property[];
   sections: PropertySectionMeta[];
@@ -32,6 +39,7 @@ type PropertiesContextValue = {
   getProperty: (id: string) => Property | undefined;
   propertiesByZone: (zone: PropertyZone) => Property[];
   addProperty: (input: NewPropertyInput) => Promise<Property>;
+  updateProperty: (id: string, input: UpdatePropertyInput) => Promise<Property>;
   reorderZone: (
     zone: PropertyZone,
     orderedIds: string[],
@@ -104,6 +112,15 @@ export function PropertiesProvider({ children }: { children: ReactNode }) {
             ...current.filter((p) => p.id !== next.id),
             next,
           ]),
+        );
+        return next;
+      },
+      async updateProperty(id, input) {
+        const next = await api.updateProperty(id, input);
+        setProperties((current) =>
+          sortProperties(
+            current.map((item) => (item.id === next.id ? next : item)),
+          ),
         );
         return next;
       },

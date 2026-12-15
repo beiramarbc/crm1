@@ -1075,6 +1075,49 @@ html.keyboard-open .new-property--new-lead {
   flex-shrink: 0;
 }
 
+.imoveis-header--zone {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.imoveis-header--zone .imoveis-back {
+  justify-self: start;
+}
+
+.imoveis-header__edit {
+  justify-self: end;
+  min-width: 4.6rem;
+  height: 2.4rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.imoveis-header__edit.is-on {
+  background: #b89a6a;
+  color: #1a140c;
+}
+
+.imoveis-gallery-pick {
+  margin: 0.1rem 0.2rem 0.45rem;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(244, 251, 253, 0.82);
+}
+
+.imoveis-gallery.is-picking .imoveis-tile--sortable {
+  box-shadow: inset 0 0 0 2px #b89a6a;
+  border-radius: 0.85rem;
+}
+
 .imoveis-back {
   display: inline-flex;
   align-items: center;
@@ -2221,6 +2264,17 @@ html.keyboard-open .new-property {
   object-fit: cover;
   border-radius: 0.7rem;
   display: block;
+}
+
+.new-property__remove {
+  justify-self: start;
+  margin-top: 0.35rem;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  font-size: 0.78rem;
+  font-weight: 800;
 }
 
 .new-property__textarea {
@@ -4114,9 +4168,19 @@ html[data-theme="light"] .imoveis-shell--form {
 }
 
 html[data-theme="light"] .imoveis-back,
-html[data-theme="light"] .imoveis-icon-btn {
+html[data-theme="light"] .imoveis-icon-btn,
+html[data-theme="light"] .imoveis-header__edit {
   color: #0b2f36;
   background: rgba(11, 47, 54, 0.08);
+}
+
+html[data-theme="light"] .imoveis-header__edit.is-on {
+  background: #0b2f36;
+  color: #fff;
+}
+
+html[data-theme="light"] .imoveis-gallery-pick {
+  color: rgba(11, 28, 34, 0.72);
 }
 
 html[data-theme="light"] .imoveis-icon-btn.is-notify-on {

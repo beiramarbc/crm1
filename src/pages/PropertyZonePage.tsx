@@ -80,6 +80,7 @@ function slotIndexFromPoint(x: number, y: number): number | null {
 type SortablePropertyTileProps = {
   property: Property;
   draggingId: string | null;
+  chooseMode: boolean;
   onDragStart: (id: string) => void;
   onDragHover: (slotIndex: number) => void;
   onDragEnd: () => void;
@@ -89,6 +90,7 @@ type SortablePropertyTileProps = {
 function SortablePropertyTile({
   property,
   draggingId,
+  chooseMode,
   onDragStart,
   onDragHover,
   onDragEnd,
@@ -107,6 +109,8 @@ function SortablePropertyTile({
   const [dragging, setDragging] = useState(false);
   const callbacksRef = useRef({ onDragStart, onDragHover, onDragEnd, onOpen });
   callbacksRef.current = { onDragStart, onDragHover, onDragEnd, onOpen };
+  const chooseModeRef = useRef(chooseMode);
+  chooseModeRef.current = chooseMode;
   const propertyIdRef = useRef(property.id);
   propertyIdRef.current = property.id;
   const isThisDragging = draggingId === property.id;
@@ -243,6 +247,7 @@ function SortablePropertyTile({
       listeningRef.current = false;
     };
 
+    if (chooseModeRef.current) return;
     pressTimer.current = window.setTimeout(() => {
       beginDrag(clientX, clientY);
     }, LONG_PRESS_MS);
@@ -257,7 +262,11 @@ function SortablePropertyTile({
       data-property-id={property.id}
       role="button"
       tabIndex={0}
-      aria-label={`Abrir ${property.name}. Pressione e arraste para reordenar.`}
+      aria-label={
+        chooseMode
+          ? `Editar ${property.name}`
+          : `Abrir ${property.name}. Pressione e arraste para reordenar.`
+      }
       onPointerDown={onPointerDown}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -280,6 +289,7 @@ export function PropertyZonePage() {
   const { propertiesByZone, reorderZone } = useProperties();
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [orderedIds, setOrderedIds] = useState<string[]>([]);
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
   const dragOriginRef = useRef<string[]>([]);
   const draggingIdRef = useRef<string | null>(null);
@@ -313,6 +323,8 @@ export function PropertyZonePage() {
   if (authLoading) return null;
   if (!user) return <Navigate to="/login" replace />;
   if (!zoneId) return <Navigate to="/imoveis" replace />;
+
+  const canEdit = user.canCreateProperty;
 
   const title = ZONE_LABELS[zoneId];
   const activeZone = zoneId;
@@ -362,7 +374,7 @@ export function PropertyZonePage() {
 
   return (
     <div className="imoveis-shell">
-      <header className="imoveis-header">
+      <header className="imoveis-header imoveis-header--zone">
         <Link to="/imoveis" className="imoveis-back" aria-label="Voltar">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path
@@ -378,15 +390,29 @@ export function PropertyZonePage() {
         <h1 className="imoveis-header__greeting imoveis-header__greeting--center">
           {title}
         </h1>
-        <span className="imoveis-header__spacer" />
+        {canEdit ? (
+          <button
+            type="button"
+            className={`imoveis-header__edit${picking ? " is-on" : ""}`}
+            aria-pressed={picking}
+            onClick={() => setPicking((current) => !current)}
+          >
+            {picking ? "Cancelar" : "Editar"}
+          </button>
+        ) : (
+          <span className="imoveis-header__spacer" />
+        )}
       </header>
 
       <main className="imoveis-main imoveis-main--gallery">
+        {picking ? (
+          <p className="imoveis-gallery-pick">Toque no imóvel para editar</p>
+        ) : null}
         <section
           className="imoveis-section imoveis-section--gallery"
           aria-label={title}
         >
-          <div className="imoveis-gallery">
+          <div className={`imoveis-gallery${picking ? " is-picking" : ""}`}>
             <Link
               to={`/imoveis/novo?zona=${activeZone}`}
               className="imoveis-tile imoveis-tile--novo"
@@ -424,10 +450,17 @@ export function PropertyZonePage() {
                     key={property.id}
                     property={property}
                     draggingId={draggingId}
+                    chooseMode={picking}
                     onDragStart={handleDragStart}
                     onDragHover={handleDragHover}
                     onDragEnd={() => void handleDragEnd()}
-                    onOpen={(propertyId) => navigate(`/imoveis/${propertyId}`)}
+                    onOpen={(propertyId) =>
+                      navigate(
+                        picking
+                          ? `/imoveis/${propertyId}/editar`
+                          : `/imoveis/${propertyId}`,
+                      )
+                    }
                   />
                 </div>
               );

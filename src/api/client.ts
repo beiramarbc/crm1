@@ -321,6 +321,21 @@ export const api = {
     });
   },
 
+  updateProperty(
+    id: string,
+    input: {
+      name: string;
+      image: string;
+      teaserVideo?: string | null;
+      tabs: PropertyTabContent[];
+    },
+  ): Promise<Property> {
+    return request(`properties/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+
   reorderProperties(
     zone: PropertyZone,
     orderedIds: string[],
