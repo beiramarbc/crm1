@@ -1677,23 +1677,34 @@ body.imoveis-gallery-dragging {
 }
 
 .ficha-shell {
-  min-height: 100dvh;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: #041116;
-  padding-bottom: 5.5rem;
   color: #fff;
+  padding-top: constant(safe-area-inset-top);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: calc(3.7rem + constant(safe-area-inset-bottom));
+  padding-bottom: calc(3.7rem + env(safe-area-inset-bottom, 0px));
 }
 
 .ficha-shell--public {
-  padding-bottom: 0;
+  padding-bottom: constant(safe-area-inset-bottom);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .ficha-shell--client {
-  padding-bottom: 5.25rem;
   background: #000;
+  padding-bottom: calc(4.2rem + constant(safe-area-inset-bottom));
+  padding-bottom: calc(4.2rem + env(safe-area-inset-bottom, 0px));
 }
 
 .ficha-top--client {
-  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-top: 0.65rem;
 }
 
 .client-nav {
@@ -1768,11 +1779,16 @@ body.imoveis-gallery-dragging {
 
 .ficha-hero {
   position: relative;
-  min-height: 100dvh;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  background-color: #041116;
   background-size: cover;
-  background-position: center;
+  background-position: center center;
+  background-repeat: no-repeat;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   touch-action: pan-y;
 }
 
@@ -1782,6 +1798,7 @@ body.imoveis-gallery-dragging {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center center;
   pointer-events: none;
 }
 
@@ -1797,9 +1814,10 @@ body.imoveis-gallery-dragging {
 .ficha-top {
   position: relative;
   z-index: 2;
-  padding: max(0.85rem, env(safe-area-inset-top)) 0.75rem 0.5rem;
+  flex: 0 0 auto;
+  padding: 0.6rem 0.6rem 0.35rem;
   display: grid;
-  gap: 0.65rem;
+  gap: 0.5rem;
 }
 
 .ficha-back {
@@ -1819,8 +1837,8 @@ body.imoveis-gallery-dragging {
   align-items: stretch;
   gap: 0.22rem;
   width: 100%;
-  overflow: hidden;
-  padding-bottom: 0.15rem;
+  overflow: visible;
+  padding-bottom: 0.05rem;
 }
 
 .ficha-tab {
@@ -1848,25 +1866,27 @@ body.imoveis-gallery-dragging {
 .ficha-content {
   position: relative;
   z-index: 2;
+  flex: 0 0 auto;
   margin-top: auto;
-  padding: 1.25rem 1rem 1.5rem;
+  padding: 0.7rem 1.1rem 0.75rem;
+  text-align: center;
 }
 
 .ficha-content__eyebrow {
-  margin: 0 0 0.45rem;
-  font-size: 0.8rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 700;
-  opacity: 0.9;
+  opacity: 0.95;
 }
 
 .ficha-content__text {
-  margin: 0;
-  max-width: 34rem;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+  margin: 0 auto;
+  max-width: 22rem;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
 }
 
 .ficha-content__hint {

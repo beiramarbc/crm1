@@ -14,7 +14,7 @@ const SWIPE_THRESHOLD_PX = 48;
 
 export function PropertyDetailPage() {
   const { propertyId = "" } = useParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { getProperty, loading: propertiesLoading } = useProperties();
   const property = getProperty(propertyId);
   const [tabId, setTabId] = useState<PropertyTabId>("empreendimento");
@@ -67,6 +67,16 @@ export function PropertyDetailPage() {
     const start = swipeRef.current;
     if (!start || start.pointerId !== event.pointerId) return;
     swipeRef.current = null;
+  }
+
+  if (authLoading) {
+    return (
+      <div className="ficha-shell">
+        <p className="ficha-content__text" style={{ padding: "2rem" }}>
+          Carregando imóvel…
+        </p>
+      </div>
+    );
   }
 
   if (!user) {
