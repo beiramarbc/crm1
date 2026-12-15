@@ -10,17 +10,11 @@ type Props = {
  */
 export function FichaHeroVideo({ src }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const startedRef = useRef(false);
   const [waiting, setWaiting] = useState(true);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
   const [rate, setRate] = useState<1 | 2>(1);
-
-  useEffect(() => {
-    setWaiting(true);
-    setDuration(0);
-    setCurrent(0);
-    setRate(1);
-  }, [src]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -29,16 +23,19 @@ export function FichaHeroVideo({ src }: Props) {
   }, [rate, src]);
 
   function showWaiting() {
+    if (startedRef.current) return;
     setWaiting(true);
   }
 
   function hideWaiting() {
+    startedRef.current = true;
     setWaiting(false);
   }
 
   function onTime() {
     const video = videoRef.current;
     if (!video) return;
+    if (!video.paused && video.currentTime > 0) hideWaiting();
     setCurrent(video.currentTime || 0);
     if (Number.isFinite(video.duration) && video.duration > 0) {
       setDuration(video.duration);
