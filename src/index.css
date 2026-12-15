@@ -12,7 +12,8 @@
   --radius-sheet: 2.75rem;
   --radius-control: 0.9rem;
   --font: "Plus Jakarta Sans", "Segoe UI", sans-serif;
-  color-scheme: light;
+  --nav-bg: #06171c;
+  color-scheme: dark;
 }
 
 *,
@@ -21,10 +22,29 @@
   box-sizing: border-box;
 }
 
+html {
+  background: var(--nav-bg);
+}
+
+html[data-theme="light"] {
+  --nav-bg: #f4f8fa;
+  color-scheme: light;
+  background: var(--nav-bg);
+}
+
 html,
 body,
 #root {
   min-height: 100%;
+  min-height: 100dvh;
+}
+
+@supports (-webkit-touch-callout: none) {
+  html,
+  body,
+  #root {
+    min-height: -webkit-fill-available;
+  }
 }
 
 body {
@@ -32,6 +52,7 @@ body {
   font-family: var(--font);
   color: var(--text);
   background: var(--bg);
+  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }

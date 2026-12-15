@@ -22,15 +22,17 @@ export function BrokerBottomNav(props: BrokerBottomNavProps) {
     if (!nav || !viewport) return;
 
     const syncToLayoutBottom = () => {
-      // Mantém a barra no fundo do layout viewport (atrás do teclado no iOS).
+      // Com o teclado aberto, a barra fica no fundo do layout (atrás do teclado).
+      // Um deslocamento menor — a barra do Safari ou a área segura — solta a
+      // barra e deixa uma faixa clara embaixo. Nesse caso ela permanece colada.
       const offset = Math.max(
         0,
         window.innerHeight - viewport.height - viewport.offsetTop,
       );
-      nav.style.transform =
-        offset > 0 ? `translate3d(0, ${offset}px, 0)` : "";
-
       const keyboardOpen = offset > 80;
+      nav.style.transform = keyboardOpen
+        ? `translate3d(0, ${offset}px, 0)`
+        : "";
       document.documentElement.classList.toggle("keyboard-open", keyboardOpen);
       document.documentElement.style.setProperty(
         "--vv-height",

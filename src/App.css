@@ -937,11 +937,22 @@ body.kanban-dragging .kanban-board,
   align-items: end;
   gap: 0.5rem;
   padding: 0.55rem 1rem max(0.7rem, env(safe-area-inset-bottom));
-  background: #06171c;
+  background: var(--nav-bg, #06171c);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   color: #d7e6ea;
-  /* transform é aplicado via visualViewport para ficar atrás do teclado */
-  will-change: transform;
+  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
+}
+
+/* Cobre a faixa do iPhone abaixo da barra (área segura fora do 100dvh). */
+.broker-nav::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: calc(2.75rem + env(safe-area-inset-bottom, 0px));
+  background: inherit;
+  pointer-events: none;
 }
 
 .broker-nav__item {
@@ -1008,6 +1019,7 @@ body.kanban-dragging .kanban-board,
   background:
     radial-gradient(circle at top right, rgba(56, 178, 172, 0.18), transparent 35%),
     linear-gradient(180deg, #0b2f36 0%, #071c22 48%, #051519 100%);
+  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
 }
 
 html.keyboard-open .imoveis-shell {
@@ -1443,10 +1455,10 @@ body.imoveis-gallery-dragging {
   }
 
   .broker-nav {
-    left: 50%;
-    right: auto;
+    left: 0;
+    right: 0;
     width: min(100%, 48rem);
-    transform: translateX(-50%);
+    margin-inline: auto;
     border-radius: 1rem 1rem 0 0;
   }
 
@@ -1686,8 +1698,12 @@ body.imoveis-gallery-dragging {
   overscroll-behavior: none;
   background: #041116;
   color: #fff;
-  height: 100dvh;
+  /* Sem height: 100dvh: no iPhone isso deixava a ficha curta e abria
+     uma faixa clara abaixo de Imóveis / Apresentação rastreável / CRM. */
+  height: auto;
+  min-height: 100dvh;
   padding: 0;
+  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
   --ficha-nav-space: calc(3.7rem + env(safe-area-inset-bottom, 0px));
 }
 
@@ -1717,6 +1733,17 @@ body.imoveis-gallery-dragging {
   padding: 0.7rem 1rem max(0.85rem, env(safe-area-inset-bottom));
   background: #000;
   color: #fff;
+}
+
+.client-nav::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: calc(2.75rem + env(safe-area-inset-bottom, 0px));
+  background: inherit;
+  pointer-events: none;
 }
 
 .client-nav__imoveis {
@@ -5508,4 +5535,36 @@ html[data-theme="light"] .admin-chart-card {
 
 html[data-theme="light"] .admin-ring__track {
   stroke: rgba(15, 23, 42, 0.12);
+}
+
+/* iPhone: 100dvh abre mais curto que a tela e deixa uma faixa clara
+   abaixo da barra. -webkit-fill-available preenche a altura visível. */
+@supports (-webkit-touch-callout: none) {
+  .imoveis-shell {
+    min-height: -webkit-fill-available;
+    height: -webkit-fill-available;
+  }
+
+  .ficha-shell {
+    min-height: -webkit-fill-available;
+    height: auto;
+    bottom: 0;
+  }
+
+  .agenda-shell,
+  .admin-shell,
+  .crm-shell,
+  .vitrine-shell,
+  .auth-shell {
+    min-height: -webkit-fill-available;
+  }
+}
+
+.agenda-shell,
+.crm-shell,
+.admin-shell,
+.vitrine-shell,
+.auth-shell,
+.client-nav {
+  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
 }
