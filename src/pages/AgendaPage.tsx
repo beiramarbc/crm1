@@ -154,8 +154,8 @@ export function AgendaPage() {
   }
 
   function toneOf(event: AgendaEvent): BrokerTone | null {
-    if (!isGerente || brokerFilter) return null;
-    const email = event.brokerEmail?.trim().toLowerCase();
+    if (!isGerente) return null;
+    const email = (event.brokerEmail || brokerFilter || "").trim().toLowerCase();
     if (!email) return null;
     return brokerMarks[email]?.tone ?? null;
   }
