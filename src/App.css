@@ -1689,23 +1689,22 @@ body.imoveis-gallery-dragging {
 }
 
 .ficha-shell {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  /* Igual à agenda e ao CRM: a ficha fica no fluxo da página.
+     position: fixed prendia a barra acima do fim da tela do iPhone. */
+  position: relative;
   z-index: 1;
   display: flex;
   flex-direction: column;
-  /* overflow visível: o recorte prendia a barra acima do fim da tela. */
+  /* Visível: no iPhone overflow hidden recorta a barra e a faixa abaixo dela. */
   overflow: visible;
   overscroll-behavior: none;
   background: #041116;
   color: #fff;
-  /* Mesma altura cheia da agenda: passa da área visível e a barra cola. */
   min-height: 100dvh;
   min-height: calc(100lvh + env(safe-area-inset-bottom, 0px));
   height: calc(100lvh + env(safe-area-inset-bottom, 0px));
   padding: 0;
+  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
   --ficha-nav-space: calc(3.7rem + env(safe-area-inset-bottom, 0px));
 }
 
