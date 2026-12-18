@@ -41,12 +41,12 @@ export function NewClientPage() {
     setSaving(true);
     try {
       const lead = await addClient({ name, phone, campaign, columnId });
-      // createImpulso também agenda o próximo contato; o startsAt de hoje
-      // faz o card aparecer no filtro de período do Kanban.
+      // Impulso do cadastro, no horário de agora. Não tira o cliente da aba
+      // escolhida; só um impulso novo, feito pelo corretor, muda o período.
       await api.createImpulso({
         leadId: lead.id,
         startsAt: defaultCadastroImpulsoAt().toISOString(),
-        message: "Próximo contato",
+        message: "Novo cliente",
       });
       navigate(
         `/inicio?coluna=${encodeURIComponent(columnId)}&periodo=hoje`,

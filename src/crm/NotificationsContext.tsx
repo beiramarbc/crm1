@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import {
   enablePushFromBell,
+  ensureRemotePushSubscription,
   ensureServiceWorker,
   isPushPreferenceOn,
   listenServiceWorkerNotifications,
@@ -144,7 +145,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       void syncPendingNotifications();
     };
 
-    pull();
+    void ensureRemotePushSubscription().finally(pull);
     const timer = window.setInterval(pull, 20_000);
     const onFocus = () => pull();
     window.addEventListener("focus", onFocus);

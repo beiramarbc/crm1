@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { FichaPropertyVideos } from "../components/FichaHeroVideo";
+import { FichaPaymentSlot } from "../components/PaymentConditionBoard";
 import { usePresentations } from "../crm/PresentationsContext";
 import { whatsappUrl } from "../data/kanban";
 import type { Property } from "../data/properties";
@@ -141,17 +143,13 @@ export function ClientPresentationPage() {
             : undefined
         }
       >
-        {activeTab.media.kind === "video" ? (
-          <video
-            className="ficha-hero__video"
-            src={activeTab.media.src}
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-          />
-        ) : null}
+        <FichaPropertyVideos
+          key={property.id}
+          tabs={property.tabs}
+          activeSrc={
+            activeTab.media.kind === "video" ? activeTab.media.src : null
+          }
+        />
         <div className="ficha-hero__shade" />
         <header className="ficha-top ficha-top--client">
           <div className="ficha-tabs" role="tablist" aria-label="Seções">
@@ -169,6 +167,7 @@ export function ClientPresentationPage() {
             ))}
           </div>
         </header>
+        <FichaPaymentSlot property={property} tabId={activeTab.id} />
       </div>
 
       <nav className="client-nav" aria-label="Ações do cliente">

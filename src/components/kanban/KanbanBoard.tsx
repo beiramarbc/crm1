@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
+import { useAuth } from "../../auth/AuthContext";
 import {
   isAgendaScheduledImpulso,
   nextAgendaImpulso,
@@ -25,7 +26,9 @@ type ImpulsoRow = {
 const PERIOD_IDS = new Set<PeriodId>(PERIOD_OPTIONS.map((option) => option.id));
 
 export function KanbanBoard() {
-  const { leads, leadsByColumn, moveLead } = useLeads();
+  const { user, isGerente } = useAuth();
+  const { leads, leadsByColumn, moveLead, brokerFilter } = useLeads();
+  const [brokerPhotos, setBrokerPhotos] = useState<Record<string, string>>({});
   const [params] = useSearchParams();
   const boardRef = useRef<HTMLDivElement>(null);
   const rawPeriod = params.get("periodo");
@@ -45,6 +48,33 @@ export function KanbanBoard() {
     if (periodFromUrl) setPeriod(periodFromUrl);
   }, [periodFromUrl]);
 
+  useEffect(() => {
+    if (!isGerente) {
+      setBrokerPhotos({});
+      return;
+    }
+    let cancelled = false;
+    void api
+      .listBrokers()
+      .then((rows) => {
+        if (cancelled) return;
+        const next: Record<string, string> = {};
+        for (const row of rows) {
+          if (row.photoUrl) next[row.email.toLowerCase()] = row.photoUrl;
+        }
+        if (user?.email && user.photoUrl) {
+          next[user.email.toLowerCase()] = user.photoUrl;
+        }
+        setBrokerPhotos(next);
+      })
+      .catch(() => {
+        if (!cancelled) setBrokerPhotos({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isGerente, user?.email, user?.photoUrl]);
+
   const onMoveLead = useCallback(
     async (leadId: number, columnId: ColumnId) => {
       await moveLead(leadId, columnId);
@@ -55,7 +85,7 @@ export function KanbanBoard() {
   useEffect(() => {
     let cancelled = false;
     void api
-      .listImpulsos()
+      .listImpulsos(undefined, brokerFilter)
       .then((rows) => {
         if (cancelled) return;
         setImpulsos(
@@ -74,7 +104,7 @@ export function KanbanBoard() {
     return () => {
       cancelled = true;
     };
-  }, [leads]);
+  }, [leads, brokerFilter]);
 
   const nextImpulsoByLead = useMemo(() => {
     const byLead = new Map<number, ImpulsoRow[]>();
@@ -175,6 +205,7 @@ export function KanbanBoard() {
             leads={visibleLeadsByColumn.get(column.id) ?? []}
             impulsoCount={impulsoCountByColumn.get(column.id) ?? 0}
             boardPeriod={period}
+            brokerPhotos={isGerente ? brokerPhotos : undefined}
             onMoveLead={onMoveLead}
           />
         ))}

@@ -24,6 +24,7 @@ import { HomePage } from "./pages/HomePage";
 import { LeadHistoryPage } from "./pages/LeadHistoryPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewClientPage } from "./pages/NewClientPage";
+import { EditPropertyPage } from "./pages/EditPropertyPage";
 import { NewPropertyPage } from "./pages/NewPropertyPage";
 import { PresentationSendPage } from "./pages/PresentationSendPage";
 import { PropertiesHomePage } from "./pages/PropertiesHomePage";
@@ -68,6 +69,10 @@ export default function App() {
                       <Route path="/acesso/:token" element={<BrokerAccessPage />} />
                       <Route path="/imoveis" element={<PropertiesHomePage />} />
                       <Route path="/imoveis/novo" element={<NewPropertyPage />} />
+                      <Route
+                        path="/imoveis/:propertyId/editar"
+                        element={<EditPropertyPage />}
+                      />
                       <Route
                         path="/imoveis/zona/:zoneId"
                         element={<PropertyZonePage />}

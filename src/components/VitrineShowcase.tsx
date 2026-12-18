@@ -5,10 +5,12 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { PaymentConditionBoard } from "./PaymentConditionBoard";
 import {
   DEFAULT_VITRINE_INFO,
   PROPERTY_SECTIONS_META,
   normalizeVitrineInfo,
+  paymentFromProperty,
   type Property,
   type PropertyZone,
 } from "../data/properties";
@@ -163,6 +165,7 @@ export function VitrineShowcase({
 
   const active = zoneProperties[index] ?? null;
   const info = normalizeVitrineInfo(active?.vitrine ?? DEFAULT_VITRINE_INFO);
+  const payment = active ? paymentFromProperty(active) : null;
 
   useEffect(() => {
     onActivePropertyChange?.(active);
@@ -255,12 +258,33 @@ export function VitrineShowcase({
   return (
     <div className="vitrine-shell">
       <header className="vitrine-top">
-        <div className="vitrine-logo" aria-label="Beira Mar BC">
-          <LogoMark />
-          <span className="vitrine-logo__text">
-            BEIRA MAR BC
-            <small>IMOBILIÁRIA</small>
-          </span>
+        <div className="vitrine-top__brand">
+          {onBack ? (
+            <button
+              type="button"
+              className="vitrine-icon-btn"
+              aria-label="Voltar"
+              onClick={onBack}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path
+                  d="M15.5 5.5 9 12l6.5 6.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          ) : null}
+          <div className="vitrine-logo" aria-label="Beira Mar BC">
+            <LogoMark />
+            <span className="vitrine-logo__text">
+              BEIRA MAR BC
+              <small>IMOBILIÁRIA</small>
+            </span>
+          </div>
         </div>
         <div className="vitrine-top__actions">
           <button
@@ -374,31 +398,41 @@ export function VitrineShowcase({
               )}
             </button>
 
-            <div className="vitrine-meta">
-              <h1 className="vitrine-meta__name">{active.name}</h1>
-              <p className="vitrine-meta__specs">
-                <span>{info.suites} suítes</span>
-                <span aria-hidden="true">·</span>
-                <span>{info.vagas} vagas</span>
-                <span aria-hidden="true">·</span>
-                <span>{info.areaM2} m²</span>
-              </p>
-            </div>
+            {payment ? (
+              <PaymentConditionBoard
+                title={active.name}
+                payment={payment}
+                variant="panel"
+              />
+            ) : (
+              <>
+                <div className="vitrine-meta">
+                  <h1 className="vitrine-meta__name">{active.name}</h1>
+                  <p className="vitrine-meta__specs">
+                    <span>{info.suites} suítes</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{info.vagas} vagas</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{info.areaM2} m²</span>
+                  </p>
+                </div>
 
-            <div className="vitrine-bands" aria-label="Condições">
-              <div className="vitrine-band">
-                <span>Entrada</span>
-                <strong>{info.entrada}</strong>
-              </div>
-              <div className="vitrine-band">
-                <span>Mensais</span>
-                <strong>{info.mensais}</strong>
-              </div>
-              <div className="vitrine-band">
-                <span>Semestrais</span>
-                <strong>{info.semestrais}</strong>
-              </div>
-            </div>
+                <div className="vitrine-bands" aria-label="Condições">
+                  <div className="vitrine-band">
+                    <span>Entrada</span>
+                    <strong>{info.entrada}</strong>
+                  </div>
+                  <div className="vitrine-band">
+                    <span>Mensais</span>
+                    <strong>{info.mensais}</strong>
+                  </div>
+                  <div className="vitrine-band">
+                    <span>Semestrais</span>
+                    <strong>{info.semestrais}</strong>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="vitrine-pager">
               <button

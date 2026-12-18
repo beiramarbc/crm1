@@ -103,7 +103,7 @@ export async function sendWebPushToBroker(
     };
     try {
       const init = await buildPushPayload(
-        { data: payloadJson, options: { ttl: 60 * 60 } },
+        { data: payloadJson, options: { ttl: 60 * 60 * 12, urgency: "high" } },
         subscription,
         vapid,
       );
@@ -175,38 +175,65 @@ export async function resolveNotificationUrl(
   return "/inicio";
 }
 
+/**
+ * Impulso de agenda, com data e horário escolhidos.
+ * Cadastro automático e registro de compartilhamento não são lembrete.
+ */
+function isScheduledReminder(message: string): boolean {
+  const text = message.trim();
+  if (!text) return false;
+  if (text === "Próximo contato" || text === "Novo cliente") return false;
+  if (text.startsWith("Apresentação compartilhada:")) return false;
+  if (text.startsWith("Vitrine compartilhada:")) return false;
+  return true;
+}
+
 /** Dispara avisos de impulsos já vencidos e ainda não notificados. */
 export async function tickDueImpulsos(
   db: D1Database,
   env: PushEnv,
   brokerEmail?: string,
 ): Promise<number> {
-  const now = new Date().toISOString();
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  // Não dispara o histórico antigo no primeiro minuto do relógio.
+  // Um atraso de até 12 horas ainda chega; o horário futuro espera a hora certa.
+  const notBefore = new Date(nowDate.getTime() - 12 * 60 * 60 * 1000).toISOString();
+  const reminderSql = `
+         AND TRIM(i.message) NOT IN ('Próximo contato', 'Novo cliente')
+         AND i.message NOT LIKE 'Apresentação compartilhada:%'
+         AND i.message NOT LIKE 'Vitrine compartilhada:%'`;
   const sql = brokerEmail
     ? `SELECT i.id, i.broker_email, i.message, i.lead_id, l.name AS lead_name
        FROM impulsos i
        LEFT JOIN leads l ON l.id = i.lead_id
-       WHERE i.notified_at IS NULL AND i.starts_at <= ?
+       WHERE i.notified_at IS NULL
+         AND i.starts_at <= ?
+         AND i.starts_at >= ?
          AND i.broker_email = ?
+         ${reminderSql}
        ORDER BY i.starts_at ASC
        LIMIT 40`
     : `SELECT i.id, i.broker_email, i.message, i.lead_id, l.name AS lead_name
        FROM impulsos i
        LEFT JOIN leads l ON l.id = i.lead_id
-       WHERE i.notified_at IS NULL AND i.starts_at <= ?
+       WHERE i.notified_at IS NULL
+         AND i.starts_at <= ?
+         AND i.starts_at >= ?
+         ${reminderSql}
        ORDER BY i.starts_at ASC
        LIMIT 40`;
 
   const stmt = db.prepare(sql);
   const rows = brokerEmail
-    ? await stmt.bind(now, brokerEmail.toLowerCase()).all<{
+    ? await stmt.bind(now, notBefore, brokerEmail.toLowerCase()).all<{
         id: string;
         broker_email: string;
         message: string;
         lead_id: number | null;
         lead_name: string | null;
       }>()
-    : await stmt.bind(now).all<{
+    : await stmt.bind(now, notBefore).all<{
         id: string;
         broker_email: string;
         message: string;
@@ -216,6 +243,7 @@ export async function tickDueImpulsos(
 
   let count = 0;
   for (const row of rows.results ?? []) {
+    if (!isScheduledReminder(row.message)) continue;
     const leadName = row.lead_name?.trim() || "Cliente";
     const action = row.message?.trim() || "Impulso agendado";
     await notifyBroker(db, env, {

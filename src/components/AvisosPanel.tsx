@@ -7,6 +7,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import type { AgendaEvent } from "../agenda/AgendaContext";
+import type { BrokerTone } from "../agenda/brokerColors";
 
 function startOfDay(date: Date): Date {
   const d = new Date(date);
@@ -41,19 +42,6 @@ function formatDayLabel(iso: string): string {
     .toLowerCase();
 }
 
-function taskLabel(event: AgendaEvent): string {
-  const campaign = event.campaign?.trim();
-  if (
-    campaign &&
-    !/^meta(\s+ads)?$/i.test(campaign) &&
-    !/^instagram$/i.test(campaign) &&
-    !/^site$/i.test(campaign)
-  ) {
-    return campaign;
-  }
-  return "Próximo contato";
-}
-
 /** Todas as tarefas futuras, da mais próxima à mais distante. */
 export function upcomingAgendaAvisos(events: AgendaEvent[]): AgendaEvent[] {
   const now = Date.now() - 60_000;
@@ -70,20 +58,24 @@ export function formatAvisoLine(event: AgendaEvent): string {
     formatDayLabel(event.startsAt),
     formatHourLabel(event.startsAt),
     event.title.trim(),
-    taskLabel(event),
   ].join(", ");
 }
 
 type AvisosPanelProps = {
   events: AgendaEvent[];
   className?: string;
+  toneFor?: (event: AgendaEvent) => BrokerTone | null;
 };
 
 const HANDLE_HEIGHT_PX = 30;
 const DRAG_THRESHOLD_PX = 6;
 const CRM_HOJE_HREF = "/inicio?periodo=hoje";
 
-export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
+export function AvisosPanel({
+  events,
+  className = "",
+  toneFor,
+}: AvisosPanelProps) {
   const navigate = useNavigate();
   const upcoming = upcomingAgendaAvisos(events);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -233,13 +225,19 @@ export function AvisosPanel({ events, className = "" }: AvisosPanelProps) {
             onPointerCancel={onListPointerUp}
           >
             <ul className="imoveis-notes__list">
-              {upcoming.map((event) => (
-                <li key={event.id}>
-                  <span className="imoveis-notes__item imoveis-notes__item--row">
-                    {formatAvisoLine(event)}
-                  </span>
-                </li>
-              ))}
+              {upcoming.map((event) => {
+                const tone = toneFor?.(event) ?? null;
+                return (
+                  <li
+                    key={event.id}
+                    className={tone ? `imoveis-notes__tone--${tone}` : undefined}
+                  >
+                    <span className="imoveis-notes__item imoveis-notes__item--row">
+                      {formatAvisoLine(event)}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
           <button

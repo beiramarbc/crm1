@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { FichaPropertyVideos } from "../components/FichaHeroVideo";
+import { FichaPaymentSlot } from "../components/PaymentConditionBoard";
 import { useVitrines, type VitrineSession } from "../crm/VitrinesContext";
 import { whatsappUrl } from "../data/kanban";
 import type { Property, PropertyTabId } from "../data/properties";
@@ -140,17 +142,13 @@ export function ClientVitrinePropertyPage() {
             : undefined
         }
       >
-        {activeTab.media.kind === "video" ? (
-          <video
-            className="ficha-hero__video"
-            src={activeTab.media.src}
-            autoPlay
-            muted
-            loop
-            playsInline
-            controls
-          />
-        ) : null}
+        <FichaPropertyVideos
+          key={property.id}
+          tabs={property.tabs}
+          activeSrc={
+            activeTab.media.kind === "video" ? activeTab.media.src : null
+          }
+        />
         <div className="ficha-hero__shade" />
         <header className="ficha-top">
           <Link
@@ -185,9 +183,15 @@ export function ClientVitrinePropertyPage() {
             ))}
           </div>
         </header>
-        <div className="ficha-content">
-          <p className="ficha-content__eyebrow">{property.name}</p>
-        </div>
+        <FichaPaymentSlot
+          property={property}
+          tabId={activeTab.id}
+          fallback={
+            <div className="ficha-content">
+              <p className="ficha-content__eyebrow">{property.name}</p>
+            </div>
+          }
+        />
       </div>
 
       <nav className="client-nav" aria-label="Ações do cliente">

@@ -7,6 +7,8 @@ import {
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
+import { FichaPropertyVideos } from "../components/FichaHeroVideo";
+import { FichaPaymentSlot } from "../components/PaymentConditionBoard";
 import type { PropertyTabId } from "../data/properties";
 import { useProperties } from "../properties/PropertiesContext";
 
@@ -14,7 +16,7 @@ const SWIPE_THRESHOLD_PX = 48;
 
 export function PropertyDetailPage() {
   const { propertyId = "" } = useParams();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const { getProperty, loading: propertiesLoading } = useProperties();
   const property = getProperty(propertyId);
   const [tabId, setTabId] = useState<PropertyTabId>("empreendimento");
@@ -42,7 +44,7 @@ export function PropertyDetailPage() {
   function onSwipePointerDown(event: ReactPointerEvent<HTMLElement>) {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest("a, button, .ficha-tabs")) return;
+    if (target?.closest("a, button, .ficha-tabs, .ficha-video-dock")) return;
     swipeRef.current = {
       pointerId: event.pointerId,
       x: event.clientX,
@@ -67,6 +69,16 @@ export function PropertyDetailPage() {
     const start = swipeRef.current;
     if (!start || start.pointerId !== event.pointerId) return;
     swipeRef.current = null;
+  }
+
+  if (authLoading) {
+    return (
+      <div className="ficha-shell">
+        <p className="ficha-content__text" style={{ padding: "2rem" }}>
+          Carregando imóvel…
+        </p>
+      </div>
+    );
   }
 
   if (!user) {
@@ -101,16 +113,13 @@ export function PropertyDetailPage() {
         onPointerUp={onSwipePointerEnd}
         onPointerCancel={onSwipePointerEnd}
       >
-        {activeTab.media.kind === "video" ? (
-          <video
-            className="ficha-hero__video"
-            src={activeTab.media.src}
-            autoPlay
-            muted
-            loop
-            playsInline
-          />
-        ) : null}
+        <FichaPropertyVideos
+          key={property.id}
+          tabs={property.tabs}
+          activeSrc={
+            activeTab.media.kind === "video" ? activeTab.media.src : null
+          }
+        />
         <div className="ficha-hero__shade" />
 
         <header className="ficha-top">
@@ -142,10 +151,16 @@ export function PropertyDetailPage() {
           </div>
         </header>
 
-        <div className="ficha-content">
-          <p className="ficha-content__eyebrow">{property.name}</p>
-          <p className="ficha-content__text">{activeTab.text}</p>
-        </div>
+        <FichaPaymentSlot
+          property={property}
+          tabId={activeTab.id}
+          fallback={
+            <div className="ficha-content">
+              <p className="ficha-content__eyebrow">{property.name}</p>
+              <p className="ficha-content__text">{activeTab.text}</p>
+            </div>
+          }
+        />
       </div>
 
       <BrokerBottomNav

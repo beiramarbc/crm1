@@ -8,24 +8,30 @@ export const PERIOD_OPTIONS: Array<{ id: PeriodId; label: string }> = [
   { id: "60", label: "60 dias" },
 ];
 
-function startOfDay(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
+const SAO_PAULO = "America/Sao_Paulo";
+
+/** Dia civil em America/Sao_Paulo, no formato YYYY-MM-DD. */
+export function saoPauloDay(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: SAO_PAULO,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
 }
 
-function addDays(date: Date, days: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
+function addDays(day: string, days: number): string {
+  const [year, month, date] = day.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, date + days));
+  return next.toISOString().slice(0, 10);
 }
 
-/** Inclusive calendar-day window for the selected period. */
+/** Inclusive calendar-day window for the selected period, in Sao Paulo. */
 export function periodWindow(
   period: PeriodId,
   now = new Date(),
-): { start: Date; end: Date } {
-  const today = startOfDay(now);
+): { start: string; end: string } {
+  const today = saoPauloDay(now);
   if (period === "hoje") {
     return { start: today, end: today };
   }
@@ -42,10 +48,11 @@ export function isImpulsoInPeriod(
   period: PeriodId,
   now = new Date(),
 ): boolean {
-  const day = startOfDay(new Date(startsAt));
-  if (Number.isNaN(day.getTime())) return false;
+  const instant = new Date(startsAt);
+  if (Number.isNaN(instant.getTime())) return false;
+  const day = saoPauloDay(instant);
   const { start, end } = periodWindow(period, now);
-  return day.getTime() >= start.getTime() && day.getTime() <= end.getTime();
+  return day >= start && day <= end;
 }
 
 /** Card aparece se o próximo impulso da agenda cai no período selecionado. */

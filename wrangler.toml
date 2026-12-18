@@ -20,10 +20,12 @@ binding = "MEDIA"
 bucket_name = "beiramarbc-midia"
 
 # Variáveis (também dá para definir no Dashboard → Settings → Environment variables):
-# GERENTE_EMAIL = maicon@beiramarbc.com.br
 # GERENTE_PASSWORD = (senha secreta — marcar como Encrypt / Secret)
-# VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / VAPID_SUBJECT — Web Push (sino)
-# Locais: arquivo .dev.vars (não commitado). Remoto: Secrets no Dashboard.
-# [vars]
-# GERENTE_EMAIL = "maicon@beiramarbc.com.br"
-# VAPID_PUBLIC_KEY = "..."
+# VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY — segredos do Web Push, só no Dashboard
+# CRON_SECRET — segredo do relógio de impulsos, só no Dashboard
+# Locais: arquivo .dev.vars (não commitado).
+
+[vars]
+GERENTE_EMAIL = "maicon@beiramarbc.com.br"
+NODE_VERSION = "22"
+VAPID_SUBJECT = "mailto:maicon@beiramarbc.com.br"

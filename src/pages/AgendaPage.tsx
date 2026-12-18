@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { useAgenda, type AgendaEvent } from "../agenda/AgendaContext";
+import type { BrokerTone } from "../agenda/brokerColors";
+import { upcomingBrokerAvisos } from "../agenda/crmAvisos";
+import { useBrokerMarks } from "../agenda/useBrokerMarks";
 import { useAuth } from "../auth/AuthContext";
+import { AvisosPanel } from "../components/AvisosPanel";
 import { BrokerBottomNav } from "../components/BrokerBottomNav";
 import { BrokerScopeFilter } from "../components/BrokerScopeFilter";
 import { CrmNavChips } from "../components/CrmNavChips";
 import { ImpulsoComposer } from "../components/ImpulsoComposer";
+import { ProfileIconButton } from "../components/ProfileIconButton";
 import { ThemeToggleButton } from "../components/ThemeToggleButton";
 import { useNotifications } from "../crm/NotificationsContext";
 
@@ -68,9 +73,11 @@ function buildMonthCells(cursor: Date): Date[] {
 }
 
 export function AgendaPage() {
-  const { user, loading: authLoading } = useAuth();
-  const { events, eventsOnDay, refresh } = useAgenda();
-  const { unreadCount, notifications, markAllRead } = useNotifications();
+  const { user, loading: authLoading, isGerente } = useAuth();
+  const { events, eventsOnDay, refresh, brokerFilter } = useAgenda();
+  const brokerMarks = useBrokerMarks();
+  const { unreadCount, markAllRead } = useNotifications();
+  const avisos = useMemo(() => upcomingBrokerAvisos(events), [events]);
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const highlightId = params.get("destaque");
@@ -91,7 +98,6 @@ export function AgendaPage() {
   const [view, setView] = useState<CalendarView>(initialView);
   const [cursor, setCursor] = useState(() => new Date());
   const [dayFocus, setDayFocus] = useState<Date | null>(null);
-  const [showNotes, setShowNotes] = useState(false);
   const [composer, setComposer] = useState<{ day: Date; hour: number } | null>(
     null,
   );
@@ -135,10 +141,9 @@ export function AgendaPage() {
     return <Navigate to="/login" replace />;
   }
 
-  const displayName = [user.firstName, user.lastName].filter(Boolean).join(" ");
-  const greetingName =
-    (displayName || user.firstName || "corretor").charAt(0).toUpperCase() +
-    (displayName || user.firstName || "corretor").slice(1);
+  const rawName = user.firstName?.trim() || "corretor";
+  const firstName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+  const badgeCount = unreadCount > 0 ? 1 : 0;
 
   function shiftMonth(delta: number) {
     setCursor((current) => {
@@ -148,12 +153,20 @@ export function AgendaPage() {
     });
   }
 
+  function toneOf(event: AgendaEvent): BrokerTone | null {
+    if (!isGerente) return null;
+    const email = (event.brokerEmail || brokerFilter || "").trim().toLowerCase();
+    if (!email) return null;
+    return brokerMarks[email]?.tone ?? null;
+  }
+
   function renderEventChip(event: AgendaEvent, compact = true) {
     const highlighted = event.id === highlightId;
+    const tone = toneOf(event);
     return (
       <div
         key={event.id}
-        className={`agenda-chip ${highlighted ? "is-highlight" : ""}`}
+        className={`agenda-chip${tone ? ` agenda-chip--${tone}` : ""}${highlighted ? " is-highlight" : ""}`}
         title={`${event.title} · ${formatHour(event.startsAt)}`}
       >
         {compact
@@ -165,70 +178,69 @@ export function AgendaPage() {
 
   return (
     <div className="agenda-shell">
-      <header className="agenda-header">
-        <div className="agenda-header__row">
-          <h1 className="agenda-header__greeting">Olá, {greetingName}</h1>
-          <div className="agenda-header__actions">
-            <button
-              type="button"
-              className="imoveis-icon-btn"
-              aria-label="Notificações"
-              onClick={() => {
-                setShowNotes((open) => !open);
-                if (!showNotes) markAllRead();
-              }}
-            >
+      <header className="imoveis-header">
+        <h1 className="imoveis-header__greeting">Olá, {firstName}</h1>
+        <div className="imoveis-header__actions">
+          {isGerente ? (
+            <Link to="/admin" className="imoveis-icon-btn" aria-label="Admin">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                 <path
-                  d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M10 18.5a2 2 0 0 0 4 0"
+                  d="M4 7.5h16M4 12h16M4 16.5h10"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.8"
                   strokeLinecap="round"
                 />
               </svg>
-              {unreadCount > 0 ? (
-                <span className="imoveis-icon-btn__badge">1</span>
-              ) : (
-                <span className="imoveis-icon-btn__dot" aria-hidden="true" />
-              )}
-            </button>
-            <button type="button" className="imoveis-icon-btn" aria-label="Novo">
-              +
-            </button>
-            <ThemeToggleButton />
-          </div>
+            </Link>
+          ) : null}
+          <ThemeToggleButton />
+          <button
+            type="button"
+            className="imoveis-icon-btn"
+            aria-label="Notificações"
+            onClick={() => markAllRead()}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path
+                d="M6 9.5a6 6 0 0 1 12 0c0 5 1.5 6.5 1.5 6.5H4.5S6 14.5 6 9.5z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M10 18.5a2 2 0 0 0 4 0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            {badgeCount > 0 ? (
+              <span className="imoveis-icon-btn__badge">
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            ) : null}
+          </button>
+          <ProfileIconButton />
         </div>
+      </header>
 
+      <AvisosPanel
+        events={avisos}
+        toneFor={(event) => {
+          if (!isGerente) return null;
+          const email = event.brokerEmail?.trim().toLowerCase() ?? "";
+          return email ? brokerMarks[email]?.tone ?? null : null;
+        }}
+      />
+
+      <div className="agenda-header">
         <CrmNavChips active="agenda" />
         <BrokerScopeFilter />
         <p className="agenda-header__edition">Edição</p>
-      </header>
-
-      {showNotes ? (
-        <div className="imoveis-notes agenda-notes">
-          <h2>Avisos</h2>
-          {notifications.length === 0 ? (
-            <p>Nenhum aviso ainda.</p>
-          ) : (
-            <ul>
-              {notifications.slice(0, 6).map((note) => (
-                <li key={note.id}>
-                  <strong>{note.title}</strong>
-                  <span>{note.body}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : null}
+      </div>
 
       {focusEvent ? (
         <div className="agenda-banner">
@@ -319,11 +331,17 @@ export function AgendaPage() {
                   >
                     <span className="agenda-daygrid__hour">{label}</span>
                     <span className="agenda-daygrid__slot">
-                      {slotEvents.map((event) => (
-                        <span key={event.id} className="agenda-daygrid__event">
-                          {event.title}
-                        </span>
-                      ))}
+                      {slotEvents.map((event) => {
+                        const tone = toneOf(event);
+                        return (
+                          <span
+                            key={event.id}
+                            className={`agenda-daygrid__event${tone ? ` agenda-daygrid__event--${tone}` : ""}`}
+                          >
+                            {event.title}
+                          </span>
+                        );
+                      })}
                     </span>
                   </button>
                 );

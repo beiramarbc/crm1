@@ -3,7 +3,7 @@ export function isAgendaScheduledImpulso(row: {
   message: string;
 }): boolean {
   const message = row.message.trim();
-  if (message === "Próximo contato") return false;
+  if (message === "Próximo contato" || message === "Novo cliente") return false;
   if (message.startsWith("Apresentação compartilhada:")) return false;
   if (message.startsWith("Vitrine compartilhada:")) return false;
   return true;

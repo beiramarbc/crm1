@@ -20,6 +20,7 @@ import {
   newMediaKey,
   validatePropertyMediaFile,
 } from "../_lib/mediaStore";
+import { handleChunkedPropertyMedia } from "../_lib/propertyMediaUpload";
 import {
   getVapidKeys,
   notifyBroker,
@@ -35,6 +36,7 @@ type Env = {
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT?: string;
+  CRON_SECRET?: string;
 };
 
 type LeadRow = {
@@ -143,6 +145,75 @@ function bad(message: string, status = 400): Response {
   return json({ error: message }, status);
 }
 
+/** Intervalo único de bytes; vários intervalos ou lixo = arquivo inteiro. */
+function parseByteRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | "unsatisfiable" | null {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
+  if (!match) return null;
+  const startRaw = match[1] ?? "";
+  const endRaw = match[2] ?? "";
+  if (startRaw === "" && endRaw === "") return "unsatisfiable";
+  if (size <= 0) return "unsatisfiable";
+  if (startRaw === "") {
+    const suffix = Number(endRaw);
+    if (!Number.isFinite(suffix) || suffix <= 0) return "unsatisfiable";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(startRaw);
+  const end = endRaw === "" ? size - 1 : Number(endRaw);
+  if (!Number.isFinite(start) || start < 0 || start >= size) {
+    return "unsatisfiable";
+  }
+  if (!Number.isFinite(end) || end < start) return "unsatisfiable";
+  return { start, end: Math.min(end, size - 1) };
+}
+
+async function servePropertyMedia(
+  request: Request,
+  media: R2Bucket,
+  key: string,
+): Promise<Response> {
+  const head = await media.head(key);
+  if (!head) return bad("Arquivo não encontrado.", 404);
+
+  const range = parseByteRange(request.headers.get("Range"), head.size);
+  if (range === "unsatisfiable") {
+    return new Response(null, {
+      status: 416,
+      headers: {
+        "content-range": `bytes */${head.size}`,
+        "accept-ranges": "bytes",
+        "x-media-size": String(head.size),
+      },
+    });
+  }
+
+  const object = range
+    ? await media.get(key, {
+        range: { offset: range.start, length: range.end - range.start + 1 },
+      })
+    : await media.get(key);
+  if (!object) return bad("Arquivo não encontrado.", 404);
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+  headers.set("x-media-size", String(head.size));
+  headers.set("accept-ranges", "bytes");
+  headers.set("cache-control", "public, max-age=31536000, immutable");
+  if (range) {
+    const length = range.end - range.start + 1;
+    headers.set("content-range", `bytes ${range.start}-${range.end}/${head.size}`);
+    headers.set("content-length", String(length));
+    return new Response(object.body, { status: 206, headers });
+  }
+  headers.set("content-length", String(head.size));
+  return new Response(object.body, { headers });
+}
+
 async function readJson<T>(request: Request): Promise<T | null> {
   try {
     return (await request.json()) as T;
@@ -163,6 +234,13 @@ function newId(prefix: string): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
   return `${prefix}-${hex}`;
+}
+
+/** O cadastro automático antigo usava "Próximo contato". O texto oficial é "Novo cliente". */
+function normalizeCadastroImpulsoMessage(message: string): string {
+  const trimmed = message.trim();
+  if (trimmed === "Próximo contato") return "Novo cliente";
+  return trimmed;
 }
 
 function mapLead(row: LeadRow, history: HistoryRow[] = []) {
@@ -198,6 +276,56 @@ function mapLead(row: LeadRow, history: HistoryRow[] = []) {
   };
 }
 
+function clipPaymentText(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, 160) : "";
+}
+
+type PaymentInput = {
+  dados: string;
+  entrada: string;
+  mensais: string;
+  reforcos: string;
+  valorFinal: string;
+};
+
+function readPayment(raw: unknown): PaymentInput | null {
+  if (!raw || typeof raw !== "object") return null;
+  const data = raw as Record<string, unknown>;
+  return {
+    dados: clipPaymentText(data.dados),
+    entrada: clipPaymentText(data.entrada),
+    mensais: clipPaymentText(data.mensais),
+    reforcos: clipPaymentText(data.reforcos),
+    valorFinal: clipPaymentText(data.valorFinal),
+  };
+}
+
+function vitrineJsonWithPayment(
+  payment: PaymentInput,
+  previousRaw?: string | null,
+): string {
+  const previous =
+    previousRaw && previousRaw.trim()
+      ? (safeJson(previousRaw, {}) as Record<string, unknown>)
+      : {};
+  const keep = (key: string, fallback: string) => {
+    const value = previous[key];
+    return typeof value === "string" && value.trim() ? value.trim() : fallback;
+  };
+  return JSON.stringify({
+    suites: keep("suites", "3"),
+    vagas: keep("vagas", "2"),
+    areaM2: keep("areaM2", "120"),
+    semestrais: keep("semestrais", "R$ 45 mil"),
+    entrada: payment.entrada,
+    mensais: payment.mensais,
+    dados: payment.dados,
+    reforcos: payment.reforcos,
+    valorFinal: payment.valorFinal,
+    paymentSet: true,
+  });
+}
+
 function normalizeVitrineInfo(raw: unknown) {
   const defaults = {
     suites: "3",
@@ -209,6 +337,7 @@ function normalizeVitrineInfo(raw: unknown) {
   };
   const data =
     raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const paymentSet = data.paymentSet === true;
   const pick = (key: keyof typeof defaults) => {
     const value = data[key];
     return typeof value === "string" && value.trim()
@@ -219,9 +348,13 @@ function normalizeVitrineInfo(raw: unknown) {
     suites: pick("suites"),
     vagas: pick("vagas"),
     areaM2: pick("areaM2"),
-    entrada: pick("entrada"),
-    mensais: pick("mensais"),
+    entrada: paymentSet ? clipPaymentText(data.entrada) : pick("entrada"),
+    mensais: paymentSet ? clipPaymentText(data.mensais) : pick("mensais"),
     semestrais: pick("semestrais"),
+    dados: clipPaymentText(data.dados),
+    reforcos: clipPaymentText(data.reforcos),
+    valorFinal: clipPaymentText(data.valorFinal),
+    paymentSet,
   };
 }
 
@@ -293,6 +426,32 @@ async function requireUser(
 
 function isGerente(user: SessionUser): boolean {
   return user.role === "gerente";
+}
+
+/** Corretor só vê o próprio CRM. Gerente, sem filtro, vê o time inteiro. */
+function scopedBrokerEmail(
+  user: SessionUser,
+  requested: string | null | undefined,
+): string | null {
+  if (!isGerente(user)) return user.email;
+  const email = requested?.trim().toLowerCase() ?? "";
+  return email || null;
+}
+
+async function ownerEmailForWrite(
+  db: D1Database,
+  user: SessionUser,
+  requested: string | null | undefined,
+): Promise<string | Response> {
+  if (!isGerente(user)) return user.email;
+  const email = requested?.trim().toLowerCase() ?? "";
+  if (!email) return user.email;
+  const row = await db
+    .prepare(`SELECT email FROM brokers WHERE email = ?`)
+    .bind(email)
+    .first<{ email: string }>();
+  if (!row) return bad("Corretor não encontrado", 404);
+  return row.email;
 }
 
 async function loadLeads(db: D1Database, user: SessionUser, brokerFilter?: string | null) {
@@ -837,11 +996,14 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       if (id === "photo" && request.method === "GET") {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
+        const requested = url.searchParams.get("v")?.trim().toLowerCase() ?? "";
+        const email =
+          isGerente(user) && requested.includes("@") ? requested : user.email;
         const row = await db
           .prepare(
             `SELECT photo_data, photo_mime FROM brokers WHERE email = ?`,
           )
-          .bind(user.email)
+          .bind(email)
           .first<{ photo_data: string | null; photo_mime: string | null }>();
         if (!row?.photo_data || !row.photo_mime) {
           return bad("Foto não encontrada", 404);
@@ -1323,6 +1485,18 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     // ——— Property media (R2 / disco local do demo; só o endereço vai no D1) ———
     if (resource === "media") {
+      if (id === "uploads") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!env.MEDIA) {
+          return bad(
+            "Armazenamento de mídia não configurado. Contate o suporte.",
+            503,
+          );
+        }
+        return handleChunkedPropertyMedia(request, env.MEDIA, segments);
+      }
+
       if (request.method === "POST" && !id) {
         const user = await requireUser(db, request);
         if (user instanceof Response) return user;
@@ -1351,20 +1525,29 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return json({ url: `/api/media/${key}` }, 201);
       }
 
-      if (request.method === "GET" && id && !action) {
+      if (
+        (request.method === "GET" || request.method === "HEAD") &&
+        id &&
+        !action
+      ) {
         if (!isMediaObjectKey(id) || !env.MEDIA) {
           return bad("Arquivo não encontrado.", 404);
         }
-        const object = await env.MEDIA.get(id);
-        if (!object) return bad("Arquivo não encontrado.", 404);
-        const headers = new Headers();
-        object.writeHttpMetadata(headers);
-        headers.set("etag", object.httpEtag);
-        headers.set(
-          "cache-control",
-          "public, max-age=31536000, immutable",
-        );
-        return new Response(object.body, { headers });
+        // HEAD só devolve o tamanho. O vídeo da apresentação usa Range para
+        // começar no primeiro pedaço, sem esperar o arquivo inteiro.
+        if (request.method === "HEAD") {
+          const head = await env.MEDIA.head(id);
+          if (!head) return bad("Arquivo não encontrado.", 404);
+          const headers = new Headers();
+          head.writeHttpMetadata(headers);
+          headers.set("etag", head.httpEtag);
+          headers.set("content-length", String(head.size));
+          headers.set("x-media-size", String(head.size));
+          headers.set("accept-ranges", "bytes");
+          headers.set("cache-control", "no-store");
+          return new Response(null, { status: 200, headers });
+        }
+        return servePropertyMedia(request, env.MEDIA, id);
       }
     }
 
@@ -1478,6 +1661,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           zone?: string;
           image?: string;
           teaserVideo?: string | null;
+          payment?: unknown;
           tabs?: Array<{
             id?: string;
             title?: string;
@@ -1544,14 +1728,17 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .bind(body.zone)
           .first<{ next_order: number }>();
         const sortOrder = Number(nextOrderRow?.next_order ?? 0);
-        const vitrineJson = JSON.stringify({
-          suites: "3",
-          vagas: "2",
-          areaM2: "120",
-          entrada: "R$ 250 mil",
-          mensais: "R$ 8.900",
-          semestrais: "R$ 45 mil",
-        });
+        const payment = readPayment(body.payment);
+        const vitrineJson = payment
+          ? vitrineJsonWithPayment(payment)
+          : JSON.stringify({
+              suites: "3",
+              vagas: "2",
+              areaM2: "120",
+              entrada: "R$ 250 mil",
+              mensais: "R$ 8.900",
+              semestrais: "R$ 45 mil",
+            });
         try {
           await db
             .prepare(
@@ -1587,6 +1774,132 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           201,
         );
       }
+
+      if (request.method === "PATCH" && id && id !== "reorder") {
+        const user = await requireUser(db, request);
+        if (user instanceof Response) return user;
+        if (!user.canCreateProperty) {
+          return bad(
+            "Seu acesso não permite editar imóveis. Fale com o administrador.",
+            403,
+          );
+        }
+        const body = await readJson<{
+          name?: string;
+          image?: string;
+          teaserVideo?: string | null;
+          payment?: unknown;
+          tabs?: Array<{
+            id?: string;
+            title?: string;
+            text?: string;
+            media?: { kind?: string; src?: string };
+          }>;
+        }>(request);
+        if (!body?.name?.trim() || !body.image || !body.tabs?.length) {
+          return bad("Dados do imóvel incompletos");
+        }
+        if (body.image.startsWith("data:")) {
+          return bad("Envie a foto de capa pelo campo de arquivo.");
+        }
+        if (!isPropertyMediaUrl(body.image) && !body.image.startsWith("/properties/")) {
+          return bad(
+            "Foto de capa inválida. Escolha novamente a imagem (máx. " +
+              MAX_PROPERTY_MEDIA_LABEL +
+              ").",
+          );
+        }
+        const teaserVideo =
+          typeof body.teaserVideo === "string" ? body.teaserVideo.trim() : "";
+        if (teaserVideo) {
+          if (teaserVideo.startsWith("data:")) {
+            return bad("Envie o vídeo teaser pelo campo de arquivo.");
+          }
+          if (
+            !isPropertyMediaUrl(teaserVideo) &&
+            !teaserVideo.startsWith("/properties/")
+          ) {
+            return bad(
+              "Vídeo teaser inválido. Escolha novamente o arquivo (máx. " +
+                MAX_PROPERTY_MEDIA_LABEL +
+                ").",
+            );
+          }
+        }
+        for (const tab of body.tabs) {
+          const src = tab?.media?.src;
+          if (!src) {
+            return bad(
+              `Falta a foto ou o vídeo${tab.title ? ` em ${tab.title}` : ""}.`,
+            );
+          }
+          if (src.startsWith("data:")) {
+            return bad(
+              `Envie o arquivo pelo campo de ${tab.title || "cada etapa"}, sem conteúdo embutido.`,
+            );
+          }
+          if (!isPropertyMediaUrl(src) && !src.startsWith("/properties/")) {
+            return bad(
+              `Arquivo inválido${tab.title ? ` em ${tab.title}` : ""}. Escolha outro (máx. ${MAX_PROPERTY_MEDIA_LABEL}).`,
+            );
+          }
+        }
+        const tabsJson = JSON.stringify(body.tabs);
+        const payment = readPayment(body.payment);
+        let vitrineJson: string | null = null;
+        if (payment) {
+          const current = await db
+            .prepare(`SELECT vitrine_json FROM properties WHERE id = ?`)
+            .bind(id)
+            .first<{ vitrine_json: string | null }>();
+          vitrineJson = vitrineJsonWithPayment(payment, current?.vitrine_json);
+        }
+        try {
+          if (vitrineJson) {
+            await db
+              .prepare(
+                `UPDATE properties
+                 SET name = ?, image = ?, tabs_json = ?, teaser_video = ?, vitrine_json = ?
+                 WHERE id = ?`,
+              )
+              .bind(
+                body.name.trim(),
+                body.image,
+                tabsJson,
+                teaserVideo || null,
+                vitrineJson,
+                id,
+              )
+              .run();
+          } else {
+            await db
+              .prepare(
+                `UPDATE properties
+                 SET name = ?, image = ?, tabs_json = ?, teaser_video = ?
+                 WHERE id = ?`,
+              )
+              .bind(
+                body.name.trim(),
+                body.image,
+                tabsJson,
+                teaserVideo || null,
+                id,
+              )
+              .run();
+          }
+        } catch (error) {
+          return bad(friendlyServerError(error), 500);
+        }
+        const updated = await db
+          .prepare(
+            `SELECT id, name, zone, image, tabs_json, sort_order, teaser_video, vitrine_json
+             FROM properties WHERE id = ?`,
+          )
+          .bind(id)
+          .first<PropertyRow>();
+        if (!updated) return bad("Imóvel não encontrado", 404);
+        return json(mapProperty(updated));
+      }
     }
 
     // ——— Leads ———
@@ -1606,6 +1919,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           phone?: string;
           campaign?: string;
           columnId?: string;
+          brokerEmail?: string;
         }>(request);
         if (!body?.name?.trim() || !body.phone?.trim() || !body.campaign?.trim()) {
           return bad("Preencha nome, telefone e campanha");
@@ -1623,6 +1937,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           body.columnId && allowedColumns.has(body.columnId)
             ? body.columnId
             : "novos-leads";
+        const ownerEmail = await ownerEmailForWrite(db, user, body.brokerEmail);
+        if (ownerEmail instanceof Response) return ownerEmail;
         const createdAt = new Date().toISOString();
         const result = await db
           .prepare(
@@ -1630,7 +1946,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
              VALUES (?, ?, ?, ?, '[]', ?, ?)`,
           )
           .bind(
-            user.email,
+            ownerEmail,
             body.name.trim(),
             body.phone.trim(),
             body.campaign.trim(),
@@ -1642,7 +1958,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return json(
           {
             id: leadId,
-            brokerEmail: user.email,
+            brokerEmail: ownerEmail,
             name: body.name.trim(),
             phone: body.phone.trim(),
             source: body.campaign.trim(),
@@ -2683,52 +2999,58 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           leadIdParam && Number.isFinite(Number(leadIdParam))
             ? Number(leadIdParam)
             : null;
+        const brokerEmail = scopedBrokerEmail(
+          user,
+          url.searchParams.get("broker"),
+        );
 
-        const rows = leadIdFilter
-          ? await db
-              .prepare(
-                `SELECT id, broker_email, lead_id, starts_at, message, presentation_link,
+        let sql = `SELECT id, broker_email, lead_id, starts_at, message, presentation_link,
                         media_kind, media_name, media_mime, agenda_event_id, created_at
-                 FROM impulsos
-                 WHERE broker_email = ? AND lead_id = ?
-                 ORDER BY starts_at ASC`,
-              )
-              .bind(user.email, leadIdFilter)
-              .all<{
-                id: string;
-                broker_email: string;
-                lead_id: number | null;
-                starts_at: string;
-                message: string;
-                presentation_link: string | null;
-                media_kind: string | null;
-                media_name: string | null;
-                media_mime: string | null;
-                agenda_event_id: string | null;
-                created_at: string;
-              }>()
-          : await db
-              .prepare(
-                `SELECT id, broker_email, lead_id, starts_at, message, presentation_link,
-                        media_kind, media_name, media_mime, agenda_event_id, created_at
-                 FROM impulsos
-                 WHERE broker_email = ?
-                 ORDER BY starts_at ASC`,
-              )
-              .bind(user.email)
-              .all<{
-                id: string;
-                broker_email: string;
-                lead_id: number | null;
-                starts_at: string;
-                message: string;
-                presentation_link: string | null;
-                media_kind: string | null;
-                media_name: string | null;
-                media_mime: string | null;
-                agenda_event_id: string | null;
-                created_at: string;
-              }>();
+                 FROM impulsos`;
+        const binds: Array<string | number> = [];
+        const where: string[] = [];
+        if (leadIdFilter != null) {
+          if (!isGerente(user)) {
+            const lead = await assertLeadAccess(db, user, leadIdFilter);
+            if (lead instanceof Response) return lead;
+          }
+          where.push(`lead_id = ?`);
+          binds.push(leadIdFilter);
+        }
+        if (brokerEmail) {
+          where.push(`broker_email = ?`);
+          binds.push(brokerEmail);
+        }
+        if (where.length) sql += ` WHERE ${where.join(" AND ")}`;
+        sql += ` ORDER BY starts_at ASC`;
+        const stmt = db.prepare(sql);
+        const rows = binds.length
+          ? await stmt.bind(...binds).all<{
+              id: string;
+              broker_email: string;
+              lead_id: number | null;
+              starts_at: string;
+              message: string;
+              presentation_link: string | null;
+              media_kind: string | null;
+              media_name: string | null;
+              media_mime: string | null;
+              agenda_event_id: string | null;
+              created_at: string;
+            }>()
+          : await stmt.all<{
+              id: string;
+              broker_email: string;
+              lead_id: number | null;
+              starts_at: string;
+              message: string;
+              presentation_link: string | null;
+              media_kind: string | null;
+              media_name: string | null;
+              media_mime: string | null;
+              agenda_event_id: string | null;
+              created_at: string;
+            }>();
         return json(
           (rows.results ?? []).map((row) => ({
             id: row.id,
@@ -2757,6 +3079,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           message?: string;
           presentationLink?: string;
           leadId?: number | null;
+          brokerEmail?: string;
           mediaKind?: "photo" | "video" | null;
           mediaName?: string;
           mediaMime?: string;
@@ -2783,8 +3106,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         let eventPhone = "-";
         let eventCampaign = "Impulso";
         let eventTitle = "";
+        let ownerEmail = user.email;
 
-        const message = body.message.trim();
+        const message = normalizeCadastroImpulsoMessage(body.message);
         eventTitle =
           message.length > 40 ? `${message.slice(0, 37)}…` : message;
 
@@ -2808,10 +3132,15 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           eventLeadId = lead.id;
           eventPhone = lead.phone;
           eventCampaign = lead.source || "Impulso";
+          ownerEmail = lead.broker_email;
           eventTitle =
             message.length > 28
               ? `${lead.name}: ${message.slice(0, 25)}…`
               : `${lead.name}: ${message}`;
+        } else {
+          const resolved = await ownerEmailForWrite(db, user, body.brokerEmail);
+          if (resolved instanceof Response) return resolved;
+          ownerEmail = resolved;
         }
 
         const impulsoId = newId("imp");
@@ -2826,7 +3155,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           )
           .bind(
             eventId,
-            user.email,
+            ownerEmail,
             eventLeadId,
             eventTitle,
             eventPhone,
@@ -2849,7 +3178,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           )
           .bind(
             impulsoId,
-            user.email,
+            ownerEmail,
             leadId,
             body.startsAt,
             message,
@@ -2865,13 +3194,13 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           .run();
 
         if (!presentationLink && new Date(body.startsAt).getTime() <= Date.now()) {
-          await tickDueImpulsos(db, env, user.email);
+          await tickDueImpulsos(db, env, ownerEmail);
         }
 
         return json(
           {
             id: impulsoId,
-            brokerEmail: user.email,
+            brokerEmail: ownerEmail,
             leadId: leadId ?? undefined,
             startsAt: body.startsAt,
             message,
@@ -2923,20 +3252,33 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           presentationLink?: string | null;
         }>(request);
         const startsAt = body?.startsAt?.trim() || row.starts_at;
-        const message = body?.message?.trim() || row.message;
-        if (!message) return bad("Informe a mensagem do impulso");
+        const rawMessage = body?.message?.trim() || row.message;
+        if (!rawMessage.trim()) return bad("Informe a mensagem do impulso");
+        const message = normalizeCadastroImpulsoMessage(rawMessage);
         const presentationLink =
           body?.presentationLink === undefined
             ? row.presentation_link
             : body.presentationLink?.trim() || null;
 
+        const timeChanged = startsAt !== row.starts_at;
+        const shareRecord =
+          Boolean(presentationLink) ||
+          message.startsWith("Apresentação compartilhada:") ||
+          message.startsWith("Vitrine compartilhada:");
         await db
           .prepare(
             `UPDATE impulsos
-             SET starts_at = ?, message = ?, presentation_link = ?
+             SET starts_at = ?, message = ?, presentation_link = ?,
+                 notified_at = CASE WHEN ? = 1 THEN NULL ELSE notified_at END
              WHERE id = ?`,
           )
-          .bind(startsAt, message, presentationLink, id)
+          .bind(
+            startsAt,
+            message,
+            presentationLink,
+            timeChanged && !shareRecord ? 1 : 0,
+            id,
+          )
           .run();
 
         if (row.agenda_event_id) {
@@ -3012,6 +3354,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     // ——— Push / notificações do celular ———
     if (resource === "push") {
+      if (id === "cron" && request.method === "POST") {
+        const secret = env.CRON_SECRET?.trim();
+        const header = request.headers.get("authorization") ?? "";
+        if (!secret || header !== `Bearer ${secret}`) {
+          return bad("Não autorizado", 401);
+        }
+        const fired = await tickDueImpulsos(db, env);
+        return json({ ok: true, fired });
+      }
+
       if (id === "vapid-public-key" && request.method === "GET") {
         const vapid = getVapidKeys(env);
         if (!vapid) {

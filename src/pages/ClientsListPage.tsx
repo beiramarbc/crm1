@@ -64,7 +64,7 @@ function normalizeName(value: string): string {
 
 export function ClientsListPage() {
   const { user, loading: authLoading } = useAuth();
-  const { leads, loading: leadsLoading } = useLeads();
+  const { leads, loading: leadsLoading, brokerFilter } = useLeads();
   const [impulsos, setImpulsos] = useState<ImpulsoRow[]>([]);
   const [impulsosLoading, setImpulsosLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -73,7 +73,7 @@ export function ClientsListPage() {
     let cancelled = false;
     setImpulsosLoading(true);
     void api
-      .listImpulsos()
+      .listImpulsos(undefined, brokerFilter)
       .then((rows) => {
         if (cancelled) return;
         setImpulsos(
@@ -93,7 +93,7 @@ export function ClientsListPage() {
     return () => {
       cancelled = true;
     };
-  }, [leads]);
+  }, [leads, brokerFilter]);
 
   const sortedLeads = useMemo(
     () =>

@@ -668,6 +668,14 @@
   font-size: 0.85rem;
   font-weight: 700;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.lead-card__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .lead-card__name-block {
@@ -929,11 +937,22 @@ body.kanban-dragging .kanban-board,
   align-items: end;
   gap: 0.5rem;
   padding: 0.55rem 1rem max(0.7rem, env(safe-area-inset-bottom));
-  background: #06171c;
+  background: var(--nav-bg, #06171c);
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   color: #d7e6ea;
-  /* transform é aplicado via visualViewport para ficar atrás do teclado */
-  will-change: transform;
+  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
+}
+
+/* Cobre a faixa do iPhone abaixo da barra (área segura fora do 100dvh). */
+.broker-nav::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: calc(2.75rem + env(safe-area-inset-bottom, 0px));
+  background: inherit;
+  pointer-events: none;
 }
 
 .broker-nav__item {
@@ -989,13 +1008,14 @@ body.kanban-dragging .kanban-board,
 }
 
 .imoveis-shell {
+  /* A agenda passa da altura visível e a barra cola no fim. 100dvh
+     deixava o CRM e as galerias curtos, com a faixa branca embaixo. */
   min-height: 100dvh;
-  height: 100dvh;
-  overflow: hidden;
+  min-height: calc(100lvh + env(safe-area-inset-bottom, 0px));
+  height: calc(100lvh + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-  /* Reserva justa para a barra fixa, sem desperdiçar a área útil do main */
-  padding-bottom: calc(5.05rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 5.5rem;
   color: #f4fbfd;
   background:
     radial-gradient(circle at top right, rgba(56, 178, 172, 0.18), transparent 35%),
@@ -1053,6 +1073,49 @@ html.keyboard-open .new-property--new-lead {
   width: 2.4rem;
   height: 2.4rem;
   flex-shrink: 0;
+}
+
+.imoveis-header--zone {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+
+.imoveis-header--zone .imoveis-back {
+  justify-self: start;
+}
+
+.imoveis-header__edit {
+  justify-self: end;
+  min-width: 4.6rem;
+  height: 2.4rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.imoveis-header__edit.is-on {
+  background: #b89a6a;
+  color: #1a140c;
+}
+
+.imoveis-gallery-pick {
+  margin: 0.1rem 0.2rem 0.45rem;
+  text-align: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(244, 251, 253, 0.82);
+}
+
+.imoveis-gallery.is-picking .imoveis-tile--sortable {
+  box-shadow: inset 0 0 0 2px #b89a6a;
+  border-radius: 0.85rem;
 }
 
 .imoveis-back {
@@ -1435,10 +1498,10 @@ body.imoveis-gallery-dragging {
   }
 
   .broker-nav {
-    left: 50%;
-    right: auto;
+    left: 0;
+    right: 0;
     width: min(100%, 48rem);
-    transform: translateX(-50%);
+    margin-inline: auto;
     border-radius: 1rem 1rem 0 0;
   }
 
@@ -1651,29 +1714,54 @@ body.imoveis-gallery-dragging {
   color: rgba(244, 251, 253, 0.62) !important;
 }
 
+.imoveis-notes li.imoveis-notes__tone--vinicius .imoveis-notes__item {
+  color: #22c55e;
+}
+
+.imoveis-notes li.imoveis-notes__tone--suellen .imoveis-notes__item {
+  color: #f472b6;
+}
+
+.imoveis-notes li.imoveis-notes__tone--bruno .imoveis-notes__item {
+  color: #60a5fa;
+}
+
 .imoveis-tile {
   text-decoration: none;
   color: inherit;
 }
 
 .ficha-shell {
-  min-height: 100dvh;
+  /* Igual à agenda e ao CRM: a ficha fica no fluxo da página.
+     position: fixed prendia a barra acima do fim da tela do iPhone. */
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  /* Visível: no iPhone overflow hidden recorta a barra e a faixa abaixo dela. */
+  overflow: visible;
+  overscroll-behavior: none;
   background: #041116;
-  padding-bottom: 5.5rem;
   color: #fff;
+  min-height: 100dvh;
+  min-height: calc(100lvh + env(safe-area-inset-bottom, 0px));
+  height: calc(100lvh + env(safe-area-inset-bottom, 0px));
+  padding: 0;
+  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
+  --ficha-nav-space: calc(3.7rem + env(safe-area-inset-bottom, 0px));
 }
 
 .ficha-shell--public {
-  padding-bottom: 0;
+  --ficha-nav-space: env(safe-area-inset-bottom, 0px);
 }
 
 .ficha-shell--client {
-  padding-bottom: 5.25rem;
   background: #000;
+  --ficha-nav-space: calc(4.2rem + env(safe-area-inset-bottom, 0px));
 }
 
 .ficha-top--client {
-  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-top: 0.65rem;
 }
 
 .client-nav {
@@ -1689,6 +1777,17 @@ body.imoveis-gallery-dragging {
   padding: 0.7rem 1rem max(0.85rem, env(safe-area-inset-bottom));
   background: #000;
   color: #fff;
+}
+
+.client-nav::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: calc(2.75rem + env(safe-area-inset-bottom, 0px));
+  background: inherit;
+  pointer-events: none;
 }
 
 .client-nav__imoveis {
@@ -1748,11 +1847,16 @@ body.imoveis-gallery-dragging {
 
 .ficha-hero {
   position: relative;
-  min-height: 100dvh;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  background-color: #041116;
   background-size: cover;
-  background-position: center;
+  background-position: center center;
+  background-repeat: no-repeat;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   touch-action: pan-y;
 }
 
@@ -1762,7 +1866,144 @@ body.imoveis-gallery-dragging {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center center;
   pointer-events: none;
+}
+
+.ficha-hero__video.is-parked {
+  opacity: 0;
+}
+
+.ficha-video-wait {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  width: 4.6rem;
+  height: 4.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.ficha-video-wait__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 3px solid rgba(255, 255, 255, 0.28);
+  border-top-color: #fff;
+  animation: ficha-video-spin 0.85s linear infinite;
+}
+
+.ficha-video-wait__pct {
+  position: absolute;
+  inset: 0.55rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: rgba(8, 16, 20, 0.55);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+@keyframes ficha-video-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ficha-video-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--ficha-nav-space, 0px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.75rem;
+  background: rgba(4, 17, 22, 0.92);
+}
+
+.ficha-hero:has(.ficha-video-dock) .ficha-content {
+  padding-bottom: calc(3.15rem + var(--ficha-nav-space, 0px));
+}
+
+.ficha-video-seek {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.ficha-video-seek input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 0.35rem;
+  margin: 0;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #b89a6a var(--ficha-seek, 0%),
+    rgba(255, 255, 255, 0.35) var(--ficha-seek, 0%)
+  );
+  cursor: pointer;
+  touch-action: none;
+}
+
+.ficha-video-seek input[type="range"]:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ficha-video-seek input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(184, 154, 106, 0.85);
+}
+
+.ficha-video-seek input[type="range"]::-moz-range-thumb {
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 0 2px rgba(184, 154, 106, 0.85);
+}
+
+.ficha-video-rate {
+  flex: 0 0 auto;
+  min-width: 2.6rem;
+  height: 2rem;
+  padding: 0 0.55rem;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.ficha-video-rate[aria-pressed="true"] {
+  background: #b89a6a;
+  border-color: #b89a6a;
+  color: #1a140c;
 }
 
 .ficha-hero__shade {
@@ -1777,9 +2018,10 @@ body.imoveis-gallery-dragging {
 .ficha-top {
   position: relative;
   z-index: 2;
-  padding: max(0.85rem, env(safe-area-inset-top)) 0.75rem 0.5rem;
+  flex: 0 0 auto;
+  padding: max(0.35rem, env(safe-area-inset-top, 0px)) 0.6rem 0.25rem;
   display: grid;
-  gap: 0.65rem;
+  gap: 0.4rem;
 }
 
 .ficha-back {
@@ -1799,8 +2041,8 @@ body.imoveis-gallery-dragging {
   align-items: stretch;
   gap: 0.22rem;
   width: 100%;
-  overflow: hidden;
-  padding-bottom: 0.15rem;
+  overflow: visible;
+  padding-bottom: 0.05rem;
 }
 
 .ficha-tab {
@@ -1828,31 +2070,143 @@ body.imoveis-gallery-dragging {
 .ficha-content {
   position: relative;
   z-index: 2;
+  flex: 0 0 auto;
   margin-top: auto;
-  padding: 1.25rem 1rem 1.5rem;
+  padding: 0.55rem 1.1rem calc(0.45rem + var(--ficha-nav-space, 0px));
+  text-align: center;
 }
 
 .ficha-content__eyebrow {
-  margin: 0 0 0.45rem;
-  font-size: 0.8rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-weight: 700;
-  opacity: 0.9;
+  opacity: 0.95;
 }
 
 .ficha-content__text {
-  margin: 0;
-  max-width: 34rem;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
+  margin: 0 auto;
+  max-width: 22rem;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
 }
 
 .ficha-content__hint {
   margin: 0.75rem 0 0;
   font-size: 0.75rem;
   opacity: 0.7;
+}
+
+.ficha-content--pay {
+  width: 100%;
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(4, 14, 18, 0.42) 16%,
+    rgba(4, 14, 18, 0.82)
+  );
+}
+
+.pay-board {
+  text-align: center;
+}
+
+.pay-board__title {
+  margin: 0;
+  font-size: clamp(1.35rem, 6.2vw, 2.05rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.05;
+}
+
+.pay-board__dados {
+  margin: 0.4rem 0 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0.28rem 0.5rem;
+  line-height: 1.3;
+}
+
+.pay-board__dados span {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: #e6d3b0;
+}
+
+.pay-board__dados strong {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.pay-board__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  max-width: 24rem;
+  margin: 0 auto;
+}
+
+.pay-board__block {
+  padding: 0.42rem 0.4rem 0.48rem;
+  border-radius: 0.7rem;
+  background: rgba(6, 16, 22, 0.55);
+  border: 1px solid rgba(230, 211, 176, 0.55);
+  backdrop-filter: blur(6px);
+}
+
+.pay-board__block span {
+  display: block;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #e6d3b0;
+}
+
+.pay-board__block strong {
+  display: block;
+  margin-top: 0.16rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.pay-board--overlay {
+  color: #fff;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+
+.pay-board--overlay .pay-board__block,
+.pay-board--overlay .pay-board__block strong,
+.pay-board--overlay .pay-board__dados span {
+  text-shadow: none;
+}
+
+.pay-board--panel .pay-board__title {
+  font-size: clamp(1.15rem, 5vw, 1.5rem);
+  letter-spacing: 0.06em;
+}
+
+.pay-board--panel .pay-board__block {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.pay-board--panel .pay-board__block strong,
+.pay-board--panel .pay-board__dados strong {
+  color: #f5f8fa;
+}
+
+.vitrine-main:has(.pay-board) .vitrine-cover {
+  max-height: min(36dvh, 280px);
 }
 
 .new-property {
@@ -1907,6 +2261,21 @@ html.keyboard-open .new-property {
   color: #111;
   border-radius: 1.1rem;
   padding: 1.1rem;
+}
+
+.new-property__form .field__input {
+  /* 16px evita o zoom automático do iPhone ao digitar. */
+  font-size: 16px;
+}
+
+.new-property__payment {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.new-property__payment .field__label {
+  letter-spacing: 0.08em;
+  font-size: 0.78rem;
 }
 
 .new-property__form--new-lead {
@@ -2032,9 +2401,28 @@ html.keyboard-open .new-property {
   display: block;
 }
 
+.new-property__remove {
+  justify-self: start;
+  margin-top: 0.35rem;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
+  color: #b42318;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
 .new-property__textarea {
   resize: vertical;
   min-height: 4.5rem;
+  /* 16px evita o zoom automático do iPhone, que cortava a tela ao digitar. */
+  font-size: 16px;
+  line-height: 1.4;
+  font-family: inherit;
+}
+
+.new-property__form .new-property__textarea:focus {
+  transform: none;
 }
 
 .lead-history {
@@ -3429,7 +3817,7 @@ a.lead-history__phone:active {
 }
 
 .agenda-header {
-  padding: max(0.9rem, env(safe-area-inset-top)) 1rem 0.35rem;
+  padding: 0.35rem 1rem 0.15rem;
 }
 
 .agenda-header__row {
@@ -3653,6 +4041,24 @@ a.lead-history__phone:active {
 .agenda-chip.is-highlight {
   background: #14b8a6;
   color: #041016;
+}
+
+.agenda-chip.agenda-chip--vinicius,
+.agenda-daygrid__event.agenda-daygrid__event--vinicius {
+  background: #22c55e;
+  color: #041016;
+}
+
+.agenda-chip.agenda-chip--suellen,
+.agenda-daygrid__event.agenda-daygrid__event--suellen {
+  background: #f472b6;
+  color: #3b1024;
+}
+
+.agenda-chip.agenda-chip--bruno,
+.agenda-daygrid__event.agenda-daygrid__event--bruno {
+  background: #3b82f6;
+  color: #fff;
 }
 
 .agenda-more {
@@ -3897,9 +4303,19 @@ html[data-theme="light"] .imoveis-shell--form {
 }
 
 html[data-theme="light"] .imoveis-back,
-html[data-theme="light"] .imoveis-icon-btn {
+html[data-theme="light"] .imoveis-icon-btn,
+html[data-theme="light"] .imoveis-header__edit {
   color: #0b2f36;
   background: rgba(11, 47, 54, 0.08);
+}
+
+html[data-theme="light"] .imoveis-header__edit.is-on {
+  background: #0b2f36;
+  color: #fff;
+}
+
+html[data-theme="light"] .imoveis-gallery-pick {
+  color: rgba(11, 28, 34, 0.72);
 }
 
 html[data-theme="light"] .imoveis-icon-btn.is-notify-on {
@@ -3937,6 +4353,18 @@ html[data-theme="light"] .imoveis-notes h2,
 html[data-theme="light"] .imoveis-notes__client,
 html[data-theme="light"] .imoveis-notes li span {
   color: #0b1c22 !important;
+}
+
+html[data-theme="light"] .imoveis-notes li.imoveis-notes__tone--vinicius .imoveis-notes__item {
+  color: #16a34a !important;
+}
+
+html[data-theme="light"] .imoveis-notes li.imoveis-notes__tone--suellen .imoveis-notes__item {
+  color: #db2777 !important;
+}
+
+html[data-theme="light"] .imoveis-notes li.imoveis-notes__tone--bruno .imoveis-notes__item {
+  color: #2563eb !important;
 }
 
 html[data-theme="light"] .imoveis-notes p,
@@ -4065,8 +4493,7 @@ html[data-theme="light"] .agenda-views button.is-active {
   color: #fff;
 }
 
-html[data-theme="light"] .agenda-weekdays,
-html[data-theme="light"] .agenda-daygrid__hour {
+html[data-theme="light"] .agenda-weekdays {
   color: rgba(11, 28, 34, 0.55);
 }
 
@@ -4074,12 +4501,27 @@ html[data-theme="light"] .agenda-cell.is-outside {
   opacity: 0.45;
 }
 
+html[data-theme="light"] .agenda-dayview__label {
+  color: #0b1c22;
+}
+
+html[data-theme="light"] .agenda-daygrid {
+  background: #ffffff;
+  color: #0b1c22;
+}
+
 html[data-theme="light"] .agenda-daygrid__row {
-  border-bottom-color: rgba(11, 47, 54, 0.1);
+  color: #0b1c22;
+  border-bottom-color: rgba(11, 28, 34, 0.16);
+}
+
+html[data-theme="light"] .agenda-daygrid__row:active {
+  background: rgba(11, 28, 34, 0.05);
 }
 
 html[data-theme="light"] .agenda-daygrid__hour {
-  border-right-color: rgba(11, 47, 54, 0.12);
+  color: #0b1c22;
+  border-right-color: rgba(11, 28, 34, 0.45);
 }
 
 html[data-theme="light"] .ficha-shell:not(.ficha-shell--client):not(.ficha-shell--public) {
@@ -4174,6 +4616,7 @@ html[data-theme="dark"] .broker-profile__file {
 /* ——— Vitrine ——— */
 .vitrine-shell {
   min-height: 100dvh;
+  min-height: calc(100lvh + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
   background: #071016;
@@ -4186,9 +4629,20 @@ html[data-theme="dark"] .broker-profile__file {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.85rem 1rem 0.65rem;
+  padding:
+    max(0.85rem, calc(env(safe-area-inset-top, 0px) + 0.55rem))
+    max(1rem, env(safe-area-inset-right, 0px))
+    0.65rem
+    max(1rem, env(safe-area-inset-left, 0px));
   background: #05090c;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.vitrine-top__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
 }
 
 .vitrine-logo {
@@ -4320,7 +4774,11 @@ html[data-theme="dark"] .broker-profile__file {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
-  padding: 0.55rem 1rem 1.25rem;
+  padding:
+    0.55rem
+    max(1rem, env(safe-area-inset-right, 0px))
+    max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.85rem))
+    max(1rem, env(safe-area-inset-left, 0px));
   min-height: 0;
   touch-action: pan-y;
   user-select: none;
@@ -5278,4 +5736,24 @@ html[data-theme="light"] .admin-chart-card {
 
 html[data-theme="light"] .admin-ring__track {
   stroke: rgba(15, 23, 42, 0.12);
+}
+
+/* iPhone: 100dvh abre mais curto que a tela e deixa uma faixa clara
+   abaixo da barra. -webkit-fill-available preenche a altura visível. */
+@supports (-webkit-touch-callout: none) {
+  .agenda-shell,
+  .admin-shell,
+  .crm-shell,
+  .auth-shell {
+    min-height: -webkit-fill-available;
+  }
+}
+
+.agenda-shell,
+.crm-shell,
+.admin-shell,
+.vitrine-shell,
+.auth-shell,
+.client-nav {
+  box-shadow: 0 8rem 0 8rem var(--nav-bg, #06171c);
 }
