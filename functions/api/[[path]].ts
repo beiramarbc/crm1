@@ -145,6 +145,75 @@ function bad(message: string, status = 400): Response {
   return json({ error: message }, status);
 }
 
+/** Intervalo único de bytes; vários intervalos ou lixo = arquivo inteiro. */
+function parseByteRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | "unsatisfiable" | null {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
+  if (!match) return null;
+  const startRaw = match[1] ?? "";
+  const endRaw = match[2] ?? "";
+  if (startRaw === "" && endRaw === "") return "unsatisfiable";
+  if (size <= 0) return "unsatisfiable";
+  if (startRaw === "") {
+    const suffix = Number(endRaw);
+    if (!Number.isFinite(suffix) || suffix <= 0) return "unsatisfiable";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(startRaw);
+  const end = endRaw === "" ? size - 1 : Number(endRaw);
+  if (!Number.isFinite(start) || start < 0 || start >= size) {
+    return "unsatisfiable";
+  }
+  if (!Number.isFinite(end) || end < start) return "unsatisfiable";
+  return { start, end: Math.min(end, size - 1) };
+}
+
+async function servePropertyMedia(
+  request: Request,
+  media: R2Bucket,
+  key: string,
+): Promise<Response> {
+  const head = await media.head(key);
+  if (!head) return bad("Arquivo não encontrado.", 404);
+
+  const range = parseByteRange(request.headers.get("Range"), head.size);
+  if (range === "unsatisfiable") {
+    return new Response(null, {
+      status: 416,
+      headers: {
+        "content-range": `bytes */${head.size}`,
+        "accept-ranges": "bytes",
+        "x-media-size": String(head.size),
+      },
+    });
+  }
+
+  const object = range
+    ? await media.get(key, {
+        range: { offset: range.start, length: range.end - range.start + 1 },
+      })
+    : await media.get(key);
+  if (!object) return bad("Arquivo não encontrado.", 404);
+
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set("etag", object.httpEtag);
+  headers.set("x-media-size", String(head.size));
+  headers.set("accept-ranges", "bytes");
+  headers.set("cache-control", "public, max-age=31536000, immutable");
+  if (range) {
+    const length = range.end - range.start + 1;
+    headers.set("content-range", `bytes ${range.start}-${range.end}/${head.size}`);
+    headers.set("content-length", String(length));
+    return new Response(object.body, { status: 206, headers });
+  }
+  headers.set("content-length", String(head.size));
+  return new Response(object.body, { headers });
+}
+
 async function readJson<T>(request: Request): Promise<T | null> {
   try {
     return (await request.json()) as T;
@@ -1464,8 +1533,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (!isMediaObjectKey(id) || !env.MEDIA) {
           return bad("Arquivo não encontrado.", 404);
         }
-        // HEAD só devolve o tamanho. O vídeo da apresentação conta os bytes
-        // contra esse número; respostas antigas em cache não trazem o cabeçalho.
+        // HEAD só devolve o tamanho. O vídeo da apresentação usa Range para
+        // começar no primeiro pedaço, sem esperar o arquivo inteiro.
         if (request.method === "HEAD") {
           const head = await env.MEDIA.head(id);
           if (!head) return bad("Arquivo não encontrado.", 404);
@@ -1474,20 +1543,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           headers.set("etag", head.httpEtag);
           headers.set("content-length", String(head.size));
           headers.set("x-media-size", String(head.size));
+          headers.set("accept-ranges", "bytes");
           headers.set("cache-control", "no-store");
           return new Response(null, { status: 200, headers });
         }
-        const object = await env.MEDIA.get(id);
-        if (!object) return bad("Arquivo não encontrado.", 404);
-        const headers = new Headers();
-        object.writeHttpMetadata(headers);
-        headers.set("etag", object.httpEtag);
-        headers.set("x-media-size", String(object.size));
-        headers.set(
-          "cache-control",
-          "public, max-age=31536000, immutable",
-        );
-        return new Response(object.body, { headers });
+        return servePropertyMedia(request, env.MEDIA, id);
       }
     }
 

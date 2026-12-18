@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { FichaHeroVideo } from "../components/FichaHeroVideo";
+import { FichaPropertyVideos } from "../components/FichaHeroVideo";
 import { FichaPaymentSlot } from "../components/PaymentConditionBoard";
 import { usePresentations } from "../crm/PresentationsContext";
 import { whatsappUrl } from "../data/kanban";
@@ -143,9 +143,13 @@ export function ClientPresentationPage() {
             : undefined
         }
       >
-        {activeTab.media.kind === "video" ? (
-          <FichaHeroVideo key={activeTab.media.src} src={activeTab.media.src} />
-        ) : null}
+        <FichaPropertyVideos
+          key={property.id}
+          tabs={property.tabs}
+          activeSrc={
+            activeTab.media.kind === "video" ? activeTab.media.src : null
+          }
+        />
         <div className="ficha-hero__shade" />
         <header className="ficha-top ficha-top--client">
           <div className="ficha-tabs" role="tablist" aria-label="Seções">

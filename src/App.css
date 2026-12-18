@@ -1870,6 +1870,10 @@ body.imoveis-gallery-dragging {
   pointer-events: none;
 }
 
+.ficha-hero__video.is-parked {
+  opacity: 0;
+}
+
 .ficha-video-wait {
   position: absolute;
   left: 50%;

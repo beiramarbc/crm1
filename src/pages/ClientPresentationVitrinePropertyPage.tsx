@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { FichaHeroVideo } from "../components/FichaHeroVideo";
+import { FichaPropertyVideos } from "../components/FichaHeroVideo";
 import { FichaPaymentSlot } from "../components/PaymentConditionBoard";
 import {
   usePresentations,
@@ -87,9 +87,13 @@ export function ClientPresentationVitrinePropertyPage() {
             : undefined
         }
       >
-        {activeTab.media.kind === "video" ? (
-          <FichaHeroVideo key={activeTab.media.src} src={activeTab.media.src} />
-        ) : null}
+        <FichaPropertyVideos
+          key={property.id}
+          tabs={property.tabs}
+          activeSrc={
+            activeTab.media.kind === "video" ? activeTab.media.src : null
+          }
+        />
         <div className="ficha-hero__shade" />
         <header className="ficha-top">
           <Link

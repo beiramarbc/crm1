@@ -1,37 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import type { PropertyTabContent } from "../data/properties";
 
 type Props = {
   src: string;
+  /** false = aba escondida; o vídeo fica na memória e continua depois. */
+  active?: boolean;
 };
 
-/** Porcentagem já recebida, sempre de 1 a 100. */
-function clampPercent(received: number, total: number): number {
-  if (!Number.isFinite(total) || total <= 0 || received <= 0) return 1;
-  return Math.min(100, Math.max(1, Math.round((received / total) * 100)));
-}
-
-function headerBytes(headers: Headers): number {
-  const raw = headers.get("x-media-size") || headers.get("content-length") || "";
-  const value = Number(raw);
-  return Number.isFinite(value) && value > 0 ? value : 0;
-}
-
-function videoType(url: string, contentType: string | null): string {
-  const header = contentType?.split(";")[0]?.trim().toLowerCase() ?? "";
-  if (header.startsWith("video/")) return header;
-  const path = url.split("?")[0]?.toLowerCase() ?? "";
-  if (path.endsWith(".webm")) return "video/webm";
-  if (path.endsWith(".mov")) return "video/quicktime";
-  return "video/mp4";
-}
-
-function isAbort(error: unknown): boolean {
-  return error instanceof DOMException
-    ? error.name === "AbortError"
-    : error instanceof Error && error.name === "AbortError";
-}
-
-/** Porcentagem já bufferizada, quando o navegador não deixa contar os bytes. */
+/** Porcentagem já bufferizada, sempre de 1 a 100. */
 function loadedPercent(video: HTMLVideoElement): number {
   const duration = video.duration;
   if (!Number.isFinite(duration) || duration <= 0 || video.buffered.length === 0) {
@@ -44,133 +20,116 @@ function loadedPercent(video: HTMLVideoElement): number {
   return Math.min(100, Math.max(1, Math.round((end / duration) * 100)));
 }
 
+/** Vídeos das abas, sem repetir o mesmo arquivo. */
+function propertyVideoSources(tabs: PropertyTabContent[]): string[] {
+  const seen = new Set<string>();
+  const sources: string[] = [];
+  for (const tab of tabs) {
+    if (tab.media.kind !== "video" || !tab.media.src || seen.has(tab.media.src)) {
+      continue;
+    }
+    seen.add(tab.media.src);
+    sources.push(tab.media.src);
+  }
+  return sources;
+}
+
+function keepVideoSrc(prev: string[], src: string | null): string[] {
+  if (!src || prev.includes(src)) return prev;
+  return [...prev, src];
+}
+
 /**
- * Vídeo da ficha: no centro, a porcentagem já carregada enquanto o arquivo
- * chega. O botão some quando o vídeo começa. Embaixo, avançar, voltar e 1x/2x.
+ * Guarda o vídeo do Empreendimento (e qualquer outro já aberto) enquanto
+ * a pessoa passa pelas outras abas. Só descarrega ao sair do imóvel.
  */
-export function FichaHeroVideo({ src }: Props) {
+export function FichaPropertyVideos({
+  tabs,
+  activeSrc,
+}: {
+  tabs: PropertyTabContent[];
+  activeSrc: string | null;
+}) {
+  const empreendimentoSrc =
+    tabs.find((tab) => tab.id === "empreendimento" && tab.media.kind === "video")
+      ?.media.src ?? null;
+  const tabKey = `${empreendimentoSrc ?? ""}|${propertyVideoSources(tabs).join("|")}`;
+  const [kept, setKept] = useState<string[]>(() =>
+    keepVideoSrc(keepVideoSrc([], empreendimentoSrc), activeSrc),
+  );
+  const [seenKey, setSeenKey] = useState(tabKey);
+  if (seenKey !== tabKey) {
+    setSeenKey(tabKey);
+    setKept(keepVideoSrc(keepVideoSrc([], empreendimentoSrc), activeSrc));
+  }
+
+  useEffect(() => {
+    setKept((prev) => keepVideoSrc(prev, activeSrc));
+  }, [activeSrc]);
+
+  return (
+    <>
+      {kept.map((src) => (
+        <FichaHeroVideo key={src} src={src} active={src === activeSrc} />
+      ))}
+    </>
+  );
+}
+
+/**
+ * Vídeo da ficha: começa assim que um pedaço chega. A porcentagem no centro
+ * aparece só enquanto ainda não começou. Embaixo, avançar, voltar e 1x/2x.
+ */
+export function FichaHeroVideo({ src, active = true }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const startedRef = useRef(false);
-  const bufferTrackRef = useRef(false);
+  const activeRef = useRef(active);
   const [waiting, setWaiting] = useState(true);
   const [loaded, setLoaded] = useState(1);
-  const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
   const [rate, setRate] = useState<1 | 2>(1);
-  const [bufferTrack, setBufferTrack] = useState(false);
   const [source, setSource] = useState(src);
   if (source !== src) {
     setSource(src);
     setWaiting(true);
     setLoaded(1);
-    setPlaybackUrl(null);
     setDuration(0);
     setCurrent(0);
-    setBufferTrack(false);
   }
+
+  useEffect(() => {
+    startedRef.current = false;
+  }, [src]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     video.playbackRate = rate;
-  }, [rate, playbackUrl]);
+  }, [rate, src]);
 
   useEffect(() => {
+    activeRef.current = active;
     const video = videoRef.current;
-    if (!video || !playbackUrl) return;
+    if (!video) return;
+    if (!active) {
+      video.pause();
+      return;
+    }
     video.muted = true;
     void video.play().catch(() => undefined);
-  }, [playbackUrl]);
+  }, [active, src]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-    let objectUrl: string | null = null;
-    startedRef.current = false;
-    bufferTrackRef.current = false;
-
-    let shown = 1;
-    const publish = (received: number, total: number) => {
-      const next = clampPercent(received, total);
-      if (next === shown || !active) return;
-      shown = next;
-      setLoaded(next);
-    };
-
-    (async () => {
-      try {
-        const response = await fetch(src, { signal: controller.signal });
-        if (!response.ok || !response.body) throw new Error("video");
-
-        let total = headerBytes(response.headers);
-        let received = 0;
-        if (total <= 0) {
-          void fetch(src, {
-            method: "HEAD",
-            cache: "no-store",
-            signal: controller.signal,
-          })
-            .then((head) => {
-              const size = head.ok ? headerBytes(head.headers) : 0;
-              if (!active || size <= 0 || total > 0) return;
-              total = size;
-              publish(received, total);
-            })
-            .catch(() => undefined);
-        }
-
-        const reader = response.body.getReader();
-        const chunks: BlobPart[] = [];
-        while (active) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          if (!value) continue;
-          const copy = new Uint8Array(value.byteLength);
-          copy.set(value);
-          chunks.push(copy);
-          received += value.byteLength;
-          if (total > 0) publish(received, total);
-        }
-        if (!active) return;
-
-        const blob = new Blob(chunks, {
-          type: videoType(src, response.headers.get("content-type")),
-        });
-        const url = URL.createObjectURL(blob);
-        if (!active) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        objectUrl = url;
-        shown = 100;
-        setLoaded(100);
-        setPlaybackUrl(url);
-      } catch (error) {
-        if (!active || isAbort(error)) return;
-        bufferTrackRef.current = true;
-        setBufferTrack(true);
-        setPlaybackUrl(src);
-      }
-    })();
-
-    return () => {
-      active = false;
-      controller.abort();
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [src]);
-
-  useEffect(() => {
-    if (!waiting || !bufferTrack) return;
+    if (!waiting || !active) return;
     const timer = window.setInterval(() => {
       const video = videoRef.current;
-      if (!video || startedRef.current || !bufferTrackRef.current) return;
+      if (!video || startedRef.current) return;
       const next = loadedPercent(video);
       setLoaded((prev) => (prev === next ? prev : next));
     }, 120);
     return () => window.clearInterval(timer);
-  }, [waiting, bufferTrack, src]);
+  }, [waiting, active, src]);
 
   function showWaiting() {
     if (startedRef.current) return;
@@ -186,7 +145,7 @@ export function FichaHeroVideo({ src }: Props) {
     const video = videoRef.current;
     if (!video) return;
     if (!video.paused && video.currentTime > 0) hideWaiting();
-    if (!startedRef.current && bufferTrackRef.current) {
+    if (!startedRef.current) {
       setLoaded(loadedPercent(video));
     }
     setCurrent(video.currentTime || 0);
@@ -221,9 +180,9 @@ export function FichaHeroVideo({ src }: Props) {
     <>
       <video
         ref={videoRef}
-        className="ficha-hero__video"
-        src={playbackUrl ?? undefined}
-        autoPlay
+        className={`ficha-hero__video${active ? "" : " is-parked"}`}
+        src={src}
+        autoPlay={active}
         muted
         loop
         playsInline
@@ -232,13 +191,25 @@ export function FichaHeroVideo({ src }: Props) {
         onProgress={onTime}
         onWaiting={showWaiting}
         onStalled={showWaiting}
-        onPlaying={hideWaiting}
-        onCanPlay={onTime}
+        onPlaying={() => {
+          if (!activeRef.current) {
+            videoRef.current?.pause();
+            return;
+          }
+          hideWaiting();
+        }}
+        onCanPlay={() => {
+          onTime();
+          const video = videoRef.current;
+          if (!video || !activeRef.current) return;
+          video.muted = true;
+          void video.play().catch(() => undefined);
+        }}
         onLoadedMetadata={onTime}
         onTimeUpdate={onTime}
         onDurationChange={onTime}
       />
-      {waiting ? (
+      {active && waiting ? (
         <button
           type="button"
           className="ficha-video-wait"
@@ -249,35 +220,37 @@ export function FichaHeroVideo({ src }: Props) {
           <span className="ficha-video-wait__pct">{loaded}%</span>
         </button>
       ) : null}
-      <div className="ficha-video-dock">
-        <label className="ficha-video-seek">
-          <input
-            type="range"
-            min={0}
-            max={span || 0}
-            step={0.1}
-            value={span > 0 ? Math.min(current, span) : 0}
-            disabled={span <= 0}
-            style={{ ["--ficha-seek" as string]: `${progress}%` }}
-            aria-valuemin={0}
-            aria-valuemax={Math.round(span)}
-            aria-valuenow={Math.round(current)}
-            aria-label="Avançar ou voltar o vídeo"
-            onChange={(event) => onSeek(event.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          className="ficha-video-rate"
-          onClick={toggleRate}
-          aria-pressed={rate === 2}
-          aria-label={
-            rate === 1 ? "Velocidade 1x. Acelerar para 2x" : "Velocidade 2x. Voltar para 1x"
-          }
-        >
-          {rate}x
-        </button>
-      </div>
+      {active ? (
+        <div className="ficha-video-dock">
+          <label className="ficha-video-seek">
+            <input
+              type="range"
+              min={0}
+              max={span || 0}
+              step={0.1}
+              value={span > 0 ? Math.min(current, span) : 0}
+              disabled={span <= 0}
+              style={{ ["--ficha-seek" as string]: `${progress}%` }}
+              aria-valuemin={0}
+              aria-valuemax={Math.round(span)}
+              aria-valuenow={Math.round(current)}
+              aria-label="Avançar ou voltar o vídeo"
+              onChange={(event) => onSeek(event.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="ficha-video-rate"
+            onClick={toggleRate}
+            aria-pressed={rate === 2}
+            aria-label={
+              rate === 1 ? "Velocidade 1x. Acelerar para 2x" : "Velocidade 2x. Voltar para 1x"
+            }
+          >
+            {rate}x
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }
